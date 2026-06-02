@@ -30,6 +30,7 @@ const iconMap: Record<string, React.ReactNode> = {
 };
 
 export function ContactSection() {
+  const [mounted, setMounted] = useState(false);
   const [formState, setFormState] = useState({
     name: "",
     email: "",
@@ -39,6 +40,7 @@ export function ContactSection() {
 
   const [currentTime, setCurrentTime] = useState(new Date());
   useEffect(() => {
+    setMounted(true);
     const timer = setInterval(() => {
       setCurrentTime(new Date());
     }, 1000);
@@ -144,13 +146,13 @@ export function ContactSection() {
       <Starfield className="absolute inset-0 opacity-60 " />
       <div className="max-w-5xl mx-auto relative z-30">
         <motion.div
-          initial={{ opacity: 0, y: 30 }}
+          initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.8 }}
+          viewport={{ once: true, margin: "-100px" }}
+          transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1] }}
         >
           <div className="flex items-center gap-2 mb-4">
-            <span className="text-secondary tracking-widest text-[10px] uppercase font-mono">
+            <span className="text-secondary-text tracking-widest text-[10px] uppercase font-mono">
               Engagement
             </span>
             <div className="w-8 h-px bg-white/10" />
@@ -167,10 +169,10 @@ export function ContactSection() {
         <div className="grid md:grid-cols-[1.5fr_1fr] gap-12 md:gap-20">
           {/* Contact Form */}
           <motion.form
-            initial={{ opacity: 0, x: -30 }}
+            initial={{ opacity: 0, x: -15 }}
             whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8, delay: 0.2 }}
+            viewport={{ once: true, margin: "-100px" }}
+            transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1], delay: 0.2 }}
             onSubmit={handleSubmit}
             className="space-y-6"
           >
@@ -226,7 +228,7 @@ export function ContactSection() {
             </div>
 
             {/* Honeypot field - hide from users but present for bots to fill */}
-            <div className="hidden" aria-hidden>
+            <div className="hidden" aria-hidden="true">
               <label htmlFor="website" className="sr-only">
                 Website
               </label>
@@ -264,7 +266,7 @@ export function ContactSection() {
                   id="contact-feedback-message"
                   role="status"
                   className={`text-sm px-1 font-medium ${
-                    status === "success" ? "text-secondary" : "text-destructive"
+                    status === "success" ? "text-secondary-text" : "text-destructive"
                   }`}
                 >
                   {feedback}
@@ -275,49 +277,52 @@ export function ContactSection() {
 
           {/* Social Links */}
           <motion.div
-            initial={{ opacity: 0, x: 30 }}
+            initial={{ opacity: 0, x: 15 }}
             whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8, delay: 0.4 }}
+            viewport={{ once: true, margin: "-100px" }}
+            transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1], delay: 0.4 }}
             className="space-y-8"
           >
             <h3 className="text-xs font-mono uppercase tracking-[0.2em] text-foreground/40">
               Orbital Links
             </h3>
             <div className="flex flex-col gap-4">
-              {socialLinksData.map((link) => (
-                <a
-                  key={link.label}
-                  href={link.url}
-                  className="flex items-center justify-between p-5 rounded-2xl bg-white/5 border border-white/5 hover:border-primary/30 hover:bg-white/8 transition-all group"
-                >
-                  <div className="flex items-center gap-4">
-                    <span className="p-2.5 rounded-lg bg-white/5 text-primary group-hover:scale-110 transition-transform">
-                      {iconMap[link.icon]}
-                    </span>
-                    <span className="text-sm font-medium tracking-tight group-hover:text-primary transition-colors">
-                      {link.label}
-                    </span>
-                  </div>
-                  <div className="w-1.5 h-1.5 rounded-full bg-white/10 group-hover:bg-primary transition-colors shadow-[0_0_8px_transparent] group-hover:shadow-primary/50" />
-                </a>
-              ))}
+              {socialLinksData.map((link) => {
+                const isMail = link.url.startsWith("mailto:");
+                return (
+                  <a
+                    key={link.label}
+                    href={link.url}
+                    target={isMail ? undefined : "_blank"}
+                    rel={isMail ? undefined : "noopener noreferrer"}
+                    className="flex items-center justify-between p-5 rounded-2xl bg-white/5 border border-white/5 hover:border-primary/30 hover:bg-white/8 transition-all group"
+                  >
+                    <div className="flex items-center gap-4">
+                      <span className="p-2.5 rounded-lg bg-white/5 text-primary group-hover:scale-110 transition-transform">
+                        {iconMap[link.icon]}
+                      </span>
+                      <span className="text-sm font-medium tracking-tight group-hover:text-primary-text transition-colors">
+                        {link.label}
+                        {!isMail && <span className="sr-only"> (opens in a new tab)</span>}
+                      </span>
+                    </div>
+                    <div className="w-1.5 h-1.5 rounded-full bg-white/10 group-hover:bg-primary transition-colors shadow-[0_0_8px_transparent] group-hover:shadow-primary/50" />
+                  </a>
+                );
+              })}
             </div>
 
             <div className="pt-8 border-t border-white/5">
               <p className="sm:text-lg text-base text-foreground/40 font-mono leading-loose">
                 LOC: MANILA, PH <br />
                 TIME:{" "}
-                {(() => {
-                  const timeStr = currentTime.toLocaleString("en-US", {
-                    hour: "numeric",
-                    minute: "2-digit",
-                    second: "2-digit",
-                    hour12: true,
-                    timeZone: "Asia/Manila",
-                  });
-                  return `${timeStr}`;
-                })()}{" "}
+                {mounted ? currentTime.toLocaleString("en-US", {
+                  hour: "numeric",
+                  minute: "2-digit",
+                  second: "2-digit",
+                  hour12: true,
+                  timeZone: "Asia/Manila",
+                }) : "--:--:--"}{" "}
                 PHT
               </p>
             </div>

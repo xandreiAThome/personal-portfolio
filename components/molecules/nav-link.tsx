@@ -20,10 +20,11 @@ export function NavLink({
     <Link
       onClick={onClick}
       href={href}
+      aria-current={active ? "page" : undefined}
       className={cn(
         "relative py-1 text-sm font-semibold tracking-tight transition-all duration-300 block",
-        "hover:text-primary text-foreground/60",
-        active ? "text-primary" : "text-foreground/60",
+        "hover:text-primary-text text-foreground/60",
+        active ? "text-primary-text" : "text-foreground/60",
       )}
     >
       {label}

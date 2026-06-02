@@ -2,6 +2,7 @@ import type React from "react";
 import type { Metadata } from "next";
 import { Inter, Fira_Code } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
+import { LenisProvider } from "@/components/atoms/lenis-provider";
 import "./globals.css";
 
 const _inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
@@ -87,7 +88,7 @@ export default function RootLayout({
       <body
         className={`${_inter.variable} ${_firaCode.variable} font-sans antialiased overflow-x-hidden w-full`}
       >
-        {children}
+        <LenisProvider>{children}</LenisProvider>
         <Analytics />
       </body>
     </html>

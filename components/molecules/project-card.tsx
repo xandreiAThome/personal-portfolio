@@ -43,7 +43,7 @@ export function ProjectCard({
       <div className="relative h-60 overflow-hidden bg-muted shrink-0">
         <Image
           src={image || "/placeholder.svg"}
-          alt={title}
+          alt=""
           fill
           sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
           className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-1000 ease-in-out"
@@ -55,7 +55,7 @@ export function ProjectCard({
             <Badge
               label="Private"
               variant="secondary"
-              className="text-[10px] uppercase tracking-widest bg-black/60 backdrop-blur-md border border-white/10 text-primary font-bold"
+              className="text-[10px] uppercase tracking-widest bg-black/60 backdrop-blur-md border border-white/10 text-primary-text font-bold"
             />
           </div>
         )}
@@ -65,8 +65,9 @@ export function ProjectCard({
       <div className="p-8 relative z-10 flex flex-col grow">
         <div className="flex items-center gap-3 mb-4">
           <div className="w-2 h-2 rounded-full bg-primary animate-pulse shadow-[0_0_10px_var(--primary)]" />
-          <H3 className="text-lg font-bold group-hover:text-primary transition-colors tracking-tight leading-none">
+          <H3 className="text-lg font-bold group-hover:text-primary-text transition-colors tracking-tight leading-none">
             {title}
+            {link && <span className="sr-only"> (opens in a new tab)</span>}
           </H3>
         </div>
         <Paragraph className="text-foreground/70 mb-8 text-sm leading-relaxed line-clamp-4">
@@ -78,7 +79,7 @@ export function ProjectCard({
           {tags.map((tag) => (
             <span
               key={tag}
-              className="px-3 py-1.5 rounded-lg text-[10px] font-bold font-mono uppercase tracking-[0.2em] bg-primary/5 border border-primary/10 text-violet-600/90 group-hover:text-primary transition-colors"
+              className="px-3 py-1.5 rounded-lg text-[10px] font-bold font-mono uppercase tracking-[0.2em] bg-primary/5 border border-primary/10 text-primary-text/90 group-hover:text-primary-text transition-colors"
             >
               {tag}
             </span>

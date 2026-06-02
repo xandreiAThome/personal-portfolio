@@ -12,19 +12,19 @@ export function ProjectsGrid() {
     visible: {
       opacity: 1,
       transition: {
-        staggerChildren: 0.2,
+        staggerChildren: 0.12,
       },
     },
   } satisfies Variants;
 
   const itemVariants = {
-    hidden: { opacity: 0, y: 30 },
+    hidden: { opacity: 0, y: 20 },
     visible: {
       opacity: 1,
       y: 0,
       transition: {
         duration: 0.8,
-        ease: "easeOut",
+        ease: [0.25, 1, 0.5, 1],
       },
     },
   } satisfies Variants;
@@ -33,15 +33,15 @@ export function ProjectsGrid() {
     <section id="projects" className="py-40 px-6 nebula-bg">
       <div className="max-w-7xl mx-auto">
         <motion.div
-          initial={{ opacity: 0, y: 30 }}
+          initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.8 }}
+          viewport={{ once: true, margin: "-100px" }}
+          transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1] }}
           className="mb-24 text-center"
         >
           <div className="flex flex-col items-center gap-4 mb-8">
             <div className="flex items-center gap-2">
-              <span className="text-secondary tracking-widest text-xs uppercase font-mono font-bold">
+              <span className="text-secondary-text tracking-widest text-xs uppercase font-mono font-bold">
                 Showcase
               </span>
               <div className="w-12 h-px bg-primary/30" />
@@ -52,8 +52,8 @@ export function ProjectsGrid() {
           </div>
           <p className="text-foreground/70 text-xl md:text-2xl tracking-tight max-w-3xl mx-auto font-medium leading-relaxed">
             A curated selection of work spanning{" "}
-            <span className="text-violet-600">design</span>,{" "}
-            <span className="text-secondary">development</span>, and innovation
+            <span className="text-primary-text">design</span>,{" "}
+            <span className="text-secondary-text">development</span>, and innovation
             in the digital cosmos.
           </p>
         </motion.div>

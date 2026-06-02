@@ -77,14 +77,15 @@ export function Navigation() {
 
   return (
     <motion.nav
-      initial={{ y: -100, opacity: 0 }}
+      initial={{ y: -30, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
-      transition={{ duration: 0.8, ease: "easeOut" }}
+      transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1] }}
       className="fixed top-0 left-0 right-0 z-50 border-b border-white/5 bg-background/60 backdrop-blur-2xl"
+      aria-label="Main Navigation"
     >
       <div className="max-w-7xl mx-auto px-6 py-5 flex items-center justify-between">
         <div className="text-lg font-bold tracking-tighter text-foreground group cursor-pointer flex items-center gap-2">
-          <span className="text-primary">✦</span>
+          <span className="text-primary" aria-hidden="true">✦</span>
           <span>xandreiat.homes</span>
         </div>
 
@@ -108,7 +109,10 @@ export function Navigation() {
 
         <div className="sm:hidden block">
           <DropdownMenu>
-            <DropdownMenuTrigger className="p-2 rounded-lg bg-white/5 border border-white/10 text-foreground">
+            <DropdownMenuTrigger 
+              className="p-2 rounded-lg bg-white/5 border border-white/10 text-foreground cursor-pointer"
+              aria-label="Open main menu"
+            >
               <IoIosMenu size={20} />
             </DropdownMenuTrigger>
             <DropdownMenuContent className="bg-background/95 backdrop-blur-xl border-white/10 min-w-48">

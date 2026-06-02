@@ -18,6 +18,15 @@
     "isPrivate": false
   },
   {
+    "id": 8,
+    "title": "La Salle Computer Society Website",
+    "description": "Official website for the La Salle Computer Society.",
+    "image": "/showcase/lscs-website.png",
+    "tags": ["Next.js", "TypeScript", "React", "Blog", "CMS"],
+    "link": "https://dlsu-lscs.org",
+    "isPrivate": false
+  },
+  {
     "id": "2",
     "title": "Pyscribe",
     "description": "A Python-TrOCR driven prototype device for scanning and digitizing antibiotic prescriptions with a fine-tuned model.",

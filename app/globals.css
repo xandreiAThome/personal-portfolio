@@ -38,6 +38,9 @@
     transparent 70%
   );
 
+  --primary-text: oklch(0.8 0.12 292.581); /* High-contrast version of primary for text on dark bg */
+  --secondary-text: oklch(0.76 0.11 250);   /* High-contrast version of secondary for text on dark bg */
+
   /* Solar Colors for the Sun */
   --sun-core: oklch(0.8 0.2 60);
   --sun-outer: oklch(0.6 0.25 50);
@@ -78,8 +81,10 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-text: var(--primary-text);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary-text: var(--secondary-text);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);

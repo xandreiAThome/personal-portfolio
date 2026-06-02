@@ -77,8 +77,9 @@ export function HeroSection() {
       <motion.div
         initial={{ opacity: 0, scale: 0.8 }}
         animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 1.5, ease: "easeOut" }}
+        transition={{ duration: 1.5, ease: [0.25, 1, 0.5, 1] }}
         className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden"
+        aria-hidden="true"
       >
         {/* Container for orbits: w-0 h-0 prevents it from pushing layout, scale handles responsiveness */}
         <div className="relative w-0 h-0 flex items-center justify-center scale-[0.5] sm:scale-75 md:scale-70 translate-y-[-8%] sm:translate-y-0">
@@ -117,7 +118,7 @@ export function HeroSection() {
           {/* Sun (Profile) - Perfectly circular and centered */}
           <div
             className="absolute z-20 w-48 h-48 md:w-56 md:h-56 aspect-square rounded-full overflow-hidden sun-element 
-          bg-background flex items-center justify-center pointer-events-auto cursor-pointer 
+          bg-background flex items-center justify-center pointer-events-auto 
           hover:scale-110 transition-transform duration-700 shrink-0"
           >
             <Image
@@ -140,42 +141,42 @@ export function HeroSection() {
           <motion.div
             initial={{ opacity: 0, scale: 0 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.8, delay: 0.2, type: "spring" }}
+            transition={{ type: "spring", stiffness: 100, damping: 18, delay: 0.15 }}
             className="mb-3 inline-block"
           >
-            <div className="text-5xl text-primary animate-pulse rounded-full">
+            <div className="text-5xl text-primary animate-pulse rounded-full" aria-hidden="true">
               ✦
             </div>
           </motion.div>
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.4 }}
+            transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1], delay: 0.3 }}
             className="text-2xl text-white/90 font-bold mb-6 tracking-wider hero-name"
           >
             Ellexandrei Esponilla
           </motion.div>
           <H1 className="mb-12 font-medium text-white/80 w-full text-3xl md:text-4xl tracking-tighter">
             <motion.span
-              initial={{ opacity: 0, x: -20 }}
+              initial={{ opacity: 0, x: -10 }}
               animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.8, delay: 0.6 }}
+              transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1], delay: 0.45 }}
               className="inline-block mr-3"
             >
               Welcome to my
             </motion.span>
             <motion.span
-              initial={{ opacity: 0, scale: 0.8 }}
+              initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.8, delay: 0.8 }}
+              transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1], delay: 0.6 }}
               className="word-animate inline-block font-bold text-4xl md:text-5xl bg-linear-to-r from-primary via-accent to-secondary bg-clip-text text-transparent mr-4 hero-gradient filter drop-shadow-[0_0_10px_rgba(255,0,255,0.3)]"
             >
               Digital
             </motion.span>
             <motion.span
-              initial={{ opacity: 0, scale: 0.8 }}
+              initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.8, delay: 1 }}
+              transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1], delay: 0.75 }}
               className="word-animate inline-block font-bold text-4xl md:text-5xl bg-linear-to-r from-primary via-accent to-secondary bg-clip-text text-transparent hero-gradient filter drop-shadow-[0_0_10px_rgba(0,255,255,0.3)]"
             >
               Cosmos
@@ -184,21 +185,21 @@ export function HeroSection() {
         </div>
         <div className="bottom-10 absolute left-0 right-0">
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 1.2 }}
+            transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1], delay: 0.9 }}
           >
             <Subtitle className="text-base text-foreground/70 mb-12 max-w-xl mx-auto hero-subtitle font-medium leading-relaxed">
               Crafting high-performance digital experiences at the intersection
               of
-              <span className="text-violet-600 mx-1">Creativity</span> and{" "}
-              <span className="text-secondary mx-1">Engineering</span>.
+              <span className="text-primary-text mx-1">Creativity</span> and{" "}
+              <span className="text-secondary-text mx-1">Engineering</span>.
             </Subtitle>
           </motion.div>
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 1.4 }}
+            transition={{ duration: 0.9, ease: [0.25, 1, 0.5, 1], delay: 1.05 }}
             className="flex flex-col sm:flex-row gap-6 justify-center hero-buttons px-8"
           >
             <a

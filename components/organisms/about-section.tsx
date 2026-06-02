@@ -24,14 +24,14 @@ export function AboutSection() {
     >
       <div className="max-w-4xl mx-auto flex flex-col items-center text-center">
         <motion.div
-          initial={{ opacity: 0, y: 30 }}
+          initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.8 }}
+          viewport={{ once: true, margin: "-100px" }}
+          transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1] }}
           className="flex flex-col items-center gap-4 mb-12"
         >
           <div className="flex items-center gap-2">
-            <span className="text-secondary tracking-widest text-xs uppercase font-mono font-bold">
+            <span className="text-secondary-text tracking-widest text-xs uppercase font-mono font-bold">
               Biography
             </span>
             <div className="w-12 h-px bg-secondary/40" />
@@ -43,10 +43,10 @@ export function AboutSection() {
 
         <div className="space-y-10 max-w-3xl">
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 15 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8, delay: 0.2 }}
+            viewport={{ once: true, margin: "-100px" }}
+            transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1], delay: 0.15 }}
           >
             <Paragraph className="text-lg md:text-2xl text-foreground/90 leading-relaxed font-sans font-medium">
               {aboutData.about.intro}
@@ -54,10 +54,10 @@ export function AboutSection() {
           </motion.div>
 
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 15 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8, delay: 0.4 }}
+            viewport={{ once: true, margin: "-100px" }}
+            transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1], delay: 0.3 }}
           >
             <Paragraph className="text-lg text-foreground/60 leading-relaxed">
               {aboutData.about.description}
@@ -65,26 +65,27 @@ export function AboutSection() {
           </motion.div>
 
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 15 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8, delay: 0.6 }}
+            viewport={{ once: true, margin: "-100px" }}
+            transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1], delay: 0.45 }}
             className="flex flex-col items-center pt-10"
           >
-            <h3 className="text-sm font-mono uppercase tracking-[0.3em] text-secondary font-bold mb-10">
+            <h3 className="text-sm font-mono uppercase tracking-[0.3em] text-secondary-text font-bold mb-10">
               Technical Stack
             </h3>
             <div className="flex flex-wrap justify-center gap-6 items-center opacity-80 hover:opacity-100 transition-opacity duration-500">
               {aboutData.skills.map((skill, index) => (
                 <motion.div
                   key={skill.name}
-                  initial={{ opacity: 0, scale: 0.5 }}
+                  initial={{ opacity: 0, scale: 0.8 }}
                   whileInView={{ opacity: 1, scale: 1 }}
-                  viewport={{ once: true }}
+                  viewport={{ once: true, margin: "-100px" }}
                   transition={{
-                    duration: 0.5,
-                    delay: 0.6 + index * 0.05,
                     type: "spring",
+                    stiffness: 100,
+                    damping: 18,
+                    delay: 0.5 + index * 0.04,
                   }}
                   className="relative group"
                 >
@@ -106,10 +107,10 @@ export function AboutSection() {
             <div className="pt-12 flex flex-col items-center gap-4">
               <Dialog open={isResumeOpen} onOpenChange={setIsResumeOpen}>
                 <motion.div
-                  initial={{ opacity: 0, y: 20 }}
+                  initial={{ opacity: 0, y: 15 }}
                   whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.8, delay: 0.8 }}
+                  viewport={{ once: true, margin: "-100px" }}
+                  transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1], delay: 0.6 }}
                 >
                   <button
                     id="view-resume-button"
