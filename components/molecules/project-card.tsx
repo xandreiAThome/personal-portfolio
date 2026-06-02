@@ -23,8 +23,11 @@ export function ProjectCard({
   isPrivate,
   className,
 }: ProjectCardProps) {
+  const safeId = `project-card-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+
   const cardContent = (
     <div
+      id={!link ? safeId : undefined}
       className={cn(
         "group relative rounded-3xl overflow-hidden bg-card/40 backdrop-blur-xl border border-white/10 flex flex-col h-full",
         "hover:border-primary/50 hover:shadow-[0_0_50px_-12px_rgba(255,0,255,0.2)] transition-all duration-700",
@@ -93,6 +96,7 @@ export function ProjectCard({
   // Otherwise render as anchor tag
   return (
     <a
+      id={safeId}
       href={link}
       target="_blank"
       rel="noopener noreferrer"

@@ -112,6 +112,7 @@ export function AboutSection() {
                   transition={{ duration: 0.8, delay: 0.8 }}
                 >
                   <button
+                    id="view-resume-button"
                     onClick={() => setIsResumeOpen(true)}
                     className="inline-flex items-center gap-4 px-10 py-4 bg-primary text-white rounded-full hover:bg-primary/80 transition-all hover:scale-105 font-bold text-sm tracking-widest uppercase shadow-lg shadow-primary/20"
                   >
@@ -134,6 +135,7 @@ export function AboutSection() {
                       </span>
                     </div>
                     <a
+                      id="download-resume-button"
                       href={aboutData.about.resumeUrl}
                       download
                       className="inline-flex mr-10 items-center gap-2 px-5 py-2.5 bg-primary text-white rounded-full hover:bg-primary/80 transition-all hover:scale-105 font-bold text-[10px] md:text-xs tracking-widest uppercase shadow-lg shadow-primary/30"

@@ -176,10 +176,11 @@ export function ContactSection() {
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
               <div className="space-y-2">
-                <label className="text-[10px] uppercase font-mono tracking-widest text-foreground/40 px-1">
+                <label htmlFor="contact-name" className="text-[10px] uppercase font-mono tracking-widest text-foreground/40 px-1">
                   Name
                 </label>
                 <input
+                  id="contact-name"
                   type="text"
                   placeholder="John Doe"
                   value={formState.name}
@@ -191,10 +192,11 @@ export function ContactSection() {
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-[10px] uppercase font-mono tracking-widest text-foreground/40 px-1">
+                <label htmlFor="contact-email" className="text-[10px] uppercase font-mono tracking-widest text-foreground/40 px-1">
                   Email
                 </label>
                 <input
+                  id="contact-email"
                   type="email"
                   placeholder="john@example.com"
                   value={formState.email}
@@ -207,10 +209,11 @@ export function ContactSection() {
               </div>
             </div>
             <div className="space-y-2">
-              <label className="text-[10px] uppercase font-mono tracking-widest text-foreground/40 px-1">
+              <label htmlFor="contact-message" className="text-[10px] uppercase font-mono tracking-widest text-foreground/40 px-1">
                 Message
               </label>
               <textarea
+                id="contact-message"
                 placeholder="How can I help you?"
                 rows={5}
                 value={formState.message}
@@ -248,6 +251,7 @@ export function ContactSection() {
 
             <div className="flex flex-col gap-4">
               <button
+                id="contact-submit-button"
                 type="submit"
                 disabled={status === "sending"}
                 className="w-full sm:w-max px-10 py-4 bg-primary text-primary-foreground rounded-full hover:bg-primary/90 transition-all hover:scale-[1.02] font-semibold text-sm tracking-tight disabled:opacity-60 disabled:cursor-not-allowed shadow-lg shadow-primary/20"
@@ -257,6 +261,7 @@ export function ContactSection() {
 
               {feedback && (
                 <p
+                  id="contact-feedback-message"
                   role="status"
                   className={`text-sm px-1 font-medium ${
                     status === "success" ? "text-secondary" : "text-destructive"
