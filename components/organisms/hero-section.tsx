@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { motion } from "motion/react";
 import Image from "next/image";
 import { Starfield } from "@/components/atoms/starfield";
@@ -7,6 +8,15 @@ import { H1 } from "@/components/atoms/heading";
 import { Subtitle } from "@/components/atoms/text";
 import { SiReact, SiNodedotjs, SiDocker, SiPytorch } from "react-icons/si";
 import { BiLogoPostgresql } from "react-icons/bi";
+import aboutData from "@/data/about.json";
+import { IoDownload } from "react-icons/io5";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 const PythonIcon = () => {
   return (
@@ -66,6 +76,7 @@ const PLANETS = [
 ];
 
 export function HeroSection() {
+  const [isResumeOpen, setIsResumeOpen] = useState(false);
   return (
     <section
       id="home"
@@ -141,10 +152,18 @@ export function HeroSection() {
           <motion.div
             initial={{ opacity: 0, scale: 0 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ type: "spring", stiffness: 100, damping: 18, delay: 0.15 }}
+            transition={{
+              type: "spring",
+              stiffness: 100,
+              damping: 18,
+              delay: 0.15,
+            }}
             className="mb-3 inline-block"
           >
-            <div className="text-5xl text-primary animate-pulse rounded-full" aria-hidden="true">
+            <div
+              className="text-5xl text-primary animate-pulse rounded-full"
+              aria-hidden="true"
+            >
               ✦
             </div>
           </motion.div>
@@ -160,7 +179,11 @@ export function HeroSection() {
             <motion.span
               initial={{ opacity: 0, x: -10 }}
               animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1], delay: 0.45 }}
+              transition={{
+                duration: 0.8,
+                ease: [0.25, 1, 0.5, 1],
+                delay: 0.45,
+              }}
               className="inline-block mr-3"
             >
               Welcome to my
@@ -168,7 +191,11 @@ export function HeroSection() {
             <motion.span
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1], delay: 0.6 }}
+              transition={{
+                duration: 0.8,
+                ease: [0.25, 1, 0.5, 1],
+                delay: 0.6,
+              }}
               className="word-animate inline-block font-bold text-4xl md:text-5xl bg-linear-to-r from-primary via-accent to-secondary bg-clip-text text-transparent mr-4 hero-gradient filter drop-shadow-[0_0_10px_rgba(255,0,255,0.3)]"
             >
               Digital
@@ -176,7 +203,11 @@ export function HeroSection() {
             <motion.span
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1], delay: 0.75 }}
+              transition={{
+                duration: 0.8,
+                ease: [0.25, 1, 0.5, 1],
+                delay: 0.75,
+              }}
               className="word-animate inline-block font-bold text-4xl md:text-5xl bg-linear-to-r from-primary via-accent to-secondary bg-clip-text text-transparent hero-gradient filter drop-shadow-[0_0_10px_rgba(0,255,255,0.3)]"
             >
               Cosmos
@@ -192,7 +223,9 @@ export function HeroSection() {
             <Subtitle className="text-base text-foreground/70 mb-12 max-w-xl mx-auto hero-subtitle font-medium leading-relaxed">
               Crafting high-performance digital experiences at the intersection
               of
-              <span className="text-primary-text mx-1">Creativity</span> and{" "}
+              <span className="text-primary-text mx-1">
+                Creativity
+              </span> and{" "}
               <span className="text-secondary-text mx-1">Engineering</span>.
             </Subtitle>
           </motion.div>
@@ -208,12 +241,50 @@ export function HeroSection() {
             >
               Explore Projects
             </a>
-            <a
-              href="#contact"
-              className="px-10 py-4 border-2 border-white/10 text-white rounded-full hover:bg-white/5 transition-all hover:scale-105 font-bold text-sm tracking-widest uppercase"
-            >
-              Get in Touch
-            </a>
+            {aboutData.about.resumeUrl && (
+              <Dialog open={isResumeOpen} onOpenChange={setIsResumeOpen}>
+                <button
+                  id="view-resume-button"
+                  onClick={() => setIsResumeOpen(true)}
+                  className="px-10 py-4 border-2 border-white/10 text-white rounded-full hover:bg-white/5 transition-all hover:scale-105 font-bold text-sm tracking-widest uppercase cursor-pointer"
+                >
+                  View Resume
+                </button>
+
+                  <DialogContent className="min-w-full h-full bg-background/40 backdrop-blur-lg border-white/10 p-0 overflow-hidden flex flex-col shadow-[0_0_100px_-20px_rgba(139,92,246,0.3)]">
+                    <DialogHeader className="p-4 md:p-6 border-b border-white/5 flex flex-row items-center justify-between sm:text-left pr-16">
+                      <div className="flex flex-col gap-1">
+                        <DialogTitle className="text-lg md:text-xl font-bold tracking-tight text-foreground text-left">
+                          Curriculum Vitae
+                        </DialogTitle>
+                        <DialogDescription className="sr-only">
+                          Embedded PDF viewer for Ellexandrei Esponilla&apos;s
+                          resume.
+                        </DialogDescription>
+                        <span className="text-[10px] text-foreground/40 font-mono uppercase tracking-widest text-left">
+                          Ellexandrei Esponilla
+                        </span>
+                      </div>
+                      <a
+                        id="download-resume-button"
+                        href={aboutData.about.resumeUrl}
+                        download
+                        className="inline-flex mr-10 items-center gap-2 px-5 py-2.5 bg-primary text-white rounded-full hover:bg-primary/80 transition-all hover:scale-105 font-bold text-[10px] md:text-xs tracking-widest uppercase shadow-lg shadow-primary/30"
+                      >
+                        <IoDownload size={14} />
+                        <span>Download PDF</span>
+                      </a>
+                    </DialogHeader>
+                    <div className="flex-1 w-full bg-[#0a0a0a]">
+                      <iframe
+                        src={`${aboutData.about.resumeUrl}#toolbar=0`}
+                        className="w-full h-full border-none"
+                        title="Resume PDF Viewer"
+                      />
+                    </div>
+                  </DialogContent>
+                </Dialog>
+            )}
           </motion.div>
         </div>
       </div>
