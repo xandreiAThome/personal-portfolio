@@ -4,6 +4,7 @@ import { NavLink } from "@/components/molecules/nav-link";
 import { useState, useEffect, useMemo } from "react";
 import { motion } from "motion/react";
 import { IoIosMenu } from "react-icons/io";
+import { useLenis } from "lenis/react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,6 +14,7 @@ import {
 
 export function Navigation() {
   const [activeSection, setActiveSection] = useState("#home");
+  const lenis = useLenis();
 
   const navItems = useMemo(
     () => [
@@ -32,9 +34,16 @@ export function Navigation() {
     const targetId = href.replace("#", "");
     const elem = document.getElementById(targetId);
     if (elem) {
-      elem.scrollIntoView({
-        behavior: "smooth",
-      });
+      if (lenis) {
+        lenis.scrollTo(elem, {
+          duration: 1.2,
+          easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // easeOutExpo
+        });
+      } else {
+        elem.scrollIntoView({
+          behavior: "smooth",
+        });
+      }
       // Update hash in URL without jumping
       window.history.pushState(null, "", href);
       setActiveSection(href);
