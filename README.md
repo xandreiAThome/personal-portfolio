@@ -1,6 +1,6 @@
 # ✦ Digital Cosmos Portfolio
 
-Next.js portfolio with a "Digital Cosmos" aesthetic. Uses Tailwind v4 (OKLCH), Motion, and OpenSpec.
+Next.js portfolio with a "Digital Cosmos" aesthetic. Uses Tailwind v4 (OKLCH) and Motion.
 
 ## Features
 
@@ -8,7 +8,6 @@ Next.js portfolio with a "Digital Cosmos" aesthetic. Uses Tailwind v4 (OKLCH), M
 - **Nebula & Supernova Theme**: OKLCH color system featuring deep blues (Nebula) and radiant magentas (Supernova).
 - **Project Showcase**: Glassmorphic 3-column grid with uniform height cards and localized glow effects.
 - **Atomic Design**: Structured into Atoms, Molecules, and Organisms.
-- **Spec-Driven**: Requirements and architecture managed via the OpenSpec framework.
 - **Secure Contact**: Cloudflare Turnstile and honeypot protected form.
 - **CV View**: Backdrop-blurred dialog with embedded PDF viewer and download.
 
@@ -16,7 +15,7 @@ Next.js portfolio with a "Digital Cosmos" aesthetic. Uses Tailwind v4 (OKLCH), M
 
 - **Framework**: [Next.js 16 (App Router)](https://nextjs.org/)
 - **Styling**: [Tailwind CSS v4](https://tailwindcss.com/)
-- **Animations**: [Motion](https://motion.dev/)
+- **Animations**: [Motion](https://motion.dev/), [Lenis](https://lenis.darkroom.engineering/)
 - **UI Components**: [Radix UI](https://www.radix-ui.com/)
 - **Icons**: [React Icons](https://react-icons.github.io/react-icons/)
 - **Typography**: Inter (Sans) & Fira Code (Mono)
