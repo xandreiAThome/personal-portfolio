@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { cameraPose, currentWaypoint, journeyProgress, sectionHoldRanges } from "./progress";
+import {
+  blendByWaypoint,
+  cameraPose,
+  currentWaypoint,
+  journeyProgress,
+  sectionHoldRanges,
+} from "./progress";
 
 // Three Sections. Each hold range is the scroll range where the camera holds
 // at that Section's Waypoint.
@@ -10,9 +16,9 @@ const holdRanges = [
 ];
 
 const waypoints = [
-  { position: [0, 0, 0], target: [0, 1, -10] },
-  { position: [50, 10, -100], target: [60, 0, -150] },
-  { position: [-200, 300, -900], target: [0, 0, -1500] },
+  { position: [0, 0, 0], target: [0, 1, -10], up: [0, 1, 0] },
+  { position: [50, 10, -100], target: [60, 0, -150], up: [0, 1, 0] },
+  { position: [-200, 300, -900], target: [0, 0, -1500], up: [1, 0, 0] },
 ] as const;
 
 describe("journeyProgress", () => {
@@ -69,5 +75,24 @@ describe("cameraPose", () => {
 
   it("holds the camera at a Waypoint while its Section fills the screen", () => {
     expect(cameraPose(waypoints, journeyProgress(1200, holdRanges))).toEqual(waypoints[1]);
+  });
+
+  it("turns the camera's up direction halfway between two Waypoints' up directions halfway along the flight", () => {
+    const { up } = cameraPose(waypoints, journeyProgress(1900, holdRanges));
+
+    expect(up[0]).toBeCloseTo(Math.SQRT1_2);
+    expect(up[1]).toBeCloseTo(Math.SQRT1_2);
+    expect(up[2]).toBeCloseTo(0);
+  });
+});
+
+describe("blendByWaypoint", () => {
+  it("gives the value of the Waypoint the camera holds at", () => {
+    expect(blendByWaypoint([1, 0, 0.5], journeyProgress(1200, holdRanges))).toBe(0);
+  });
+
+  it("eases from one Waypoint's value to the next one's, like the camera", () => {
+    // A quarter of the flight from Waypoint 0 to Waypoint 1, eased: 0.15625.
+    expect(blendByWaypoint([1, 0, 0.5], { from: 0, to: 1, t: 0.25 })).toBeCloseTo(0.84375);
   });
 });

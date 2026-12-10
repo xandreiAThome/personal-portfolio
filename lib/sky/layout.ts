@@ -1,0 +1,145 @@
+import type { CameraPose } from "@/lib/journey/progress";
+import type { WaypointId } from "@/lib/journey/waypoints";
+import {
+  equatorialVector,
+  horizonDirection,
+  skyFrame,
+  toScene,
+  type SkyPosition,
+  type Vec3,
+} from "./coordinates";
+import { solarSystem, type PlanetName } from "./planets";
+import { add, cross, normalize, reject, scale, sub } from "./vector";
+
+/**
+ * The scale of the scene. Each Waypoint has its own compressed distances, and
+ * objects are enlarged (see docs/adr/0002). Directions from Earth are always
+ * true.
+ */
+export const SCALE = {
+  /** Scene units for 1 AU in the Solar System. Linear, so orbits keep their shape. */
+  au: 12,
+  /** The radius of the sphere of stars that is drawn around the camera. */
+  skyRadius: 5000,
+  /** Scene units for 1 light-year in the Milky Way. */
+  galaxyPerLightYear: 0.2,
+} as const;
+
+/** How far from Earth a nearby star is drawn, in scene units, for its real distance in light-years. */
+export function nearbyStarDistance(lightYears: number) {
+  return 600 + 60 * lightYears;
+}
+
+/** The distance from the Sun to the center of the Milky Way. */
+export const GALACTIC_CENTER_LIGHT_YEARS = 26_000;
+
+/** J2000 positions of the galactic center (Sagittarius A*) and the north galactic pole. */
+const GALACTIC_CENTER: SkyPosition = { ra: 266.405, dec: -28.936 };
+const GALACTIC_NORTH_POLE: SkyPosition = { ra: 192.85948, dec: 27.12825 };
+/** The north pole of the ecliptic, J2000: right ascension 18 h, declination 90° - obliquity. */
+const ECLIPTIC_NORTH_POLE: SkyPosition = { ra: 270, dec: 90 - 23.4392911 };
+
+const DEG = Math.PI / 180;
+
+export interface ScenePlanet {
+  name: PlanetName;
+  /** Scene position, in the Solar System scale. */
+  position: Vec3;
+  /** Scene direction from Earth, for the Home Sky. */
+  direction: Vec3;
+  orbit: Vec3[];
+}
+
+/** Everything the scene needs to place the sky for one moment, in scene coordinates. */
+export interface SceneLayout {
+  /** The scene direction of a sky position. */
+  direction: (position: SkyPosition) => Vec3;
+  sun: { position: Vec3; direction: Vec3 };
+  moonDirection: Vec3;
+  planets: ScenePlanet[];
+  galaxy: {
+    center: Vec3;
+    /** Unit vector from the Sun toward the galactic center. */
+    towardCenter: Vec3;
+    /** Unit vector toward the north galactic pole. */
+    north: Vec3;
+  };
+  /** The flat area where the Skill Constellation is drawn, at the About Waypoint. */
+  skillPlane: { center: Vec3; right: Vec3; up: Vec3 };
+  poses: Record<WaypointId, CameraPose>;
+}
+
+/** The scene for the sky above Manila at `date`. */
+export function sceneLayout(date: Date): SceneLayout {
+  const frame = skyFrame(date);
+  const direction = (position: SkyPosition) => toScene(frame, equatorialVector(position));
+  const fromAu = (v: Vec3) => scale(toScene(frame, v), SCALE.au);
+
+  const system = solarSystem(date);
+  const sun = fromAu(system.sun);
+  const planets = system.planets.map(({ name, position, orbit }) => ({
+    name,
+    position: fromAu(position),
+    direction: normalize(toScene(frame, position)),
+    orbit: orbit.map(fromAu),
+  }));
+
+  const eclipticNorth = direction(ECLIPTIC_NORTH_POLE);
+  // From the Sun toward Earth, in the plane of the ecliptic.
+  const earthSide = normalize(reject(scale(sun, -1), eclipticNorth));
+  // The About and Projects cameras look down on the ecliptic from 40°, from the Earth side.
+  const overEcliptic = normalize(
+    add(scale(eclipticNorth, Math.sin(40 * DEG)), scale(earthSide, Math.cos(40 * DEG))),
+  );
+  const aboutPosition = add(sun, scale(overEcliptic, 120));
+
+  const towardCenter = direction(GALACTIC_CENTER);
+  const galacticNorth = normalize(reject(direction(GALACTIC_NORTH_POLE), towardCenter));
+  const galacticCenter = scale(towardCenter, GALACTIC_CENTER_LIGHT_YEARS * SCALE.galaxyPerLightYear);
+  // The Contact camera looks down on the disk from 55°, from beyond the Sun.
+  const contactTarget = scale(galacticCenter, 0.5);
+  const overDisk = normalize(
+    add(scale(galacticNorth, Math.sin(55 * DEG)), scale(towardCenter, -Math.cos(55 * DEG))),
+  );
+
+  return {
+    direction,
+    sun: { position: sun, direction: normalize(sun) },
+    moonDirection: normalize(toScene(frame, system.moon)),
+    planets,
+    galaxy: { center: galacticCenter, towardCenter, north: galacticNorth },
+    skillPlane: skillPlane(aboutPosition, sun, eclipticNorth),
+    poses: {
+      home: { position: [0, 0, 0], target: homeTarget(normalize(sun)), up: [0, 1, 0] },
+      about: { position: aboutPosition, target: sun, up: eclipticNorth },
+      projects: { position: scale(overEcliptic, 2600), target: [0, 0, 0], up: eclipticNorth },
+      // Ticket 05 points this Waypoint at the Astrophotos.
+      astrophotos: { position: scale(overEcliptic, 3400), target: [0, 0, 0], up: eclipticNorth },
+      contact: {
+        position: add(contactTarget, scale(overDisk, 16_000)),
+        target: contactTarget,
+        up: towardCenter,
+      },
+    },
+  };
+}
+
+/**
+ * Where the camera at Earth looks. At night: south, low enough to show the
+ * horizon. In daytime: toward the Sun, high enough to show it.
+ */
+function homeTarget(sunDirection: Vec3): Vec3 {
+  const sunAltitude = Math.asin(sunDirection[1]) / DEG;
+  if (sunAltitude <= 0) return horizonDirection(26, 180);
+  const sunAzimuth = Math.atan2(sunDirection[0], -sunDirection[2]) / DEG;
+  return horizonDirection(Math.min(Math.max(sunAltitude - 12, 26), 60), sunAzimuth);
+}
+
+/** A plane facing the About camera, above and to the right of the Sun, beyond it. */
+function skillPlane(camera: Vec3, sun: Vec3, up: Vec3) {
+  const forward = normalize(sub(sun, camera));
+  const right = normalize(cross(forward, up));
+  const screenUp = cross(right, forward);
+  const center = add(add(add(camera, scale(forward, 220)), scale(right, 60)), scale(screenUp, 25));
+  return { center, right, up: screenUp };
+}

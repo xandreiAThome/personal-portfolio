@@ -14,6 +14,8 @@ interface ProjectCardProps {
   image: string;
   tags: string[];
   isPrivate?: boolean;
+  /** The Project's nearby star and its distance, such as "Sirius · 8.6 light-years". */
+  star: string;
   /** Opens the Project panel. */
   onOpen: () => void;
   className?: string;
@@ -26,6 +28,7 @@ export function ProjectCard({
   image,
   tags,
   isPrivate,
+  star,
   onOpen,
   className,
 }: ProjectCardProps) {
@@ -73,12 +76,15 @@ export function ProjectCard({
 
       {/* Project Info */}
       <div className="p-8 relative z-10 flex flex-col grow">
-        <div className="flex items-center gap-3 mb-4">
+        <div className="flex items-center gap-3 mb-2">
           <div className="w-2 h-2 rounded-full bg-primary animate-pulse shadow-[0_0_10px_var(--primary)]" />
           <H3 className="text-lg font-bold group-hover:text-primary-text transition-colors tracking-tight leading-none">
             {title}
           </H3>
         </div>
+        <p className="mb-4 pl-5 font-mono text-[11px] uppercase tracking-widest text-foreground/50">
+          {star}
+        </p>
         <Paragraph className="text-foreground/70 mb-8 text-sm leading-relaxed line-clamp-4">
           {summary}
         </Paragraph>

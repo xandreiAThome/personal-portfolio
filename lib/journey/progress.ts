@@ -46,10 +46,12 @@ export function sectionHoldRanges(
 
 export type Vec3 = readonly [number, number, number];
 
-/** Where the camera is and the point it looks at. */
+/** Where the camera is, the point it looks at, and the direction that is up on the screen. */
 export interface CameraPose {
   position: Vec3;
   target: Vec3;
+  /** A unit vector. It must not point along the line of sight. */
+  up: Vec3;
 }
 
 /**
@@ -61,11 +63,33 @@ export function cameraPose(
   waypoints: readonly CameraPose[],
   { from, to, t }: JourneyProgress,
 ): CameraPose {
-  const eased = t * t * (3 - 2 * t);
+  const eased = ease(t);
   return {
     position: curvePoint(waypoints.map((w) => w.position), from, to, eased),
     target: curvePoint(waypoints.map((w) => w.target), from, to, eased),
+    up: turn(waypoints[from].up, waypoints[to].up, eased),
   };
+}
+
+/** Eases in and out of each Waypoint (smoothstep). */
+function ease(t: number) {
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Blends one value for each Waypoint, such as how visible a part of the scene
+ * is, with the same easing as the camera.
+ */
+export function blendByWaypoint(values: readonly number[], { from, to, t }: JourneyProgress) {
+  return values[from] + (values[to] - values[from]) * ease(t);
+}
+
+/** The unit vector at local value `t` on the way from unit vector `a` to unit vector `b`. */
+function turn(a: Vec3, b: Vec3, t: number): Vec3 {
+  if (t === 0) return a;
+  const mixed = [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * t);
+  const length = Math.hypot(...mixed) || 1;
+  return [mixed[0] / length, mixed[1] / length, mixed[2] / length];
 }
 
 /** The point at local value `t` on the curve segment from point `from` to point `to`. */
