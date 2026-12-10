@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { LABEL_PRIORITY } from "@/lib/journey/label-overlap";
 import type { PlanetName } from "@/lib/sky/planets";
 import type { SceneLayout, ScenePlanet } from "@/lib/sky/layout";
 import type { Vec3 } from "@/lib/sky/vector";
@@ -40,15 +41,22 @@ export function SolarSystem({ layout }: { layout: SceneLayout }) {
   );
 }
 
-/** The names of the Sun and the planets. */
+/** The names of the Sun and the planets. Planet labels take priority over skill labels. */
 export function solarSystemLabels(layout: SceneLayout): SceneLabel[] {
   return [
-    { id: "solar-Sun", position: layout.sun.position, text: "Sun", offset: 22 },
+    {
+      id: "solar-Sun",
+      position: layout.sun.position,
+      text: "Sun",
+      offset: 22,
+      priority: LABEL_PRIORITY.planet + 1,
+    },
     ...layout.planets.map(({ name, position }) => ({
       id: `solar-${name}`,
       position,
       text: name,
       offset: 16,
+      priority: LABEL_PRIORITY.planet,
     })),
   ];
 }

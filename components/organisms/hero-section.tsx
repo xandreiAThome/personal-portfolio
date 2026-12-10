@@ -4,6 +4,7 @@ import { useState } from "react";
 import { H1 } from "@/components/atoms/heading";
 import { Markdown } from "@/components/atoms/markdown";
 import { FrameCorners } from "@/components/atoms/frame";
+import { useJourney } from "@/components/organisms/journey-provider";
 import { IoDownload } from "react-icons/io5";
 import type { Section } from "@/lib/content";
 import { formatCoordinates, MANILA } from "@/lib/sky/place";
@@ -36,6 +37,7 @@ interface HeroSectionProps {
 
 export function HeroSection({ hero }: HeroSectionProps) {
   const [isResumeOpen, setIsResumeOpen] = useState(false);
+  const { flyToSection } = useJourney();
   const parts = hero.headingParts;
   return (
     <section
@@ -82,6 +84,10 @@ export function HeroSection({ hero }: HeroSectionProps) {
         >
           <a
             href="#projects"
+            onClick={(e) => {
+              e.preventDefault();
+              flyToSection("projects");
+            }}
             className={cn(BUTTON, INK_BUTTON)}
           >
             Explore Projects

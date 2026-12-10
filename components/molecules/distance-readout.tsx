@@ -1,7 +1,13 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { FrameCorners } from "@/components/atoms/frame";
 import { useJourney } from "@/components/organisms/journey-provider";
+import {
+  flightDistanceKm,
+  formatFlightDistance,
+  sampleTimeline,
+} from "@/lib/journey/timeline";
 import type { WaypointId } from "@/lib/journey/waypoints";
 import { formatManilaTime } from "@/lib/sky/readout";
 
@@ -13,29 +19,75 @@ interface DistanceReadoutProps {
 }
 
 /**
- * Shows the real distance from Earth for the current Waypoint. At the Home
- * Sky, it also shows the Manila time of the sky. At the Astrophotos, it
- * shows the object of the Astrophoto in view.
+ * Shows the real distance from Earth for the current Waypoint and counts live
+ * during Flights. At the Home Sky, it also shows the Manila time of the sky.
  */
 export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadoutProps) {
-  const { waypoints, current, skyTime, activeAstrophoto } = useJourney();
+  const { waypoints, current, skyTime, activeAstrophoto, timeline, frame, sceneMode } =
+    useJourney();
+  const valueRef = useRef<HTMLDivElement>(null);
+  const manilaRef = useRef<HTMLDivElement>(null);
+
   const waypoint = waypoints[current];
-  if (!waypoint) return null;
   const astrophotoReadout =
-    waypoint.sectionId === "astrophotos" ? astrophotoReadouts?.[activeAstrophoto] : undefined;
+    waypoint?.sectionId === "astrophotos" ? astrophotoReadouts?.[activeAstrophoto] : undefined;
+  const staticText =
+    astrophotoReadout ?? (waypoint ? readouts?.[waypoint.sectionId] ?? waypoint.readout : "");
+
+  useEffect(() => {
+    if (sceneMode !== "live") return;
+    let raf = 0;
+    const tick = () => {
+      const valueEl = valueRef.current;
+      const manilaEl = manilaRef.current;
+      if (valueEl) {
+        if (frame.current.inAnchoredStretch) {
+          const sample = sampleTimeline(timeline, frame.current.scrollScreens);
+          if (
+            sample.segment.kind === "flight" &&
+            sample.segment.from === "home" &&
+            sample.segment.to === "about"
+          ) {
+            const text = formatFlightDistance(flightDistanceKm(sample.t));
+            if (valueEl.textContent !== text) valueEl.textContent = text;
+            if (manilaEl) manilaEl.style.display = "none";
+          } else if (sample.segment.kind === "hold" && sample.segment.waypoint === "home") {
+            if (valueEl.textContent !== "0 km") valueEl.textContent = "0 km";
+            if (manilaEl) manilaEl.style.display = "";
+          } else if (sample.segment.kind === "hold" && sample.segment.waypoint === "about") {
+            const aboutText = "8.3 light-minutes to the Sun";
+            if (valueEl.textContent !== aboutText) valueEl.textContent = aboutText;
+            if (manilaEl) manilaEl.style.display = "none";
+          }
+        } else {
+          if (valueEl.textContent !== staticText) valueEl.textContent = staticText;
+          if (manilaEl) {
+            manilaEl.style.display = waypoint?.sectionId === "home" ? "" : "none";
+          }
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [sceneMode, timeline, frame, staticText, waypoint?.sectionId]);
+
+  if (!waypoint) return null;
 
   return (
-    <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 pointer-events-none border border-hairline bg-background/80 px-4 py-3">
+    <div className="fixed top-16 right-4 md:top-auto md:bottom-6 md:right-6 z-40 pointer-events-none border border-hairline bg-background/75 px-3.5 py-2.5 md:px-4 md:py-3 backdrop-blur-[2px]">
       <FrameCorners />
       <div className="data-label text-[10px] text-muted-foreground">Distance from Earth</div>
-      <div className="mt-1 font-mono text-sm tabular-nums text-accent">
-        {astrophotoReadout ?? readouts?.[waypoint.sectionId] ?? waypoint.readout}
+      <div ref={valueRef} className="mt-1 font-mono text-xs md:text-sm tabular-nums text-accent">
+        {staticText}
       </div>
-      {waypoint.sectionId === "home" && (
-        <div className="mt-1 font-mono text-[11px] tabular-nums text-muted-foreground">
-          Sky above Manila at {formatManilaTime(skyTime)}
-        </div>
-      )}
+      <div
+        ref={manilaRef}
+        className="mt-1 font-mono text-[10px] md:text-[11px] tabular-nums text-muted-foreground"
+        style={{ display: waypoint.sectionId === "home" ? undefined : "none" }}
+      >
+        Sky above Manila at {formatManilaTime(skyTime)}
+      </div>
     </div>
   );
 }

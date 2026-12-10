@@ -1,6 +1,5 @@
 import { Navigation } from "@/components/organisms/navigation";
-import { HeroSection } from "@/components/organisms/hero-section";
-import { AboutSection } from "@/components/organisms/about-section";
+import { HeroAboutStretch } from "@/components/organisms/hero-about-stretch";
 import { ProjectsGrid } from "@/components/organisms/projects-grid";
 import { AstrophotosSection } from "@/components/organisms/astrophotos-section";
 import { ContactSection } from "@/components/organisms/contact-section";
@@ -29,8 +28,10 @@ export default async function Home() {
   const showAstrophotos = astrophotos.length > 0;
 
   return (
-    <JourneyProvider>
+    <JourneyProvider projectCount={projects.length} astrophotoCount={astrophotos.length}>
       <SceneBackdrop
+        heroHeadingParts={hero.headingParts}
+        aboutHeading={about.heading}
         projectStars={projects.map(({ slug, star }) => ({ slug, star }))}
         skills={about.skills}
         deepSkyTargets={astrophotos.map(({ slug, target }) => ({
@@ -41,16 +42,17 @@ export default async function Home() {
           distance: target.distance?.lightYears,
         }))}
       />
-      <main className="relative z-10 text-foreground">
+      <main className="relative text-foreground pointer-events-none">
         <Navigation showAstrophotos={showAstrophotos} />
-        <HeroSection hero={hero} />
-        <AboutSection about={about} />
-        <ProjectsGrid section={projectsSection} projects={projects} />
-        {showAstrophotos && (
-          <AstrophotosSection section={astrophotosSection} astrophotos={astrophotos} />
-        )}
-        <ContactSection contact={contact} />
-        <Footer />
+        <HeroAboutStretch hero={hero} about={about} />
+        <div className="relative z-[25] pointer-events-auto">
+          <ProjectsGrid section={projectsSection} projects={projects} />
+          {showAstrophotos && (
+            <AstrophotosSection section={astrophotosSection} astrophotos={astrophotos} />
+          )}
+          <ContactSection contact={contact} />
+          <Footer />
+        </div>
       </main>
       <WaypointRail />
       <DistanceReadout

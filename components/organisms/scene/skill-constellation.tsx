@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Vector3 } from "three";
+import { LABEL_PRIORITY } from "@/lib/journey/label-overlap";
 import type { SceneLayout } from "@/lib/sky/layout";
 import { skillConstellation } from "@/lib/sky/skill-constellation";
 import { add, scale, type Vec3 } from "@/lib/sky/vector";
@@ -10,9 +11,9 @@ import { FadeGroup } from "./fade";
 import { canvasPixels, type SceneLabel } from "./labels";
 import { StarPoints, starPointData } from "./star-points";
 
-/** Half the width of the constellation, in scene units. */
-const HALF_WIDTH = 75;
-/** How close the pointer must be to a star to show its name, in CSS pixels. */
+/** Half the width of the constellation, in scene units. Keeps every star in its northern sky patch. */
+const HALF_WIDTH = 44;
+/** How close the pointer must be to a star to highlight its name, in CSS pixels. */
 const HOVER_RADIUS = 22;
 
 /** The stars of the Skill Constellation, placed in the scene. */
@@ -38,14 +39,23 @@ export function placeSkillConstellation(
   };
 }
 
-/** The name of the hovered skill star. */
-export function skillLabel(
+/**
+ * Labels for every star of the Skill Constellation. Lower priority than planet
+ * labels so overlapping skill labels fade out cleanly; the hovered skill gets
+ * slightly higher priority within the constellation and brighter ink.
+ */
+export function skillLabels(
   constellation: PlacedSkillConstellation,
   hovered: number | null,
 ): SceneLabel[] {
-  if (hovered === null) return [];
-  const { name, position } = constellation.stars[hovered];
-  return [{ id: `skill-${name}`, position, text: name, offset: -20, strong: true }];
+  return constellation.stars.map(({ name, position }, index) => ({
+    id: `skill-${name}`,
+    position,
+    text: name,
+    offset: -16,
+    strong: hovered === index,
+    priority: hovered === index ? LABEL_PRIORITY.skill + 1 : LABEL_PRIORITY.skill,
+  }));
 }
 
 interface SkillConstellationProps {

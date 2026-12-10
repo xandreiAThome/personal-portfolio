@@ -5,6 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { BackSide, type Group } from "three";
 import visibleStars from "@/data/sky/stars.json";
 import constellationLines from "@/data/sky/constellation-lines.json";
+import { LABEL_PRIORITY } from "@/lib/journey/label-overlap";
 import { horizonDirection } from "@/lib/sky/coordinates";
 import { SCALE, type SceneLayout } from "@/lib/sky/layout";
 import { starBrightness, starColor, starPixelSize } from "@/lib/sky/star-color";
@@ -128,11 +129,13 @@ export function homeSkyLabels(layout: SceneLayout): SceneLabel[] {
       position: scale(direction, R * 0.98),
       text: name,
       offset: 16,
+      priority: LABEL_PRIORITY.planet,
     })),
     ...CARDINALS.map(({ label, azimuth }) => ({
       id: `cardinal-${label}`,
       position: scale(horizonDirection(1.5, azimuth), R * 0.9),
       text: label,
+      priority: LABEL_PRIORITY.cardinal,
     })),
   ];
 }
