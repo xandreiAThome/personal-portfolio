@@ -1,5 +1,5 @@
 import { Matrix4, Quaternion, Vector3 } from "three";
-import { EARTH_RADIUS, earthToSunPath } from "./earth-to-sun";
+import { EARTH_SURFACE_POS, earthToSunPath } from "./earth-to-sun";
 import { horizonAngles, horizonDirection } from "@/lib/sky/coordinates";
 import type { SceneLayout } from "@/lib/sky/layout";
 import { add, cross, length, normalize, scale, sub, type Vec3 } from "@/lib/sky/vector";
@@ -39,7 +39,7 @@ export interface AnchoredContentLayout {
  * CSS3D Plates stay in exact geometric sync.
  */
 export function anchoredContentLayout(layout: SceneLayout): AnchoredContentLayout {
-  const surface: Vec3 = [0, EARTH_RADIUS * 1.005 + 0.006, 0];
+  const surface = EARTH_SURFACE_POS;
   const az = horizonAngles(layout.poses.home.target).azimuth;
   const heroDist = 10;
 

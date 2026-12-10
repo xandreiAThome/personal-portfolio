@@ -18,6 +18,7 @@ import {
   earthToSunVisibility,
   moonPosition,
 } from "@/lib/journey/earth-to-sun";
+import { sampleTimeline } from "@/lib/journey/timeline";
 import { seededRandom } from "@/lib/random";
 import type { SceneLayout } from "@/lib/sky/layout";
 import { normalize, reject, sub } from "@/lib/sky/vector";
@@ -267,13 +268,13 @@ function createParticles(count: number) {
  * during a Flight, stopping cleanly when scrolling stops.
  */
 function DustStreaks({ particleShare }: { particleShare: number }) {
-  const { frame } = useJourney();
+  const { timeline, frame } = useJourney();
   const count = Math.max(60, Math.round(MAX_STREAKS * particleShare));
   const lines = useRef<LineSegments>(null);
   const lastPos = useRef<Vector3 | null>(null);
   const motion = useRef(new Vector3(0, 0, -1));
   const tmp = useRef(new Vector3());
-  const invQuat = useRef(new Vector3());
+  const displacement = useRef(new Vector3());
   const speedSmooth = useRef(0);
   const particlesRef = useRef<{ count: number; data: Float32Array } | null>(null);
 
@@ -292,10 +293,13 @@ function DustStreaks({ particleShare }: { particleShare: number }) {
       particlesRef.current = { count, data: createParticles(count) };
     }
     const particles = particlesRef.current.data;
-    const { inAnchoredStretch, speedScreensPerSec } = frame.current;
+    const { inAnchoredStretch, scrollScreens, speedScreensPerSec } = frame.current;
+    const sample = sampleTimeline(timeline, scrollScreens);
+    const inFlight = inAnchoredStretch && sample.span.kind === "flight";
+
     const now = tmp.current.copy(camera.position);
-    if (lastPos.current && inAnchoredStretch) {
-      const moved = invQuat.current.copy(now).sub(lastPos.current);
+    if (lastPos.current && inFlight) {
+      const moved = displacement.current.copy(now).sub(lastPos.current);
       if (moved.lengthSq() > 1e-14) {
         moved.applyQuaternion(camera.quaternion.clone().invert()).normalize();
         motion.current.lerp(moved, 0.2).normalize();
@@ -305,10 +309,16 @@ function DustStreaks({ particleShare }: { particleShare: number }) {
     else lastPos.current.copy(now);
 
     const dt = Math.min(delta, 0.05);
-    const wanted = inAnchoredStretch ? Math.min(Math.abs(speedScreensPerSec) * 4.5, 13) : 0;
-    speedSmooth.current += (wanted - speedSmooth.current) * Math.min(dt * 8, 1);
+    const wanted = inFlight ? Math.min(Math.abs(speedScreensPerSec) * 4.5, 13) : 0;
+    const smoothRate = inFlight ? 8 : 16;
+    speedSmooth.current += (wanted - speedSmooth.current) * Math.min(dt * smoothRate, 1);
     const speed = speedSmooth.current;
 
+    if (!inFlight && speed <= 0.04) {
+      speedSmooth.current = 0;
+      group.visible = false;
+      return;
+    }
     if (speed <= 0.04) {
       group.visible = false;
       return;

@@ -4,23 +4,12 @@ import type React from "react";
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import type { Group, Material } from "three";
-import { earthToSunVisibility } from "@/lib/journey/earth-to-sun";
+import { earthToSunVisibility, type ScenePart } from "@/lib/journey/earth-to-sun";
 import { blendByWaypoint } from "@/lib/journey/progress";
 import type { WaypointId } from "@/lib/journey/waypoints";
 import { useJourney } from "@/components/organisms/journey-provider";
 
-/** A part of the scene that fades in and out along the Journey. */
-export type ScenePart =
-  /** The stars of the Home Sky. */
-  | "stars"
-  /** The rest of the Home Sky: constellation lines, the Sun, the Moon, the planets and the horizon. */
-  | "homeSky"
-  | "solarSystem"
-  | "skillConstellation"
-  | "nearbyStars"
-  /** The objects of the Astrophotos. */
-  | "deepSky"
-  | "milkyWay";
+export type { ScenePart };
 
 /**
  * How visible each part of the scene is at each Waypoint, from 0 to 1.

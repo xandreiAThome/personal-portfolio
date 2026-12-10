@@ -85,6 +85,15 @@ describe("earthToSunPath", () => {
     expect(length(sub(moonExit.position, moon))).toBeLessThan(1.8);
   });
 
+  it("places the 3D Moon along its true unrefracted geometric direction rather than the refracted sky direction", () => {
+    const lowMoonLayout = sceneLayout(new Date("2026-12-10T10:00:00Z"));
+    const placedDir = normalize(moonPosition(lowMoonLayout));
+
+    expectVecClose(placedDir, lowMoonLayout.moonDirection, 6);
+    // Distinct from the atmospherically refracted Home Sky direction near the horizon.
+    expect(dot(placedDir, normalize(lowMoonLayout.moonSkyDirection))).toBeLessThan(0.999998);
+  });
+
   it("produces valid orthogonal unit up vectors at every sample along Hero -> About", () => {
     const aboutHold = timeline.holdOf("about")!;
     for (let i = 0; i <= 40; i++) {

@@ -8,9 +8,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
-  useState,
 } from "react";
-import { createPortal } from "react-dom";
 import { useFrame } from "@react-three/fiber";
 import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from "three";
 import {
@@ -25,15 +23,19 @@ import { cn } from "@/lib/utils";
 import { FrameCorners } from "@/components/atoms/frame";
 import type { Vec3 } from "@/lib/sky/vector";
 
-/** Descriptor for one 3D HTML Plate projected into the scene. */
-export interface PlateDescriptor {
-  id: string;
+/** Geometric anchor and resting pose for projecting one Plate into the 3D scene. */
+export interface PlateProjection {
   /** Anchor point in 3D scene coordinates. */
   anchor: Vec3;
   /** Resting orientation of the Plate in the scene (during a Flight). */
   restQuaternion: Quaternion;
   /** Reference distance at the Plate's Hold where 1 CSS px = 1 screen px. */
   holdDistance: number;
+}
+
+/** Descriptor for one 3D HTML Plate projected into the scene. */
+export interface PlateDescriptor extends PlateProjection {
+  id: string;
   /** Returns live opacity (`0..1`) and face-camera weight (`0..1`) every frame. */
   getState: () => { opacity: number; faceWeight: number };
 }
@@ -49,8 +51,14 @@ export interface LeaderDescriptor {
   getOrigin: (size: { width: number; height: number }) => { x: number; y: number };
 }
 
+interface PlateElements {
+  stage: HTMLDivElement;
+  cameraLayer: HTMLDivElement;
+  box: HTMLDivElement;
+}
+
 interface PlateEntry {
-  element: HTMLDivElement;
+  elements: PlateElements;
   descriptor: PlateDescriptor;
 }
 
@@ -61,21 +69,19 @@ interface LeaderEntry {
 }
 
 export interface PlateStageApi {
-  /** DOM element into which 3D Plates are portaled (`transform-style: preserve-3d`). */
-  portalTarget: HTMLDivElement | null;
-  registerPlate: (id: string, element: HTMLDivElement, descriptor: PlateDescriptor) => () => void;
+  registerPlate: (
+    id: string,
+    elements: PlateElements,
+    descriptor: PlateDescriptor,
+  ) => () => void;
   registerLeader: (
     id: string,
     line: SVGLineElement,
     dot: SVGCircleElement,
     descriptor: LeaderDescriptor,
   ) => () => void;
-  /** Syncs CSS3D Plates and mobile leader lines from the live Three.js camera. */
-  projectFrame: (
-    camera: PerspectiveCamera,
-    size: { width: number; height: number },
-    flatPlates: boolean,
-  ) => void;
+  /** Syncs in-place CSS3D Plates and mobile leader lines from the live Three.js camera. */
+  projectFrame: (camera: PerspectiveCamera, size: { width: number; height: number }) => void;
 }
 
 const PlateStageContext = createContext<PlateStageApi | null>(null);
@@ -85,14 +91,11 @@ export function usePlateStage() {
 }
 
 /**
- * Provides the shared CSS3D stage (`perspective` + `preserve-3d` camera layer)
- * and SVG mobile leader-line projection, keeping all Plates inside the main
- * React tree (so Journey, Lenis, and Radix Dialog contexts work natively).
+ * Coordinates CSS3D Plate transforms and SVG mobile leader-line projection
+ * without portaling any DOM outside its semantic `<section>` container, so
+ * every Plate remains in exact HTML reading order from SSR onward.
  */
 export function PlateStageProvider({ children }: { children: React.ReactNode }) {
-  const stageRef = useRef<HTMLDivElement>(null);
-  const cameraLayerRef = useRef<HTMLDivElement>(null);
-  const [portalTarget, setPortalTarget] = useState<HTMLDivElement | null>(null);
   const platesRef = useRef<Map<string, PlateEntry>>(new Map());
   const leadersRef = useRef<Map<string, LeaderEntry>>(new Map());
 
@@ -105,9 +108,8 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
     const projected = new Vector3();
 
     return {
-      portalTarget,
-      registerPlate: (id, element, descriptor) => {
-        platesRef.current.set(id, { element, descriptor });
+      registerPlate: (id, elements, descriptor) => {
+        platesRef.current.set(id, { elements, descriptor });
         return () => {
           platesRef.current.delete(id);
         };
@@ -118,10 +120,7 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
           leadersRef.current.delete(id);
         };
       },
-      projectFrame: (camera, size, flatPlates) => {
-        const stageEl = stageRef.current;
-        const camEl = cameraLayerRef.current;
-
+      projectFrame: (camera, size) => {
         camera.updateMatrixWorld();
         camera.getWorldDirection(camForward);
         const camPos: Vec3 = [camera.position.x, camera.position.y, camera.position.z];
@@ -130,17 +129,15 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
         const halfW = size.width / 2;
         const halfH = size.height / 2;
         const fovPx = camera.projectionMatrix.elements[5] * halfH;
+        const perspective = `${fovPx.toFixed(2)}px`;
+        const widthPx = `${size.width}px`;
+        const heightPx = `${size.height}px`;
+        const camTransform = `translateZ(${perspective}) ${cameraCssMatrix(
+          camera.matrixWorldInverse,
+        )} translate(${halfW.toFixed(2)}px, ${halfH.toFixed(2)}px)`;
 
-        if (stageEl && camEl) {
-          stageEl.style.perspective = `${fovPx.toFixed(2)}px`;
-          camEl.style.width = `${size.width}px`;
-          camEl.style.height = `${size.height}px`;
-          camEl.style.transform = `translateZ(${fovPx.toFixed(2)}px) ${cameraCssMatrix(
-            camera.matrixWorldInverse,
-          )} translate(${halfW.toFixed(2)}px, ${halfH.toFixed(2)}px)`;
-        }
-
-        for (const { element, descriptor } of platesRef.current.values()) {
+        for (const { elements, descriptor } of platesRef.current.values()) {
+          const { stage, cameraLayer, box } = elements;
           const { opacity, faceWeight } = descriptor.getState();
           const inFront = isInFrontOfCamera(
             descriptor.anchor,
@@ -150,22 +147,24 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
           );
 
           if (!inFront || opacity <= 0.005) {
-            element.style.visibility = "hidden";
-            element.style.opacity = "0";
-            element.style.pointerEvents = "none";
+            box.style.opacity = "0";
+            box.style.pointerEvents = "none";
             continue;
           }
 
-          const effectiveFace = flatPlates ? 1 : faceWeight;
-          plateBasis(descriptor.restQuaternion, camera.quaternion, effectiveFace, quat);
+          stage.style.perspective = perspective;
+          cameraLayer.style.width = widthPx;
+          cameraLayer.style.height = heightPx;
+          cameraLayer.style.transform = camTransform;
+
+          plateBasis(descriptor.restQuaternion, camera.quaternion, faceWeight, quat);
           posVec.set(...descriptor.anchor);
           worldMatrix.compose(posVec, quat, oneScale);
           const worldPerPx = plateWorldScale(descriptor.holdDistance, camera.fov, size.height);
 
-          element.style.visibility = "visible";
-          element.style.opacity = opacity.toFixed(3);
-          element.style.pointerEvents = opacity > 0.25 ? "auto" : "none";
-          element.style.transform = objectCssMatrix(worldMatrix, worldPerPx);
+          box.style.opacity = opacity.toFixed(3);
+          box.style.pointerEvents = opacity > 0.25 ? "auto" : "none";
+          box.style.transform = objectCssMatrix(worldMatrix, worldPerPx);
         }
 
         for (const { line, dot, descriptor } of leadersRef.current.values()) {
@@ -194,39 +193,20 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
         }
       },
     };
-  }, [portalTarget]);
+  }, []);
 
-  return (
-    <PlateStageContext.Provider value={api}>
-      {children}
-      {/* CSS3D Plate layer: sits above Canvas (z-0) and empty Journey spacer, below nav/rail/dialogs. */}
-      <div
-        ref={stageRef}
-        className="pointer-events-none fixed inset-0 z-20 overflow-hidden"
-        aria-hidden="false"
-      >
-        <div
-          ref={(el) => {
-            cameraLayerRef.current = el;
-            setPortalTarget(el);
-          }}
-          className="pointer-events-none absolute inset-0"
-          style={{ transformStyle: "preserve-3d" }}
-        />
-      </div>
-    </PlateStageContext.Provider>
-  );
+  return <PlateStageContext.Provider value={api}>{children}</PlateStageContext.Provider>;
 }
 
 /**
  * Updates CSS3D Plate transforms and mobile SVG leader lines every animation
  * frame from the live Three.js camera. Place inside `<Canvas>`.
  */
-export function PlateProjector({ flatPlates = false }: { flatPlates?: boolean }) {
+export function PlateProjector() {
   const stage = usePlateStage();
 
   useFrame(({ camera, size }) => {
-    stage?.projectFrame(camera as PerspectiveCamera, size, flatPlates);
+    stage?.projectFrame(camera as PerspectiveCamera, size);
   });
 
   return null;
@@ -234,12 +214,8 @@ export function PlateProjector({ flatPlates = false }: { flatPlates?: boolean })
 
 export interface PlateProps {
   id: string;
-  /** World coordinates where the Plate sits in the 3D scene. */
-  anchor: Vec3;
-  /** Resting orientation in the scene (during a Flight). */
-  restQuaternion: Quaternion;
-  /** Reference distance at Hold where CSS pixels map 1:1 to screen pixels. */
-  holdDistance: number;
+  /** 3D anchor and resting pose, or `null` before the live scene layout is ready. */
+  projection: PlateProjection | null;
   /** Frame-by-frame opacity and facing weight (`0` = resting, `1` = facing visitor). */
   getState: () => { opacity: number; faceWeight: number };
   /**
@@ -247,26 +223,32 @@ export interface PlateProps {
    * (faint hairline-framed backing with corner ticks).
    */
   backing: "glow" | "framed";
+  /** Hides the Plate from assistive technology when another representation is active. */
+  ariaHidden?: boolean;
+  /** Prevents keyboard focus when another representation is active (e.g. pre-WebGL Hero). */
+  inert?: boolean;
   className?: string;
   children: React.ReactNode;
 }
 
 /**
- * Places an HTML block on a 3D plane in the scene next to its object.
- * During a Flight it tilts, shrinks with distance, and passes by; at its Hold
- * it turns smoothly to face the visitor.
+ * Places an HTML block on a 3D plane in the scene next to its object, rendered
+ * in place inside its owning `<section>` so HTML reading order and SSR
+ * completeness are always preserved.
  */
 export function Plate({
   id,
-  anchor,
-  restQuaternion,
-  holdDistance,
+  projection,
   getState,
   backing,
+  ariaHidden = false,
+  inert = false,
   className,
   children,
 }: PlateProps) {
   const stage = usePlateStage();
+  const stageRef = useRef<HTMLDivElement>(null);
+  const cameraLayerRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const latestState = useRef(getState);
 
@@ -274,38 +256,64 @@ export function Plate({
     latestState.current = getState;
   });
 
+  const anchor = projection?.anchor;
+  const restQuaternion = projection?.restQuaternion;
+  const holdDistance = projection?.holdDistance;
+
   useEffect(() => {
-    const el = boxRef.current;
-    if (!stage || !el) return;
-    return stage.registerPlate(id, el, {
+    const stageEl = stageRef.current;
+    const cameraLayerEl = cameraLayerRef.current;
+    const boxEl = boxRef.current;
+    if (!stage || !stageEl || !cameraLayerEl || !boxEl || !anchor || !restQuaternion || holdDistance === undefined) {
+      if (boxEl) {
+        boxEl.style.opacity = "0";
+        boxEl.style.pointerEvents = "none";
+      }
+      return;
+    }
+    return stage.registerPlate(
       id,
-      anchor,
-      restQuaternion,
-      holdDistance,
-      getState: () => latestState.current(),
-    });
+      { stage: stageEl, cameraLayer: cameraLayerEl, box: boxEl },
+      {
+        id,
+        anchor,
+        restQuaternion,
+        holdDistance,
+        getState: () => latestState.current(),
+      },
+    );
   }, [stage, id, anchor, restQuaternion, holdDistance]);
 
-  if (!stage?.portalTarget) return null;
-
-  return createPortal(
+  return (
     <div
-      ref={boxRef}
-      className="invisible absolute left-0 top-0 will-change-transform"
-      style={{ backfaceVisibility: "hidden" }}
+      ref={stageRef}
+      aria-hidden={ariaHidden || undefined}
+      inert={inert || undefined}
+      className="pointer-events-none fixed inset-0 z-20 overflow-hidden"
     >
       <div
-        className={cn(
-          backing === "framed"
-            ? "relative border border-hairline bg-background/55 px-6 py-5 backdrop-blur-[2px]"
-            : "[text-shadow:0_2px_18px_rgb(5_6_12/0.95),0_0_8px_rgb(5_6_12/0.9)]",
-          className,
-        )}
+        ref={cameraLayerRef}
+        className="pointer-events-none absolute inset-0"
+        style={{ transformStyle: "preserve-3d" }}
       >
-        {backing === "framed" && <FrameCorners />}
-        {children}
+        <div
+          ref={boxRef}
+          className="pointer-events-none absolute left-0 top-0 opacity-0 will-change-transform"
+          style={{ backfaceVisibility: "hidden" }}
+        >
+          <div
+            className={cn(
+              backing === "framed"
+                ? "relative border border-hairline bg-background/55 px-6 py-5 backdrop-blur-[2px]"
+                : "[text-shadow:0_2px_18px_rgb(5_6_12/0.95),0_0_8px_rgb(5_6_12/0.9)]",
+              className,
+            )}
+          >
+            {backing === "framed" && <FrameCorners />}
+            {children}
+          </div>
+        </div>
       </div>
-    </div>,
-    stage.portalTarget,
+    </div>
   );
 }

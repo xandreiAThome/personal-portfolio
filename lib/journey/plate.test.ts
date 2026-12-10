@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from "three";
+import { buildTimeline, sampleTimeline } from "./timeline";
 import {
+  aboutPlateState,
   cameraCssMatrix,
+  heroPlateState,
   isInFrontOfCamera,
   objectCssMatrix,
   plateBasis,
@@ -52,5 +55,50 @@ describe("CSS3D matrices", () => {
     expect(objCss.startsWith("translate(-50%,-50%) matrix3d(")).toBe(true);
     expect(camCss).not.toContain("NaN");
     expect(objCss).not.toContain("NaN");
+  });
+});
+
+describe("Plate Hold and Flight motion states", () => {
+  const timeline = buildTimeline({ projectCount: 7, astrophotoCount: 3 });
+  const flight1 = timeline.flightBetween("home", "about")!;
+  const aboutHold = timeline.holdOf("about")!;
+
+  it("faces the visitor during the Hero Hold and tilts away as Flight 1 lifts off", () => {
+    expect(heroPlateState(sampleTimeline(timeline, 0.5))).toEqual({ opacity: 1, faceWeight: 1 });
+
+    const liftoff = heroPlateState(sampleTimeline(timeline, flight1.start + 0.05 * flight1.length));
+    expect(liftoff.opacity).toBeGreaterThan(0);
+    expect(liftoff.opacity).toBeLessThan(1);
+    expect(liftoff.faceWeight).toBeGreaterThan(0);
+    expect(liftoff.faceWeight).toBeLessThan(1);
+
+    expect(heroPlateState(sampleTimeline(timeline, aboutHold.start + 0.2))).toEqual({
+      opacity: 0,
+      faceWeight: 0,
+    });
+  });
+
+  it("turns to face the visitor on arrival at About, stays flat while reading, and tilts away as it departs toward the Skill Constellation", () => {
+    // Arrival at end of Flight 1: tilting in and fading up.
+    const arriving = aboutPlateState(sampleTimeline(timeline, flight1.start + 0.92 * flight1.length));
+    expect(arriving.opacity).toBeGreaterThan(0);
+    expect(arriving.opacity).toBeLessThan(1);
+    expect(arriving.faceWeight).toBeGreaterThan(0);
+    expect(arriving.faceWeight).toBeLessThan(1);
+
+    // Reading portion of About Hold: squarely facing the visitor.
+    expect(aboutPlateState(sampleTimeline(timeline, aboutHold.start + 0.3 * aboutHold.length)))
+      .toEqual({ opacity: 1, faceWeight: 1 });
+
+    // Departure toward the Skill Constellation: relaxes faceWeight toward 0 while fading out.
+    const departing = aboutPlateState(sampleTimeline(timeline, aboutHold.start + 0.78 * aboutHold.length));
+    expect(departing.opacity).toBeGreaterThan(0);
+    expect(departing.opacity).toBeLessThan(1);
+    expect(departing.faceWeight).toBeGreaterThan(0);
+    expect(departing.faceWeight).toBeLessThan(0.6);
+
+    // End of About Hold: fully gone and resting.
+    expect(aboutPlateState(sampleTimeline(timeline, aboutHold.start + 0.95 * aboutHold.length)))
+      .toEqual({ opacity: 0, faceWeight: 0 });
   });
 });

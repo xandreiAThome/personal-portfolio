@@ -1,3 +1,4 @@
+import { AU_KM } from "@/lib/sky/layout";
 import type { WaypointId } from "./waypoints";
 
 /** Scroll lengths, in screen heights, from the Journey spec. */
@@ -10,7 +11,7 @@ export const TIMELINE_LENGTHS = {
   shortFlight: 0.5,
 } as const;
 
-export interface HoldSegment {
+export interface HoldSpan {
   kind: "hold";
   id: string;
   waypoint: WaypointId;
@@ -21,7 +22,7 @@ export interface HoldSegment {
   length: number;
 }
 
-export interface FlightSegment {
+export interface FlightSpan {
   kind: "flight";
   id: string;
   from: WaypointId;
@@ -33,16 +34,16 @@ export interface FlightSegment {
   length: number;
 }
 
-export type TimelineSegment = HoldSegment | FlightSegment;
+export type TimelineSpan = HoldSpan | FlightSpan;
 
 export interface JourneyTimeline {
-  segments: readonly TimelineSegment[];
+  spans: readonly TimelineSpan[];
   /** Total scroll travel in screen heights. Page height is `totalScreens + 1` screens. */
   totalScreens: number;
-  /** Finds the Hold segment for a Waypoint (and optional item index). */
-  holdOf: (waypoint: WaypointId, itemIndex?: number) => HoldSegment | undefined;
+  /** Finds the Hold span for a Waypoint (and optional item index). */
+  holdOf: (waypoint: WaypointId, itemIndex?: number) => HoldSpan | undefined;
   /** Finds the long Flight leaving a Waypoint to another Waypoint. */
-  flightBetween: (from: WaypointId, to: WaypointId) => FlightSegment | undefined;
+  flightBetween: (from: WaypointId, to: WaypointId) => FlightSpan | undefined;
 }
 
 export interface TimelineCounts {
@@ -55,14 +56,14 @@ export interface TimelineCounts {
  * heights, for the current number of Projects and Astrophotos.
  */
 export function buildTimeline({ projectCount, astrophotoCount }: TimelineCounts): JourneyTimeline {
-  const segments: TimelineSegment[] = [];
+  const spans: TimelineSpan[] = [];
   let cursor = 0;
 
   const pushHold = (waypoint: WaypointId, itemIndex?: number) => {
     const start = cursor;
     const length = TIMELINE_LENGTHS.hold;
     cursor += length;
-    segments.push({
+    spans.push({
       kind: "hold",
       id: itemIndex === undefined ? `hold-${waypoint}` : `hold-${waypoint}-${itemIndex}`,
       waypoint,
@@ -86,7 +87,7 @@ export function buildTimeline({ projectCount, astrophotoCount }: TimelineCounts)
       fromItemIndex !== undefined && toItemIndex !== undefined
         ? `${from}-${fromItemIndex}-to-${to}-${toItemIndex}`
         : `${from}-to-${to}`;
-    segments.push({
+    spans.push({
       kind: "flight",
       id: `flight-${suffix}`,
       from,
@@ -128,47 +129,57 @@ export function buildTimeline({ projectCount, astrophotoCount }: TimelineCounts)
   pushHold("contact");
 
   return {
-    segments,
+    spans,
     totalScreens: cursor,
     holdOf: (waypoint, itemIndex) =>
-      segments.find(
-        (s): s is HoldSegment =>
+      spans.find(
+        (s): s is HoldSpan =>
           s.kind === "hold" &&
           s.waypoint === waypoint &&
           (itemIndex === undefined ? s.itemIndex === undefined || s.itemIndex === 0 : s.itemIndex === itemIndex),
       ),
     flightBetween: (from, to) =>
-      segments.find(
-        (s): s is FlightSegment => s.kind === "flight" && s.from === from && s.to === to,
+      spans.find(
+        (s): s is FlightSpan => s.kind === "flight" && s.from === from && s.to === to,
       ),
   };
 }
 
 export interface TimelineSample {
-  segment: TimelineSegment;
-  /** Local progress within `segment`, from 0 at `start` to 1 at `end`. */
+  span: TimelineSpan;
+  /** Local progress within `span`, from 0 at `start` to 1 at `end`. */
   t: number;
   /** The clamped scroll position in screen heights. */
   scrollScreens: number;
 }
 
+/** True when `sample` is inside the Hold for `waypoint`. */
+export function isHoldAt(sample: TimelineSample, waypoint: WaypointId): boolean {
+  return sample.span.kind === "hold" && sample.span.waypoint === waypoint;
+}
+
+/** True when `sample` is inside the first long Flight (`home -> about`). */
+export function isEarthToSunFlight(sample: TimelineSample): boolean {
+  return sample.span.kind === "flight" && sample.span.from === "home" && sample.span.to === "about";
+}
+
 /** Evaluates which Hold or Flight is active at a scroll position in screen heights. */
 export function sampleTimeline(timeline: JourneyTimeline, scrollScreens: number): TimelineSample {
   const clamped = Math.min(Math.max(scrollScreens, 0), timeline.totalScreens);
-  const { segments } = timeline;
-  for (let i = 0; i < segments.length; i++) {
-    const segment = segments[i];
-    const isLast = i === segments.length - 1;
-    if (clamped < segment.end || isLast) {
-      const t = segment.length > 0 ? Math.min(Math.max((clamped - segment.start) / segment.length, 0), 1) : 0;
-      return { segment, t, scrollScreens: clamped };
+  const { spans } = timeline;
+  for (let i = 0; i < spans.length; i++) {
+    const span = spans[i];
+    const isLast = i === spans.length - 1;
+    if (clamped < span.end || isLast) {
+      const t = span.length > 0 ? Math.min(Math.max((clamped - span.start) / span.length, 0), 1) : 0;
+      return { span, t, scrollScreens: clamped };
     }
   }
-  return { segment: segments[0], t: 0, scrollScreens: 0 };
+  return { span: spans[0], t: 0, scrollScreens: 0 };
 }
 
 /** 1 AU in kilometers (exact IAU 2012 definition). */
-export const SUN_DISTANCE_KM = 149_597_870.7;
+export const SUN_DISTANCE_KM = AU_KM;
 /** Average Earth–Moon distance in kilometers. */
 export const MEAN_MOON_DISTANCE_KM = 384_400;
 const KM_PER_LIGHT_SECOND = 299_792.458;
@@ -249,8 +260,7 @@ export function flightCaptionAt(
   sample: TimelineSample,
   options?: { moonDistanceKm?: number; sunDistanceKm?: number },
 ): FlightCaption | null {
-  if (sample.segment.kind !== "flight") return null;
-  if (sample.segment.from !== "home" || sample.segment.to !== "about") return null;
+  if (!isEarthToSunFlight(sample)) return null;
 
   const moonKm = options?.moonDistanceKm ?? MEAN_MOON_DISTANCE_KM;
   const sunKm = options?.sunDistanceKm ?? SUN_DISTANCE_KM;

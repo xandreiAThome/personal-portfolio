@@ -159,11 +159,11 @@ export function JourneyProvider({
       if (liveAnchored && scrollScreens <= aboutHoldEnd) {
         const sample = sampleTimeline(timeline, scrollScreens);
         const wpId: WaypointId =
-          sample.segment.kind === "hold"
-            ? sample.segment.waypoint
+          sample.span.kind === "hold"
+            ? sample.span.waypoint
             : sample.t < 0.5
-              ? sample.segment.from
-              : sample.segment.to;
+              ? sample.span.from
+              : sample.span.to;
         const idx = waypointsRef.current.findIndex((w) => w.sectionId === wpId);
         if (idx >= 0) setCurrent(idx);
       } else {

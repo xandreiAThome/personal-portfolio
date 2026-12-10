@@ -59,6 +59,9 @@ export function lookFromEarth(direction: Vec3, north: Vec3): CameraPose {
   return { position: [0, 0, 0], target: scale(direction, 1000), up: normalize(up) };
 }
 
+/** 1 AU in kilometers (exact IAU 2012 definition). */
+export const AU_KM = 149_597_870.7;
+
 /** The distance from the Sun to the center of the Milky Way. */
 export const GALACTIC_CENTER_LIGHT_YEARS = 26_000;
 
@@ -96,7 +99,14 @@ export interface SceneLayout {
   /** Unit vector toward the north celestial pole. */
   celestialNorth: Vec3;
   sun: { position: Vec3; skyDirection: Vec3 };
+  /** True geometric direction of the Moon from Manila, for placing the 3D Moon in space. */
+  moonDirection: Vec3;
+  /** Refracted direction of the Moon as seen from the ground in Manila, for the Home Sky. */
   moonSkyDirection: Vec3;
+  /** Real Earth–Moon distance at the moment of the visit, in kilometers. */
+  moonDistanceKm: number;
+  /** Real Earth–Sun distance at the moment of the visit, in kilometers. */
+  sunDistanceKm: number;
   planets: ScenePlanet[];
   galaxy: {
     center: Vec3;
@@ -156,13 +166,18 @@ export function sceneLayout(date: Date): SceneLayout {
 
   const sunSkyDirection = refract(sun);
   const celestialNorth = direction({ ra: 0, dec: 90 });
+  const moonScene = toScene(frame, system.moon);
+  const moonDirection = normalize(moonScene);
 
   return {
     direction,
     celestialNorth,
     skyDirection: (position) => refract(direction(position)),
     sun: { position: sun, skyDirection: sunSkyDirection },
-    moonSkyDirection: refract(toScene(frame, system.moon)),
+    moonDirection,
+    moonSkyDirection: refract(moonScene),
+    moonDistanceKm: length(system.moon) * AU_KM,
+    sunDistanceKm: length(system.sun) * AU_KM,
     planets,
     galaxy: { center: galacticCenter, towardCenter, north: galacticNorth },
     skillPlane: placedSkillPlane,

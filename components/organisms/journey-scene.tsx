@@ -10,7 +10,12 @@ import { anchoredContentLayout } from "@/lib/journey/anchors";
 import { EARTH_RADIUS, earthToSunPath } from "@/lib/journey/earth-to-sun";
 import { LABEL_PRIORITY } from "@/lib/journey/label-overlap";
 import { blendByWaypoint, cameraPose } from "@/lib/journey/progress";
-import { ramp, sampleTimeline } from "@/lib/journey/timeline";
+import {
+  isEarthToSunFlight,
+  isHoldAt,
+  ramp,
+  sampleTimeline,
+} from "@/lib/journey/timeline";
 import type { WaypointId } from "@/lib/journey/waypoints";
 import { lookFromEarth, sceneLayout, type SceneLayout } from "@/lib/sky/layout";
 import { add, scale, turnToward, type Vec3 } from "@/lib/sky/vector";
@@ -169,8 +174,8 @@ export default function JourneyScene({
     const { inAnchoredStretch, scrollScreens } = frame.current;
     if (!inAnchoredStretch) return 1;
     const sample = sampleTimeline(timeline, scrollScreens);
-    if (sample.segment.kind === "hold") return 1;
-    if (sample.segment.from === "home" && sample.segment.to === "about") {
+    if (sample.span.kind === "hold") return 1;
+    if (isEarthToSunFlight(sample)) {
       // Fade Home Sky labels out on climb; fade Solar System & Skill labels in on arrival.
       if (sample.t < 0.5) return 1 - ramp(sample.t, 0.02, 0.1);
       return ramp(sample.t, 0.9, 0.99);
@@ -249,8 +254,8 @@ function AnchoredHeadings({
     const { inAnchoredStretch, scrollScreens } = frame.current;
     if (!inAnchoredStretch) return 0;
     const sample = sampleTimeline(timeline, scrollScreens);
-    if (sample.segment.kind === "hold" && sample.segment.waypoint === "home") return 1;
-    if (sample.segment.kind === "flight" && sample.segment.from === "home") {
+    if (isHoldAt(sample, "home")) return 1;
+    if (isEarthToSunFlight(sample)) {
       return 1 - ramp(sample.t, 0.01, 0.11);
     }
     return 0;
@@ -260,10 +265,10 @@ function AnchoredHeadings({
     const { scrollScreens, inAnchoredStretch } = frame.current;
     if (!inAnchoredStretch) return 0;
     const sample = sampleTimeline(timeline, scrollScreens);
-    if (sample.segment.kind === "flight" && sample.segment.from === "home" && sample.segment.to === "about") {
+    if (isEarthToSunFlight(sample)) {
       return ramp(sample.t, 0.88, 0.99);
     }
-    if (sample.segment.kind === "hold" && sample.segment.waypoint === "about") {
+    if (isHoldAt(sample, "about")) {
       return isNarrow ? 1 - ramp(sample.t, 0.6, 0.85) : 1 - ramp(sample.t, 0.7, 0.9);
     }
     return 0;

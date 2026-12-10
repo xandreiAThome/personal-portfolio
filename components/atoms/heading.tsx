@@ -6,18 +6,13 @@ interface HeadingProps {
   className?: string;
 }
 
+/** Display serif classes for the main Hero title (used on both `H1` and the visual pre-WebGL overlay). */
+export const H1_CLASS =
+  "font-display font-normal text-6xl md:text-8xl text-balance leading-[0.95] tracking-tight";
+
 /** The page title, in the display serif. */
 export function H1({ children, className }: HeadingProps) {
-  return (
-    <h1
-      className={cn(
-        "font-display font-normal text-6xl md:text-8xl text-balance leading-[0.95] tracking-tight",
-        className,
-      )}
-    >
-      {children}
-    </h1>
-  );
+  return <h1 className={cn(H1_CLASS, className)}>{children}</h1>;
 }
 
 /** A Section heading, in the display serif. */

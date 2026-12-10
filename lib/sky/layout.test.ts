@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { horizonAngles } from "./coordinates";
 import { SCALE, deepSkyDistance, lookFromEarth, sceneLayout } from "./layout";
 import { angleBetween, dot, length, normalize, sub, type Vec3 } from "./vector";
 
@@ -69,5 +70,34 @@ describe("skillPlane", () => {
     for (const planet of layout.planets) {
       expect(length(sub(layout.skillPlane.center, planet.position))).toBeGreaterThan(60);
     }
+  });
+});
+
+describe("sceneLayout Moon direction and visit-date distances", () => {
+  it("keeps true geometric moonDirection unrefracted while moonSkyDirection includes refraction near the horizon", () => {
+    // At 2026-12-10T10:00:00Z the Moon is ~4.16° above the Manila horizon, where refraction lifts it by ~0.18°.
+    const layout = sceneLayout(new Date("2026-12-10T10:00:00Z"));
+    const trueAlt = horizonAngles(layout.moonDirection).altitude;
+    const refractedAlt = horizonAngles(layout.moonSkyDirection).altitude;
+
+    expect(length(layout.moonDirection)).toBeCloseTo(1, 6);
+    expect(trueAlt).toBeGreaterThan(3.5);
+    expect(trueAlt).toBeLessThan(4.5);
+    expect(refractedAlt - trueAlt).toBeGreaterThan(0.15);
+    expect(refractedAlt - trueAlt).toBeLessThan(0.3);
+  });
+
+  it("computes real visit-date Earth–Moon and Earth–Sun distances in km", () => {
+    // 2026-12-10T14:00:00Z: Moon near apogee (~410,818 km), Earth near perihelion (~147.33M km).
+    const winter = sceneLayout(new Date("2026-12-10T14:00:00Z"));
+    expect(winter.moonDistanceKm).toBeGreaterThan(405_000);
+    expect(winter.moonDistanceKm).toBeLessThan(415_000);
+    expect(winter.sunDistanceKm).toBeGreaterThan(147_000_000);
+    expect(winter.sunDistanceKm).toBeLessThan(148_000_000);
+
+    // 2026-07-06T12:00:00Z: Earth near aphelion (~152.1M km).
+    const summer = sceneLayout(new Date("2026-07-06T12:00:00Z"));
+    expect(summer.sunDistanceKm).toBeGreaterThan(151_500_000);
+    expect(summer.sunDistanceKm).toBeLessThan(152_600_000);
   });
 });

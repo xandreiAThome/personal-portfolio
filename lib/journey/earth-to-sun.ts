@@ -1,5 +1,11 @@
 import type { CameraPose } from "./progress";
-import { piecewiseStops, sampleTimeline, type JourneyTimeline } from "./timeline";
+import {
+  isEarthToSunFlight,
+  isHoldAt,
+  piecewiseStops,
+  sampleTimeline,
+  type JourneyTimeline,
+} from "./timeline";
 import { horizonAngles, horizonDirection } from "@/lib/sky/coordinates";
 import type { SceneLayout } from "@/lib/sky/layout";
 import {
@@ -17,16 +23,35 @@ import {
 
 /** Scene radius of the Earth globe (matches Earth in SolarSystem). */
 export const EARTH_RADIUS = 0.6;
+/** Camera anchor right above the Manila surface on the Earth globe. */
+export const EARTH_SURFACE_POS: Vec3 = [0, EARTH_RADIUS * 1.005 + 0.006, 0];
 /** Compressed Earth–Moon distance in scene units (see ADR 0002). */
 export const MOON_DISTANCE = 5;
 /** Enlarged Moon radius in scene units so it reads clearly during the flyby. */
 export const MOON_RADIUS = 0.19;
 
+/** A part of the 3D scene that fades in and out along the Journey. */
+export type ScenePart =
+  /** The stars of the Home Sky. */
+  | "stars"
+  /** The rest of the Home Sky: constellation lines, the Sun, the Moon, the planets and the horizon. */
+  | "homeSky"
+  | "earthGlobe"
+  | "earthHalo"
+  | "manilaMarker"
+  | "moon"
+  | "solarSystem"
+  | "skillConstellation"
+  | "nearbyStars"
+  /** The objects of the Astrophotos. */
+  | "deepSky"
+  | "milkyWay";
+
 const Y: Vec3 = [0, 1, 0];
 
-/** The Moon's scene position: its true direction from Manila, at a compressed distance. */
+/** The Moon's scene position: its true geometric direction from Manila, at a compressed distance. */
 export function moonPosition(layout: SceneLayout): Vec3 {
-  return scale(normalize(layout.moonSkyDirection), MOON_DISTANCE);
+  return scale(normalize(layout.moonDirection), MOON_DISTANCE);
 }
 
 /** Rotates `v` around unit `axis` by `angle` radians (Rodrigues' formula). */
@@ -58,7 +83,7 @@ interface PoseKey {
 const smoothstep = (t: number) => t * t * (3 - 2 * t);
 
 /**
- * Centripetal Catmull-Rom (alpha = 0.5) on the segment from p1 to p2.
+ * Centripetal Catmull-Rom (alpha = 0.5) on the span from p1 to p2.
  * Prevents overshoot when keypoint distances jump from Moon scale (~1 unit)
  * to Solar System scale (~120 units).
  */
@@ -101,7 +126,7 @@ function interpolateKeys(keys: readonly PoseKey[], s: number): CameraPose {
   const a = keys[i];
   const b = keys[i + 1];
   const raw = (clamped - a.t) / (b.t - a.t || 1);
-  // Ease gently at the first and last legs so the camera departs and arrives smoothly.
+  // Ease gently at the first and last spans so the camera departs and arrives smoothly.
   const t =
     i === 0 || i === keys.length - 2
       ? smoothstep(raw) * 0.5 + raw * 0.5
@@ -135,7 +160,7 @@ export interface EarthToSunPath {
  * boundary and hand off seamlessly to `layout.poses.about`.
  */
 export function earthToSunPath(layout: SceneLayout): EarthToSunPath {
-  const surface: Vec3 = [0, EARTH_RADIUS * 1.005 + 0.006, 0];
+  const surface = EARTH_SURFACE_POS;
   const az = horizonAngles(layout.poses.home.target).azimuth;
   const homeDir = normalize(layout.poses.home.target);
   const moon = moonPosition(layout);
@@ -231,17 +256,13 @@ export function earthToSunPath(layout: SceneLayout): EarthToSunPath {
 
   const poseAt = (timeline: JourneyTimeline, scrollScreens: number): CameraPose => {
     const sample = sampleTimeline(timeline, scrollScreens);
-    if (sample.segment.kind === "hold" && sample.segment.waypoint === "home") {
+    if (isHoldAt(sample, "home")) {
       return heroHoldPose(sample.t);
     }
-    if (
-      sample.segment.kind === "flight" &&
-      sample.segment.from === "home" &&
-      sample.segment.to === "about"
-    ) {
+    if (isEarthToSunFlight(sample)) {
       return flightPose(sample.t);
     }
-    if (sample.segment.kind === "hold" && sample.segment.waypoint === "about") {
+    if (isHoldAt(sample, "about")) {
       return aboutHoldPose(sample.t);
     }
     return aboutHoldPose(1);
@@ -255,27 +276,24 @@ export function earthToSunPath(layout: SceneLayout): EarthToSunPath {
  * At the end of the About Hold, weights match `VISIBILITY.about` in `fade.tsx`.
  */
 export function earthToSunVisibility(
-  part: string,
+  part: ScenePart,
   timeline: JourneyTimeline,
   scrollScreens: number,
 ): number {
   const sample = sampleTimeline(timeline, scrollScreens);
-  const { segment, t } = sample;
+  const { t } = sample;
 
-  if (segment.kind === "hold" && segment.waypoint === "home") {
+  if (isHoldAt(sample, "home")) {
     switch (part) {
       case "stars":
       case "homeSky":
         return 1;
-      case "earthGlobe":
-      case "earthHalo":
-        return 0;
       default:
         return 0;
     }
   }
 
-  if (segment.kind === "flight" && segment.from === "home" && segment.to === "about") {
+  if (isEarthToSunFlight(sample)) {
     switch (part) {
       case "stars":
         return piecewiseStops(t, [[0, 1], [0.85, 0.72], [1, 0.55]]);
@@ -300,7 +318,7 @@ export function earthToSunVisibility(
     }
   }
 
-  if (segment.kind === "hold" && segment.waypoint === "about") {
+  if (isHoldAt(sample, "about")) {
     switch (part) {
       case "stars":
         return 0.55;
