@@ -3,6 +3,7 @@
 import { NavLink } from "@/components/molecules/nav-link";
 import { useState, useEffect, useMemo } from "react";
 import { motion } from "motion/react";
+import { REVEAL_TRANSITION } from "@/lib/motion";
 import { IoIosMenu } from "react-icons/io";
 import { useLenis } from "lenis/react";
 import {
@@ -88,7 +89,7 @@ export function Navigation() {
     <motion.nav
       initial={{ y: -30, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
-      transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1] }}
+      transition={REVEAL_TRANSITION}
       className="fixed top-0 left-0 right-0 z-50 border-b border-white/5 bg-background/60 backdrop-blur-2xl"
       aria-label="Main Navigation"
     >

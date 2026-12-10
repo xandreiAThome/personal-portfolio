@@ -3,6 +3,7 @@
 import type React from "react";
 import { CiLinkedin } from "react-icons/ci";
 import { motion } from "motion/react";
+import { REVEAL_TRANSITION } from "@/lib/motion";
 import { Starfield } from "@/components/atoms/starfield";
 import { H2 } from "@/components/atoms/heading";
 import { Markdown } from "@/components/atoms/markdown";
@@ -10,6 +11,7 @@ import { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import { FaGithub } from "react-icons/fa";
 import { MdOutlineEmail } from "react-icons/md";
 import type { Section } from "@/lib/content";
+import type { SocialIcon } from "@/lib/content/social-icons";
 
 type TurnstileAPI = {
   render: (container: HTMLElement, options: { sitekey: string }) => string;
@@ -23,7 +25,7 @@ declare global {
   }
 }
 
-const iconMap: Record<string, React.ReactNode> = {
+const iconMap: Record<SocialIcon, React.ReactNode> = {
   FaGithub: <FaGithub />,
   CiLinkedin: <CiLinkedin />,
   MdOutlineEmail: <MdOutlineEmail />,
@@ -168,7 +170,7 @@ export function ContactSection({ contact }: ContactSectionProps) {
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-100px" }}
-          transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1] }}
+          transition={REVEAL_TRANSITION}
         >
           <div className="flex items-center gap-2 mb-4">
             <span className="text-secondary-text tracking-widest text-[10px] uppercase font-mono">
@@ -191,7 +193,7 @@ export function ContactSection({ contact }: ContactSectionProps) {
             initial={{ opacity: 0, x: -15 }}
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true, margin: "-100px" }}
-            transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1], delay: 0.2 }}
+            transition={{ ...REVEAL_TRANSITION, delay: 0.2 }}
             onSubmit={handleSubmit}
             className="space-y-6"
           >
@@ -299,7 +301,7 @@ export function ContactSection({ contact }: ContactSectionProps) {
             initial={{ opacity: 0, x: 15 }}
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true, margin: "-100px" }}
-            transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1], delay: 0.4 }}
+            transition={{ ...REVEAL_TRANSITION, delay: 0.4 }}
             className="space-y-8"
           >
             <h3 className="text-xs font-mono uppercase tracking-[0.2em] text-foreground/40">

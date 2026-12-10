@@ -1,5 +1,6 @@
 "use client";
 import { motion } from "motion/react";
+import { REVEAL_TRANSITION } from "@/lib/motion";
 import { H2 } from "@/components/atoms/heading";
 import { Markdown } from "@/components/atoms/markdown";
 import type { Section } from "@/lib/content";
@@ -19,7 +20,7 @@ export function AboutSection({ about }: AboutSectionProps) {
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-100px" }}
-          transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1] }}
+          transition={REVEAL_TRANSITION}
           className="flex flex-col items-center gap-4 mb-12"
         >
           <div className="flex items-center gap-2">
@@ -38,12 +39,11 @@ export function AboutSection({ about }: AboutSectionProps) {
             initial={{ opacity: 0, y: 15 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-100px" }}
-            transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1], delay: 0.15 }}
+            transition={{ ...REVEAL_TRANSITION, delay: 0.15 }}
           >
-            {/* The first paragraph is the intro, the rest is the description. */}
             <Markdown
-              html={about.body}
-              className="space-y-10 tracking-tight [&>p]:text-lg [&>p]:leading-relaxed [&>p]:text-foreground/60 [&>p:first-child]:font-medium [&>p:first-child]:text-foreground/90 md:[&>p:first-child]:text-2xl"
+              html={about.intro}
+              className="text-lg md:text-2xl text-foreground/90 leading-relaxed tracking-tight font-sans font-medium"
             />
           </motion.div>
 
@@ -51,7 +51,19 @@ export function AboutSection({ about }: AboutSectionProps) {
             initial={{ opacity: 0, y: 15 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-100px" }}
-            transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1], delay: 0.45 }}
+            transition={{ ...REVEAL_TRANSITION, delay: 0.3 }}
+          >
+            <Markdown
+              html={about.description}
+              className="space-y-10 text-lg text-foreground/60 leading-relaxed tracking-tight"
+            />
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 15 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "-100px" }}
+            transition={{ ...REVEAL_TRANSITION, delay: 0.45 }}
             className="flex flex-col items-center pt-10"
           >
             <h3 className="text-sm font-mono uppercase tracking-[0.3em] text-secondary-text font-bold mb-10">

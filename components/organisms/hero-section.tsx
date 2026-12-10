@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { motion } from "motion/react";
+import { EASE_OUT, REVEAL_TRANSITION } from "@/lib/motion";
 import Image from "next/image";
 import { Starfield } from "@/components/atoms/starfield";
 import { H1 } from "@/components/atoms/heading";
@@ -81,18 +82,6 @@ const HIGHLIGHT_GLOWS = [
   "drop-shadow-[0_0_10px_rgba(0,255,255,0.3)]",
 ];
 
-/** Splits the heading into plain runs and `*highlighted*` words. */
-function headingParts(heading: string) {
-  return heading
-    .split(/(\*[^*]+\*)/)
-    .map((part) =>
-      part.startsWith("*")
-        ? { text: part.slice(1, -1), highlight: true }
-        : { text: part.trim(), highlight: false },
-    )
-    .filter((part) => part.text);
-}
-
 interface HeroSectionProps {
   hero: Section<"hero">;
   /** The owner's photo, shown as the sun. */
@@ -101,8 +90,7 @@ interface HeroSectionProps {
 
 export function HeroSection({ hero, photo }: HeroSectionProps) {
   const [isResumeOpen, setIsResumeOpen] = useState(false);
-  const parts = headingParts(hero.heading);
-  let highlightIndex = 0;
+  const parts = hero.headingParts;
   return (
     <section
       id="home"
@@ -114,7 +102,7 @@ export function HeroSection({ hero, photo }: HeroSectionProps) {
       <motion.div
         initial={{ opacity: 0, scale: 0.8 }}
         animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 1.5, ease: [0.25, 1, 0.5, 1] }}
+        transition={{ duration: 1.5, ease: EASE_OUT }}
         className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden"
         aria-hidden="true"
       >
@@ -196,18 +184,14 @@ export function HeroSection({ hero, photo }: HeroSectionProps) {
           <motion.div
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1], delay: 0.3 }}
+            transition={{ ...REVEAL_TRANSITION, delay: 0.3 }}
             className="text-2xl text-white/90 font-bold mb-6 tracking-wider hero-name"
           >
             {hero.name}
           </motion.div>
           <H1 className="mb-12 font-medium text-white/80 w-full text-3xl md:text-4xl tracking-tighter">
             {parts.map((part, i) => {
-              const transition = {
-                duration: 0.8,
-                ease: [0.25, 1, 0.5, 1] as const,
-                delay: 0.45 + i * 0.15,
-              };
+              const transition = { ...REVEAL_TRANSITION, delay: 0.45 + i * 0.15 };
               const isLast = i === parts.length - 1;
               if (!part.highlight) {
                 return (
@@ -222,7 +206,9 @@ export function HeroSection({ hero, photo }: HeroSectionProps) {
                   </motion.span>
                 );
               }
-              const glow = HIGHLIGHT_GLOWS[highlightIndex++ % HIGHLIGHT_GLOWS.length];
+              // The glows alternate across the highlighted words.
+              const highlightIndex = parts.slice(0, i).filter((p) => p.highlight).length;
+              const glow = HIGHLIGHT_GLOWS[highlightIndex % HIGHLIGHT_GLOWS.length];
               return (
                 <motion.span
                   key={i}
@@ -245,17 +231,17 @@ export function HeroSection({ hero, photo }: HeroSectionProps) {
           <motion.div
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1], delay: 0.9 }}
+            transition={{ ...REVEAL_TRANSITION, delay: 0.9 }}
           >
             <Markdown
               html={hero.body}
-              className="text-base text-foreground/70 mb-12 max-w-xl mx-auto hero-subtitle font-medium leading-relaxed tracking-wide"
+              className="text-base text-foreground/70 mb-12 max-w-xl mx-auto hero-subtitle font-medium leading-relaxed tracking-wide [&_em]:mx-1 [&_strong]:mx-1"
             />
           </motion.div>
           <motion.div
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.9, ease: [0.25, 1, 0.5, 1], delay: 1.05 }}
+            transition={{ duration: 0.9, ease: EASE_OUT, delay: 1.05 }}
             className="flex flex-col sm:flex-row gap-6 justify-center hero-buttons px-8"
           >
             <a
