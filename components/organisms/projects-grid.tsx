@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
+import { REVEAL_TRANSITION } from "@/lib/motion";
 import type { Variants } from "motion/react";
 import { ProjectCard } from "@/components/molecules/project-card";
 import { H2 } from "@/components/atoms/heading";
@@ -28,10 +29,7 @@ export function ProjectsGrid({ section, projects }: ProjectsGridProps) {
     visible: {
       opacity: 1,
       y: 0,
-      transition: {
-        duration: 0.8,
-        ease: [0.25, 1, 0.5, 1],
-      },
+      transition: REVEAL_TRANSITION,
     },
   } satisfies Variants;
 
@@ -42,7 +40,7 @@ export function ProjectsGrid({ section, projects }: ProjectsGridProps) {
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-100px" }}
-          transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1] }}
+          transition={REVEAL_TRANSITION}
           className="mb-24 text-center"
         >
           <div className="flex flex-col items-center gap-4 mb-8">
