@@ -10,7 +10,6 @@ import {
 } from "./earth-to-sun";
 import {
   isAboutToProjectsFlight,
-  isLeavingProjectsFlight,
   isProjectToProjectFlight,
   piecewiseStops,
   projectHoldIndex,
@@ -207,7 +206,7 @@ export function starFlightVisibility(part: ScenePart, sample: TimelineSample): n
         return 0;
     }
   }
-  if (projectHoldIndex(sample) !== null || isProjectToProjectFlight(sample) || isLeavingProjectsFlight(sample)) {
+  if (projectHoldIndex(sample) !== null || isProjectToProjectFlight(sample)) {
     return PROJECTS_VISIBILITY[part] ?? 0;
   }
   return null;

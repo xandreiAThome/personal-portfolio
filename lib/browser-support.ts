@@ -97,3 +97,20 @@ export function useAccessibleMode(): readonly [boolean, (enabled: boolean) => vo
   const enabled = useSyncExternalStore(subscribeToAccessibleMode, isAccessibleMode, () => false);
   return [enabled, setAccessibleMode] as const;
 }
+
+const NARROW_SCREEN = "(max-width: 767px)";
+
+function subscribeToNarrowScreen(onChange: () => void) {
+  const query = window.matchMedia(NARROW_SCREEN);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+/** True on screens narrower than 768 px, where the bottom caption replaces the Plates. */
+export function useIsMobile(): boolean {
+  return useSyncExternalStore(
+    subscribeToNarrowScreen,
+    () => window.matchMedia(NARROW_SCREEN).matches,
+    () => false,
+  );
+}

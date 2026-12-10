@@ -2,24 +2,32 @@
 
 import { cn } from "@/lib/utils";
 import { useJourney } from "@/components/organisms/journey-provider";
-import { projectStopId, projectStopIndex } from "@/lib/journey/step-scroll";
+import {
+  astrophotoStopId,
+  astrophotoStopIndex,
+  projectStopId,
+  projectStopIndex,
+} from "@/lib/journey/step-scroll";
 
 interface WaypointRailProps {
   /** The title of each Project, in `order`: one small tick under Projects for each. */
   projectTitles?: readonly string[];
+  /** The object name of each Astrophoto, in `order`: one small tick under Astrophotos for each. */
+  astrophotoNames?: readonly string[];
 }
 
 /**
  * A thin rail on the side of the screen with one tick for each Waypoint,
  * like the scale on the edge of a star chart. The current Waypoint has a
- * longer amber tick, and sub-stops (Skill Constellation under About, and each
- * Project under Projects) appear as shorter clickable sub-ticks that
- * highlight in dim amber.
+ * longer amber tick, and sub-stops (Skill Constellation under About, each
+ * Project under Projects and each Astrophoto under Astrophotos) appear as
+ * shorter clickable sub-ticks that highlight in dim amber.
  */
-export function WaypointRail({ projectTitles = [] }: WaypointRailProps) {
+export function WaypointRail({ projectTitles = [], astrophotoNames = [] }: WaypointRailProps) {
   const { waypoints, current, activeStop, flyToStop, sceneMode } = useJourney();
   if (waypoints.length === 0) return null;
   const activeProject = projectStopIndex(activeStop);
+  const activeAstrophoto = astrophotoStopIndex(activeStop);
 
   return (
     <nav
@@ -85,6 +93,21 @@ export function WaypointRail({ projectTitles = [] }: WaypointRailProps) {
                         active={activeProject === i}
                         compact
                         onSelect={() => flyToStop(projectStopId(i))}
+                      />
+                    </li>
+                  ))}
+                </ol>
+              )}
+
+              {waypoint.sectionId === "astrophotos" && sceneMode === "live" && (
+                <ol aria-label="Astrophotos" className="flex flex-col items-end">
+                  {astrophotoNames.map((name, i) => (
+                    <li key={`${name}-${i}`}>
+                      <SubTick
+                        label={name}
+                        active={activeAstrophoto === i}
+                        compact
+                        onSelect={() => flyToStop(astrophotoStopId(i))}
                       />
                     </li>
                   ))}

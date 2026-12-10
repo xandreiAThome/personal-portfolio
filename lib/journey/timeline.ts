@@ -1,5 +1,5 @@
-import { AU_KM } from "@/lib/sky/layout";
-import { lightYears } from "@/lib/sky/readout";
+import { AU_KM, GALACTIC_CENTER_LIGHT_YEARS } from "@/lib/sky/layout";
+import { deepSkyLightYears, lightYears } from "@/lib/sky/readout";
 import type { WaypointId } from "./waypoints";
 
 /** Scroll lengths, in screen heights, from the Journey spec. */
@@ -131,7 +131,7 @@ export function buildTimeline({ projectCount, astrophotoCount }: TimelineCounts)
       if (i > 0) pushFlight("astrophotos", "astrophotos", TIMELINE_LENGTHS.shortFlight, i - 1, i);
       pushHold("astrophotos", i);
     }
-    pushFlight("astrophotos", "contact", TIMELINE_LENGTHS.longFlight);
+    pushFlight("astrophotos", "contact", TIMELINE_LENGTHS.longFlight, astrophotoCount - 1);
   } else {
     pushFlight("projects", "contact", TIMELINE_LENGTHS.longFlight, projects - 1);
   }
@@ -169,12 +169,18 @@ export function holdScrollPx(hold: HoldSpan, viewportHeight: number): number {
 
 /**
  * Where the anchored stretch ends, in screen heights: the end of the last
- * Project Hold. Past it, the Astrophotos and Contact Sections still scroll
- * freely until they move onto the timeline too.
+ * Astrophoto Hold. Without Astrophotos, the Flight from the nearby stars
+ * straight to the Milky Way is anchored too, so the stretch ends where
+ * Contact begins. Past it, Contact still scrolls freely until it moves onto
+ * the timeline too.
  */
 export function anchoredStretchEnd(timeline: JourneyTimeline): number {
-  const projectHolds = timeline.spans.filter((s) => s.kind === "hold" && s.waypoint === "projects");
-  return projectHolds.at(-1)?.end ?? timeline.holdById("hold-skills")?.end ?? 7.0;
+  const lastAstrophotoHold = timeline.spans.findLast(
+    (s) => s.kind === "hold" && s.waypoint === "astrophotos",
+  );
+  if (lastAstrophotoHold) return lastAstrophotoHold.end;
+  const toContact = timeline.flightBetween("projects", "contact");
+  return toContact?.end ?? timeline.holdById("hold-skills")?.end ?? 7.0;
 }
 
 export interface TimelineSample {
@@ -259,6 +265,46 @@ export function projectIndexAt(sample: TimelineSample): number | null {
   return null;
 }
 
+/** True when `sample` is inside the long Flight from the last Project star to the first deep-sky object. */
+export function isProjectsToAstrophotosFlight(sample: TimelineSample): boolean {
+  return sample.span.kind === "flight" && sample.span.from === "projects" && sample.span.to === "astrophotos";
+}
+
+/** True when `sample` is inside the long Flight from the last Project star straight to the Milky Way (no Astrophotos). */
+export function isProjectsToContactFlight(sample: TimelineSample): boolean {
+  return sample.span.kind === "flight" && sample.span.from === "projects" && sample.span.to === "contact";
+}
+
+/** The index of the Astrophoto whose Hold holds `sample`, or `null` outside the Astrophoto Holds. */
+export function astrophotoHoldIndex(sample: TimelineSample): number | null {
+  const { span } = sample;
+  if (span.kind !== "hold" || span.waypoint !== "astrophotos") return null;
+  return span.itemIndex ?? 0;
+}
+
+/** True when `sample` is inside a short Flight (a camera turn) between two Astrophoto objects. */
+export function isAstrophotoToAstrophotoFlight(sample: TimelineSample): boolean {
+  return sample.span.kind === "flight" && sample.span.from === "astrophotos" && sample.span.to === "astrophotos";
+}
+
+/**
+ * The index of the Astrophoto in view at `sample`: the Astrophoto of the
+ * Hold, or the nearer object during a Flight to, between or away from the
+ * deep-sky objects. `null` when no Astrophoto is in view.
+ */
+export function astrophotoIndexAt(sample: TimelineSample): number | null {
+  const hold = astrophotoHoldIndex(sample);
+  if (hold !== null) return hold;
+  const { span, t } = sample;
+  if (span.kind !== "flight") return null;
+  if (isProjectsToAstrophotosFlight(sample)) return t >= 0.5 ? 0 : null;
+  if (isAstrophotoToAstrophotoFlight(sample)) {
+    return t < 0.5 ? (span.fromItemIndex ?? 0) : (span.toItemIndex ?? 0);
+  }
+  if (span.from === "astrophotos") return t < 0.5 ? (span.fromItemIndex ?? null) : null;
+  return null;
+}
+
 /** Evaluates which Hold or Flight is active at a scroll position in screen heights. */
 export function sampleTimeline(timeline: JourneyTimeline, scrollScreens: number): TimelineSample {
   const clamped = Math.min(Math.max(scrollScreens, 0), timeline.totalScreens);
@@ -293,6 +339,14 @@ export interface ProjectStarDistance {
   distance: number;
 }
 
+/** The object of an Astrophoto, as the readout and the Flight captions need it. */
+export interface AstrophotoTargetDistance {
+  /** The object's catalog name, such as "M42". */
+  name: string;
+  /** The distance from Earth, in light-years, or undefined if it is not known. */
+  distance?: number;
+}
+
 /** Live distances that the readout and the Flight captions count between. */
 export interface FlightDistanceOptions {
   moonDistanceKm?: number;
@@ -300,6 +354,8 @@ export interface FlightDistanceOptions {
   neptuneDistanceKm?: number;
   /** The star of each Project, in `order`. */
   projectStars?: readonly ProjectStarDistance[];
+  /** The object of each Astrophoto, in `order`. */
+  astrophotoTargets?: readonly AstrophotoTargetDistance[];
 }
 
 /** Linear ramp: 0 before `a`, 1 after `b`. */
@@ -398,7 +454,62 @@ export function flightDistanceKm(
     return fromKm + (toKm - fromKm) * clamped;
   }
 
+  const objectKm = (index: number | undefined) => {
+    const distance = options?.astrophotoTargets?.[index ?? 0]?.distance;
+    return distance === undefined ? null : distance * KM_PER_LIGHT_YEAR;
+  };
+
+  if (isProjectsToAstrophotosFlight(sample) && sample.span.kind === "flight") {
+    const fromKm = starKm(sample.span.fromItemIndex);
+    const toKm = objectKm(sample.span.toItemIndex);
+    if (fromKm === null || toKm === null) return null;
+    return logInterpolate(clamped, [
+      [0, fromKm],
+      [0.3, fromKm],
+      [1, toKm],
+    ]);
+  }
+
+  if (isAstrophotoToAstrophotoFlight(sample) && sample.span.kind === "flight") {
+    const fromKm = objectKm(sample.span.fromItemIndex);
+    const toKm = objectKm(sample.span.toItemIndex);
+    if (fromKm === null || toKm === null) return null;
+    return logInterpolate(clamped, [
+      [0, fromKm],
+      [1, toKm],
+    ]);
+  }
+
+  if (isProjectsToContactFlight(sample) && sample.span.kind === "flight") {
+    const fromKm = starKm(sample.span.fromItemIndex);
+    if (fromKm === null) return null;
+    return logInterpolate(clamped, [
+      [0, fromKm],
+      [0.3, fromKm],
+      [1, GALACTIC_CENTER_LIGHT_YEARS * KM_PER_LIGHT_YEAR],
+    ]);
+  }
+
   return null;
+}
+
+/**
+ * The readout at an Astrophoto Hold: the light-years to the object, such as
+ * "1,350 light-years", and the object's name. When the distance is not known,
+ * `distance` is `null` and the readout shows the name only. `null` outside
+ * the Astrophoto Holds.
+ */
+export function astrophotoHoldReadout(
+  sample: TimelineSample,
+  targets: readonly AstrophotoTargetDistance[],
+): { distance: string | null; object: string } | null {
+  const index = astrophotoHoldIndex(sample);
+  const target = index === null ? undefined : targets[index];
+  if (!target) return null;
+  return {
+    distance: target.distance === undefined ? null : deepSkyLightYears(target.distance),
+    object: target.name,
+  };
 }
 
 /**
@@ -430,7 +541,8 @@ export function formatFlightDistance(km: number): string {
   if (hours < 24) return `${hours.toFixed(1)} light-hours`;
   const days = hours / 24;
   if (days < 365.25) return `${Math.round(days).toLocaleString("en-US")} light-days`;
-  return lightYears(km / KM_PER_LIGHT_YEAR);
+  const years = km / KM_PER_LIGHT_YEAR;
+  return years < 100 ? lightYears(years) : deepSkyLightYears(years);
 }
 
 export interface FlightCaption {
@@ -529,6 +641,44 @@ export function flightCaptionAt(
     if (!nextStar) return null;
     return firstCaption(sample.t, [
       { range: [0.3, 0.4, 0.6, 0.7], title: nextStar.name, detail: lightYears(nextStar.distance) },
+    ]);
+  }
+
+  if (isProjectsToAstrophotosFlight(sample) && sample.span.kind === "flight") {
+    const first = options?.astrophotoTargets?.[sample.span.toItemIndex ?? 0];
+    return firstCaption(sample.t, [
+      { range: [0.1, 0.16, 0.3, 0.36], title: "Leaving the nearby stars", detail: "" },
+      {
+        range: [0.52, 0.58, 0.72, 0.78],
+        title: "The deep sky",
+        detail:
+          first?.distance !== undefined
+            ? `${deepSkyLightYears(first.distance)} to ${first.name}`
+            : (first?.name ?? ""),
+      },
+    ]);
+  }
+
+  if (isAstrophotoToAstrophotoFlight(sample) && sample.span.kind === "flight") {
+    const next = options?.astrophotoTargets?.[sample.span.toItemIndex ?? 0];
+    if (!next) return null;
+    return firstCaption(sample.t, [
+      {
+        range: [0.3, 0.4, 0.6, 0.7],
+        title: next.name,
+        detail: next.distance === undefined ? "" : deepSkyLightYears(next.distance),
+      },
+    ]);
+  }
+
+  if (isProjectsToContactFlight(sample)) {
+    return firstCaption(sample.t, [
+      { range: [0.1, 0.16, 0.3, 0.36], title: "Leaving the nearby stars", detail: "" },
+      {
+        range: [0.52, 0.58, 0.72, 0.78],
+        title: "The Milky Way",
+        detail: `${deepSkyLightYears(GALACTIC_CENTER_LIGHT_YEARS)} to the galactic center`,
+      },
     ]);
   }
 

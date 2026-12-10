@@ -6,31 +6,41 @@ import { PerformanceMonitor } from "@react-three/drei";
 import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { PerspectiveCamera } from "three";
 import { nextQuality, qualitySettings, startingQuality, type Quality } from "@/lib/scene-quality";
-import { anchoredContentLayout, projectContentLayout, type ProjectAnchors } from "@/lib/journey/anchors";
+import {
+  anchoredContentLayout,
+  astrophotoContentLayout,
+  projectContentLayout,
+  type AstrophotoAnchors,
+  type ProjectAnchors,
+} from "@/lib/journey/anchors";
 import {
   aboutFramingWeight,
   applyAboutViewportFraming,
   EARTH_RADIUS,
   earthToSunPath,
 } from "@/lib/journey/earth-to-sun";
-import { projectPlateState } from "@/lib/journey/plate";
-import { blendByWaypoint, cameraPose } from "@/lib/journey/progress";
+import { astrophotoPlateState, projectPlateState } from "@/lib/journey/plate";
+import { cameraPose } from "@/lib/journey/progress";
+import { deepSkyFlightPath } from "@/lib/journey/deep-sky-flight";
 import { projectStopIndex } from "@/lib/journey/step-scroll";
 import { STAR_HOLD_DEPTH, starFlightPath } from "@/lib/journey/star-flight";
 import {
   isAboutHold,
   isAboutToProjectsFlight,
   isAboutToSkillsFlight,
+  isAstrophotoToAstrophotoFlight,
   isHoldAt,
   isHomeToAboutFlight,
+  isProjectsToAstrophotosFlight,
+  isProjectsToContactFlight,
   isProjectToProjectFlight,
   isSkillsHold,
   ramp,
   sampleTimeline,
 } from "@/lib/journey/timeline";
 import type { WaypointId } from "@/lib/journey/waypoints";
-import { lookFromEarth, sceneLayout, type SceneLayout } from "@/lib/sky/layout";
-import { turnToward, type Vec3 } from "@/lib/sky/vector";
+import { sceneLayout, type SceneLayout } from "@/lib/sky/layout";
+import type { Vec3 } from "@/lib/sky/vector";
 import { BACKGROUND_HEX } from "@/lib/theme";
 import type { HeadingPart } from "@/lib/content";
 import { useJourney } from "@/components/organisms/journey-provider";
@@ -73,7 +83,8 @@ interface LabelSources {
   /** The index of the Project in view, or `null`. */
   activeProject: number | null;
   deepSkyTargets: readonly DeepSkyTarget[];
-  activeAstrophoto: number;
+  /** The index of the Astrophoto in view, or `null`. */
+  activeAstrophoto: number | null;
 }
 
 /**
@@ -162,6 +173,14 @@ export default function JourneyScene({
     () => projectStars.map(({ title }): HeadingLine[] => [{ runs: [{ text: title, italic: false }] }]),
     [projectStars],
   );
+  const astrophotoAnchors = useMemo(
+    () => astrophotoContentLayout(layout, deepSkyTargets),
+    [layout, deepSkyTargets],
+  );
+  const astrophotoLines = useMemo(
+    () => deepSkyTargets.map(({ name }): HeadingLine[] => [{ runs: [{ text: name, italic: false }] }]),
+    [deepSkyTargets],
+  );
   const activeProject = projectStopIndex(activeStop);
   const [hoveredSkill, setHoveredSkill] = useState<number | null>(null);
   const labelLayerRef = useRef<HTMLDivElement>(null);
@@ -209,11 +228,16 @@ export default function JourneyScene({
     if (isAboutHold(sample)) return 0;
     if (isAboutToSkillsFlight(sample)) return ramp(sample.t, 0.88, 0.99);
     if (isSkillsHold(sample)) return 1;
-    // The Solar System labels leave with the Sun; the star names arrive with the stars.
-    if (isAboutToProjectsFlight(sample)) {
+    // On each long Flight the old names leave with the place, and the new names arrive with the next.
+    if (isAboutToProjectsFlight(sample) || isProjectsToAstrophotosFlight(sample)) {
       return sample.t < 0.5 ? 1 - ramp(sample.t, 0.02, 0.2) : ramp(sample.t, 0.72, 0.92);
     }
-    if (isProjectToProjectFlight(sample)) return 1 - 0.6 * Math.sin(Math.PI * sample.t);
+    if (isProjectsToContactFlight(sample)) {
+      return sample.t < 0.5 ? 1 - ramp(sample.t, 0.02, 0.2) : ramp(sample.t, 0.82, 0.98);
+    }
+    if (isProjectToProjectFlight(sample) || isAstrophotoToAstrophotoFlight(sample)) {
+      return 1 - 0.6 * Math.sin(Math.PI * sample.t);
+    }
     return 1;
   };
 
@@ -246,6 +270,7 @@ export default function JourneyScene({
           skillsLines={skillsLines}
         />
         <ProjectHeadings anchors={projectAnchors} lines={projectLines} />
+        <AstrophotoHeadings anchors={astrophotoAnchors} lines={astrophotoLines} />
         <SolarSystem layout={layout} />
         <SkillConstellation
           constellation={constellation}
@@ -424,19 +449,69 @@ function ProjectHeading({
   );
 }
 
-/** How fast the camera turns from one Astrophoto object to the next, per second. */
-const TURN_RATE = 2.5;
-/** How far the camera turns left at the Astrophotos on a wide screen, in radians (about 20°). */
-const ASTROPHOTO_SIDE_TURN = 0.35;
-/** Tailwind's `lg` breakpoint, in CSS pixels. */
-const TAILWIND_LG = 1024;
+/** The 3D name of each Astrophoto's object above its Plate, facing the camera. */
+function AstrophotoHeadings({
+  anchors,
+  lines,
+}: {
+  anchors: readonly AstrophotoAnchors[];
+  lines: readonly (readonly HeadingLine[])[];
+}) {
+  const { size } = useThree();
+  const isNarrow = size.width < 768;
+  return (
+    <>
+      {anchors.map((anchor, index) => (
+        <AstrophotoHeading
+          key={index}
+          index={index}
+          lines={lines[index]}
+          position={isNarrow ? anchor.headingMobilePosition : anchor.headingDesktopPosition}
+          size={isNarrow ? anchor.headingMobileSize : anchor.headingDesktopSize}
+          isNarrow={isNarrow}
+        />
+      ))}
+    </>
+  );
+}
+
+function AstrophotoHeading({
+  index,
+  lines,
+  position,
+  size,
+  isNarrow,
+}: {
+  index: number;
+  lines: readonly HeadingLine[];
+  position: Vec3;
+  size: number;
+  isNarrow: boolean;
+}) {
+  const { timeline, frame, sceneMode } = useJourney();
+  return (
+    <Heading3D
+      lines={lines}
+      position={position}
+      faceCamera
+      size={size}
+      maxViewportWidthFraction={isNarrow ? 0.84 : 0.5}
+      getOpacity={() =>
+        sceneMode === "live"
+          ? astrophotoPlateState(sampleTimeline(timeline, frame.current.scrollScreens), index).opacity
+          : 0
+      }
+    />
+  );
+}
 
 /**
- * Moves the camera every frame. Inside the Hero -> About stretch it follows
- * the pure Journey timeline (`earthToSunPath`), adjusting the near plane near
- * Earth's surface. Past the About Hold it hands off seamlessly to the Waypoint
- * camera path for Projects, Astrophotos, and Contact. While parked on a Hold
- * (Hero, About, or Skill Constellation), applies a subtle ambient breathing
+ * Moves the camera every frame. Through the anchored stretch it follows the
+ * pure Journey timeline: `earthToSunPath` from Manila to the Solar System
+ * (adjusting the near plane near Earth's surface), `starFlightPath` among the
+ * nearby stars, then `deepSkyFlightPath` out to the deep-sky objects (or
+ * straight to the Milky Way). Past it, the Waypoint camera path takes over
+ * for Contact. While parked on a Hold, applies a subtle ambient breathing
  * drift that fades cleanly to 0 during Flights or scroll motion.
  */
 function CameraRig({
@@ -448,22 +523,25 @@ function CameraRig({
   deepSkyTargets: readonly DeepSkyTarget[];
   projectStars: readonly ProjectStar[];
 }) {
-  const { waypoints, progress, timeline, frame, activeAstrophoto } = useJourney();
+  const { waypoints, progress, timeline, frame } = useJourney();
   const path = useMemo(() => earthToSunPath(layout), [layout]);
   const stars = useMemo(() => projectStars.map(({ star }) => star), [projectStars]);
   const widePath = useMemo(() => starFlightPath(layout, stars, { narrow: false }), [layout, stars]);
   const narrowPath = useMemo(() => starFlightPath(layout, stars, { narrow: true }), [layout, stars]);
-  const lookDirection = useRef<Vec3 | null>(null);
+  const wideDeepSky = useMemo(
+    () => deepSkyFlightPath(layout, widePath.exitPose, deepSkyTargets, { narrow: false }),
+    [layout, widePath, deepSkyTargets],
+  );
+  const narrowDeepSky = useMemo(
+    () => deepSkyFlightPath(layout, narrowPath.exitPose, deepSkyTargets, { narrow: true }),
+    [layout, narrowPath, deepSkyTargets],
+  );
   const driftWeight = useRef(0);
   const aboutHold = timeline.holdOf("about");
   const skillsHold = timeline.holdById("hold-skills");
   const aboutHoldStart = aboutHold?.start ?? 2.5;
   const skillsHoldStart = skillsHold?.start ?? 6.0;
   const skillsHoldEnd = skillsHold?.end ?? 7.0;
-  const wanted = useMemo(() => {
-    const target = deepSkyTargets[activeAstrophoto] ?? deepSkyTargets[0];
-    return target ? layout.direction(target) : null;
-  }, [layout, deepSkyTargets, activeAstrophoto]);
 
   useFrame(({ camera, size, clock }, delta) => {
     const cam = camera as PerspectiveCamera;
@@ -480,6 +558,7 @@ function CameraRig({
     if (driftWeight.current < 1e-4 && targetDrift === 0) driftWeight.current = 0;
 
     const starPath = size.width < 768 ? narrowPath : widePath;
+    const deepSkyPath = size.width < 768 ? narrowDeepSky : wideDeepSky;
 
     const applyAmbientDrift = () => {
       const w = driftWeight.current;
@@ -504,7 +583,7 @@ function CameraRig({
 
     if (inAnchoredStretch) {
       const sample = sampleTimeline(timeline, scrollScreens);
-      const starPose = starPath.poseAt(sample);
+      const starPose = starPath.poseAt(sample) ?? deepSkyPath.poseAt(sample);
       if (starPose) {
         camera.position.set(...starPose.position);
         camera.up.set(...starPose.up);
@@ -542,15 +621,10 @@ function CameraRig({
     }
     if (waypoints.length === 0) return;
 
-    if (wanted) {
-      lookDirection.current = lookDirection.current
-        ? turnToward(lookDirection.current, wanted, 1 - Math.exp(-TURN_RATE * delta))
-        : wanted;
-    }
-    // The Projects Waypoint hands off from where the last Project Hold ends.
+    // Past the anchored stretch, Contact takes over from where the last Hold ends.
     const poses = waypoints.map(({ sectionId }) =>
-      sectionId === "astrophotos" && lookDirection.current
-        ? lookFromEarth(lookDirection.current, layout.celestialNorth)
+      sectionId === "astrophotos"
+        ? deepSkyPath.exitPose
         : sectionId === "projects"
           ? starPath.exitPose
           : layout.poses[sectionId],
@@ -560,10 +634,6 @@ function CameraRig({
     camera.up.set(...up);
     camera.lookAt(...target);
     applyAmbientDrift();
-    if (size.width >= TAILWIND_LG) {
-      const atAstrophotos = waypoints.map(({ sectionId }) => (sectionId === "astrophotos" ? 1 : 0));
-      camera.rotateY(ASTROPHOTO_SIDE_TURN * blendByWaypoint(atAstrophotos, progress.current));
-    }
   });
   return null;
 }

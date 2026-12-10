@@ -1,14 +1,27 @@
 import type { SceneMode } from "@/lib/scene-mode";
-import { holdScrollPx, projectIndexAt, sampleTimeline, type JourneyTimeline } from "./timeline";
+import {
+  astrophotoIndexAt,
+  holdScrollPx,
+  projectIndexAt,
+  sampleTimeline,
+  type JourneyTimeline,
+} from "./timeline";
 import type { WaypointId } from "./waypoints";
 
 /** The stop at the Hold of the Project with index `i` in `order`. */
 export type ProjectStopId = `projects-${number}`;
 
-/** Ordered stops owned by controlled step-scroll in the anchored stretch. */
-export type ControlledStopId = "home" | "about" | "skills" | ProjectStopId;
+/** The stop at the Hold of the Astrophoto with index `i` in `order`. */
+export type AstrophotoStopId = `astrophotos-${number}`;
 
-/** Any stop or Waypoint along the Journey, including free-scroll sections below the Projects. */
+/**
+ * Ordered stops owned by controlled step-scroll in the anchored stretch.
+ * `contact` is a stop only when there are no Astrophotos: then the Flight
+ * from the nearby stars straight to the Milky Way ends there.
+ */
+export type ControlledStopId = "home" | "about" | "skills" | ProjectStopId | AstrophotoStopId | "contact";
+
+/** Any stop or Waypoint along the Journey, including the free-scroll Contact Section. */
 export type JourneyStopId = ControlledStopId | WaypointId;
 
 /** The stop at the Hold of the Project with `index` in `order`. */
@@ -22,14 +35,26 @@ export function projectStopIndex(id: JourneyStopId): number | null {
   return match ? Number(match[1]) : null;
 }
 
+/** The stop at the Hold of the Astrophoto with `index` in `order`. */
+export function astrophotoStopId(index: number): AstrophotoStopId {
+  return `astrophotos-${index}`;
+}
+
+/** The Astrophoto index of an Astrophoto stop, or `null` for any other stop. */
+export function astrophotoStopIndex(id: JourneyStopId): number | null {
+  const match = /^astrophotos-(\d+)$/.exec(id);
+  return match ? Number(match[1]) : null;
+}
+
 /**
- * The controlled stop that a Journey stop flies to: the Projects Waypoint
- * means its first Project. `null` for the lower Waypoints that still scroll
- * freely (Astrophotos, Contact).
+ * The controlled stop that a Journey stop flies to: the Projects and
+ * Astrophotos Waypoints mean their first item. Whether the stop exists
+ * depends on the stops built for the timeline (`contact` exists only when
+ * there are no Astrophotos).
  */
-export function controlledStopFor(id: JourneyStopId): ControlledStopId | null {
+export function controlledStopFor(id: JourneyStopId): ControlledStopId {
   if (id === "projects") return projectStopId(0);
-  if (id === "astrophotos" || id === "contact") return null;
+  if (id === "astrophotos") return astrophotoStopId(0);
   return id;
 }
 
@@ -47,8 +72,9 @@ export interface ControlledStopsInput {
 
 /**
  * Builds the ordered controlled stops of the anchored stretch: Hero, About,
- * Skill Constellation, then one stop at each Project Hold. The last stop is
- * the handoff boundary to free scrolling below the Projects.
+ * Skill Constellation, one stop at each Project Hold, then one at each
+ * Astrophoto Hold. Without Astrophotos, the last stop is where Contact
+ * begins. The last stop is the handoff boundary to free scrolling below.
  */
 export function buildControlledStops({
   timeline,
@@ -61,17 +87,26 @@ export function buildControlledStops({
   const skillsHold = timeline.holdById("hold-skills");
   const aboutStartScreens = aboutHold?.start ?? 2.5;
   const skillsStartScreens = skillsHold?.start ?? 6.0;
-  const projectStops = timeline.spans.flatMap((span): ControlledStop[] =>
-    span.kind === "hold" && span.waypoint === "projects"
-      ? [{ id: projectStopId(span.itemIndex ?? 0), targetPx: clampPx(holdScrollPx(span, vh)) }]
-      : [],
-  );
+  const itemStops = timeline.spans.flatMap((span): ControlledStop[] => {
+    if (span.kind !== "hold") return [];
+    const targetPx = clampPx(holdScrollPx(span, vh));
+    if (span.waypoint === "projects") return [{ id: projectStopId(span.itemIndex ?? 0), targetPx }];
+    if (span.waypoint === "astrophotos") return [{ id: astrophotoStopId(span.itemIndex ?? 0), targetPx }];
+    return [];
+  });
+  const hasAstrophotos = itemStops.some((stop) => astrophotoStopIndex(stop.id) !== null);
+  const contactHold = timeline.holdOf("contact");
+  const contactStop: ControlledStop[] =
+    !hasAstrophotos && contactHold
+      ? [{ id: "contact", targetPx: clampPx(holdScrollPx(contactHold, vh)) }]
+      : [];
 
   return [
     { id: "home", targetPx: 0 },
     { id: "about", targetPx: clampPx(aboutStartScreens * vh) },
     { id: "skills", targetPx: clampPx(skillsStartScreens * vh) },
-    ...projectStops,
+    ...itemStops,
+    ...contactStop,
   ];
 }
 
@@ -84,15 +119,20 @@ const ADJACENT_DURATIONS: Record<string, number> = {
   "projects-0->skills": 1.4,
 };
 
-/** The short Flight between two neighbouring Project stars, in seconds. */
-const PROJECT_TO_PROJECT_SEC = 1.2;
+/** The short Flight between two neighbouring Project stars, or a turn between two Astrophoto objects, in seconds. */
+const NEIGHBOUR_ITEM_SEC = 1.2;
+/** The long Flight between the last Project star and the first deep-sky object, in seconds. */
+const STARS_TO_DEEP_SKY_SEC = 1.8;
+/** The long Flight from the last Project star straight to the Milky Way, in seconds. */
+const STARS_TO_GALAXY_SEC = 2.0;
 
 const REGION_ORDER: readonly WaypointId[] = ["home", "about", "projects", "astrophotos", "contact"];
 
-/** Where a stop sits along the Journey, counting Skill Constellation and the Project stars as their own regions. */
+/** Where a stop sits along the Journey, counting Skill Constellation and each item stop in its Waypoint's region. */
 function regionRank(id: JourneyStopId): number {
   if (id === "skills") return 1.5;
   if (projectStopIndex(id) !== null) return REGION_ORDER.indexOf("projects");
+  if (astrophotoStopIndex(id) !== null) return REGION_ORDER.indexOf("astrophotos");
   return REGION_ORDER.indexOf(id as WaypointId);
 }
 
@@ -103,8 +143,8 @@ function regionRank(id: JourneyStopId): number {
  * `[1.6s, 2.6s]`.
  */
 export function flightDurationSec(from: JourneyStopId, to: JourneyStopId): number {
-  const a = controlledStopFor(from) ?? from;
-  const b = controlledStopFor(to) ?? to;
+  const a = controlledStopFor(from);
+  const b = controlledStopFor(to);
   if (a === b) return 0;
   const pair = ADJACENT_DURATIONS[`${a}->${b}`];
   if (pair !== undefined) return pair;
@@ -112,7 +152,18 @@ export function flightDurationSec(from: JourneyStopId, to: JourneyStopId): numbe
   const fromProject = projectStopIndex(a);
   const toProject = projectStopIndex(b);
   if (fromProject !== null && toProject !== null) {
-    return Math.abs(toProject - fromProject) === 1 ? PROJECT_TO_PROJECT_SEC : 1.6;
+    return Math.abs(toProject - fromProject) === 1 ? NEIGHBOUR_ITEM_SEC : 1.6;
+  }
+  const fromAstrophoto = astrophotoStopIndex(a);
+  const toAstrophoto = astrophotoStopIndex(b);
+  if (fromAstrophoto !== null && toAstrophoto !== null) {
+    return Math.abs(toAstrophoto - fromAstrophoto) === 1 ? NEIGHBOUR_ITEM_SEC : 1.6;
+  }
+  if ((fromProject !== null && toAstrophoto === 0) || (fromAstrophoto === 0 && toProject !== null)) {
+    return STARS_TO_DEEP_SKY_SEC;
+  }
+  if ((fromProject !== null && b === "contact") || (a === "contact" && toProject !== null)) {
+    return STARS_TO_GALAXY_SEC;
   }
 
   const span = Math.abs(regionRank(b) - regionRank(a));
@@ -124,8 +175,8 @@ export function flightDurationSec(from: JourneyStopId, to: JourneyStopId): numbe
 /** Settle cooldown after a Flight arrives, preventing same-direction trackpad inertia from skipping stops. */
 export const SETTLE_COOLDOWN_MS = 350;
 
-/** Pixel tolerance around the last controlled stop (the last Project Hold) for intercepting upward scroll. */
-export const PROJECTS_BOUNDARY_TOLERANCE_PX = 6;
+/** Pixel tolerance around the last controlled stop (the free-scroll handoff) for intercepting upward scroll. */
+export const HANDOFF_TOLERANCE_PX = 6;
 
 export type ScrollDirection = 1 | -1;
 
@@ -243,8 +294,8 @@ export function handleStepGesture(
   const lastIdx = stops.length - 1;
   const boundaryStop = stops[lastIdx];
 
-  // Free-scroll zone past the last Project Hold: normal scrolling owns the page.
-  if (!state.flight && scrollY > boundaryStop.targetPx + PROJECTS_BOUNDARY_TOLERANCE_PX) {
+  // Free-scroll zone past the last controlled stop: normal scrolling owns the page.
+  if (!state.flight && scrollY > boundaryStop.targetPx + HANDOFF_TOLERANCE_PX) {
     return { action: "pass-through", state };
   }
 
@@ -332,7 +383,7 @@ export function handleStepGesture(
 function nearestStopIndex(stops: readonly ControlledStop[], scrollY: number): number {
   const lastIdx = stops.length - 1;
   if (lastIdx <= 0) return 0;
-  if (scrollY >= stops[lastIdx].targetPx - PROJECTS_BOUNDARY_TOLERANCE_PX) {
+  if (scrollY >= stops[lastIdx].targetPx - HANDOFF_TOLERANCE_PX) {
     return lastIdx;
   }
   let bestIndex = 0;
@@ -491,7 +542,7 @@ export function shouldBypassStepScroll(input: BypassGuardInput): boolean {
 
 /**
  * Resolves the active stop id (`home`, `about`, `skills`, `projects-<i>`,
- * `astrophotos`, `contact`) from the current scroll position and active Waypoint.
+ * `astrophotos-<i>`, `contact`) from the current scroll position and active Waypoint.
  */
 export function resolveActiveStop(
   timeline: JourneyTimeline,
@@ -504,6 +555,13 @@ export function resolveActiveStop(
     const first = timeline.holdOf("projects", 0);
     const projectHolds = timeline.spans.filter((s) => s.kind === "hold" && s.waypoint === "projects");
     return projectStopId(first && scrollScreens <= first.start ? 0 : Math.max(projectHolds.length - 1, 0));
+  }
+  if (currentWaypointId === "astrophotos") {
+    const index = astrophotoIndexAt(sampleTimeline(timeline, scrollScreens));
+    if (index !== null) return astrophotoStopId(index);
+    const first = timeline.holdOf("astrophotos", 0);
+    const holds = timeline.spans.filter((s) => s.kind === "hold" && s.waypoint === "astrophotos");
+    return astrophotoStopId(first && scrollScreens <= first.start ? 0 : Math.max(holds.length - 1, 0));
   }
   if (currentWaypointId !== "about") {
     return currentWaypointId;

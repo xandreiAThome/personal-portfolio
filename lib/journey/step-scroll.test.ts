@@ -18,7 +18,7 @@ import {
 describe("step-scroll stops and flight durations", () => {
   const timeline = buildTimeline({ projectCount: 7, astrophotoCount: 3 });
 
-  it("orders Hero, About, Skill Constellation, and one stop per Project Hold at their exact scroll positions", () => {
+  it("orders Hero, About, Skill Constellation, one stop per Project Hold and one per Astrophoto Hold", () => {
     const stops = buildControlledStops({
       timeline,
       viewportHeight: 900,
@@ -36,16 +36,38 @@ describe("step-scroll stops and flight durations", () => {
       { id: "projects-4", targetPx: 13950 },
       { id: "projects-5", targetPx: 15300 },
       { id: "projects-6", targetPx: 16650 }, // 18.5 * 900 (last Project Hold)
+      { id: "astrophotos-0", targetPx: 19800 }, // 22.0 * 900 (hold-astrophotos-0.start)
+      { id: "astrophotos-1", targetPx: 21150 }, // 23.5 * 900
+      { id: "astrophotos-2", targetPx: 22500 }, // 25.0 * 900 (last Astrophoto Hold)
     ]);
   });
 
-  it("maps the Projects Waypoint to the first Project and leaves the lower Waypoints free", () => {
+  it("stops where Contact begins when there are no Astrophotos, so the Flight to the Milky Way is a step too", () => {
+    const stops = buildControlledStops({
+      timeline: buildTimeline({ projectCount: 2, astrophotoCount: 0 }),
+      viewportHeight: 900,
+      maxScrollPx: 30_000,
+    });
+
+    expect(stops.map((stop) => stop.id)).toEqual([
+      "home",
+      "about",
+      "skills",
+      "projects-0",
+      "projects-1",
+      "contact",
+    ]);
+    expect(stops.at(-1)!.targetPx).toBe(13050); // 14.5 * 900 (hold-contact.start)
+  });
+
+  it("maps the Projects and Astrophotos Waypoints to their first item", () => {
     expect(controlledStopFor("projects")).toBe("projects-0");
     expect(controlledStopFor("projects-3")).toBe("projects-3");
+    expect(controlledStopFor("astrophotos")).toBe("astrophotos-0");
+    expect(controlledStopFor("astrophotos-2")).toBe("astrophotos-2");
     expect(controlledStopFor("skills")).toBe("skills");
     expect(controlledStopFor("home")).toBe("home");
-    expect(controlledStopFor("astrophotos")).toBeNull();
-    expect(controlledStopFor("contact")).toBeNull();
+    expect(controlledStopFor("contact")).toBe("contact");
   });
 
   it("uses tuned durations for adjacent stops and caps direct multi-stop jumps", () => {
@@ -59,6 +81,11 @@ describe("step-scroll stops and flight durations", () => {
     // A short Flight between two neighbouring Project stars.
     expect(flightDurationSec("projects-2", "projects-3")).toBeCloseTo(1.2, 2);
     expect(flightDurationSec("projects-3", "projects-2")).toBeCloseTo(1.2, 2);
+    // The long Flight out to the deep sky, a camera turn between two objects, and the Flight to the Milky Way.
+    expect(flightDurationSec("projects-6", "astrophotos-0")).toBeCloseTo(1.8, 2);
+    expect(flightDurationSec("astrophotos-0", "projects-6")).toBeCloseTo(1.8, 2);
+    expect(flightDurationSec("astrophotos-0", "astrophotos-1")).toBeCloseTo(1.2, 2);
+    expect(flightDurationSec("projects-1", "contact")).toBeCloseTo(2.0, 2);
 
     // Direct jumps stay capped between 1.6s and 2.6s.
     for (const [from, to] of [
@@ -71,6 +98,9 @@ describe("step-scroll stops and flight durations", () => {
       ["about", "projects"],
       ["home", "contact"],
       ["contact", "home"],
+      ["home", "astrophotos-2"],
+      ["astrophotos-0", "astrophotos-2"],
+      ["skills", "astrophotos"],
     ] as const) {
       const duration = flightDurationSec(from, to);
       expect(duration).toBeGreaterThanOrEqual(1.6);
@@ -234,10 +264,18 @@ describe("step-scroll state machine transitions", () => {
     expect(next.targetPx).toBe(9900);
     expect(next.durationSec).toBeCloseTo(1.2, 2);
 
-    // At the last Project, scrolling down passes through to free scroll.
+    // At the last Project, scrolling down flies on to the first deep-sky object.
+    const atLastProject = createStepScrollState(stops.length - 4);
+    const outward = handleStepGesture(atLastProject, stops, { direction: 1, scrollY: 16650, nowMs: 5000 });
+    expect(outward.action).toBe("fly");
+    if (outward.action !== "fly") return;
+    expect(outward.toId).toBe("astrophotos-0");
+    expect(outward.targetPx).toBe(19800);
+
+    // At the last Astrophoto, scrolling down passes through to free scroll.
     const atLast = createStepScrollState(stops.length - 1);
     expect(
-      handleStepGesture(atLast, stops, { direction: 1, scrollY: 16650, nowMs: 5000 }).action,
+      handleStepGesture(atLast, stops, { direction: 1, scrollY: 22500, nowMs: 5000 }).action,
     ).toBe("pass-through");
   });
 
@@ -313,28 +351,28 @@ describe("step-scroll state machine transitions", () => {
     expect(jumpToSkills!.durationSec).toBeCloseTo(1.4, 2);
   });
 
-  it("releases into free scroll below the last Project and intercepts upward scroll at its Hold", () => {
+  it("releases into free scroll below the last Astrophoto and intercepts upward scroll at its Hold", () => {
     let state = createStepScrollState(3);
-    // Scrolled past the last Project Hold (well past its stop + 6): both up and down pass through.
-    state = syncStopFromScroll(state, stops, 17400, 1000);
+    // Scrolled past the last Astrophoto Hold (well past its stop + 6): both up and down pass through.
+    state = syncStopFromScroll(state, stops, 23300, 1000);
     expect(
-      handleStepGesture(state, stops, { direction: 1, scrollY: 17400, nowMs: 1100 }).action,
+      handleStepGesture(state, stops, { direction: 1, scrollY: 23300, nowMs: 1100 }).action,
     ).toBe("pass-through");
     expect(
-      handleStepGesture(state, stops, { direction: -1, scrollY: 17400, nowMs: 1200 }).action,
+      handleStepGesture(state, stops, { direction: -1, scrollY: 23300, nowMs: 1200 }).action,
     ).toBe("pass-through");
 
-    // Back at the last Project Hold (stop + 6): scrolling UP flies to the Project before it.
-    const backUp = handleStepGesture(state, stops, { direction: -1, scrollY: 16656, nowMs: 1300 });
+    // Back at the last Astrophoto Hold (stop + 6): scrolling UP turns to the Astrophoto before it.
+    const backUp = handleStepGesture(state, stops, { direction: -1, scrollY: 22506, nowMs: 1300 });
     expect(backUp.action).toBe("fly");
     if (backUp.action !== "fly") return;
-    expect(backUp.toId).toBe("projects-5");
-    expect(backUp.targetPx).toBe(15300);
+    expect(backUp.toId).toBe("astrophotos-1");
+    expect(backUp.targetPx).toBe(21150);
 
     // At stop + 7 (just outside tolerance): still free scroll.
     const outsideEdge = handleStepGesture(state, stops, {
       direction: -1,
-      scrollY: 16657,
+      scrollY: 22507,
       nowMs: 1300,
     });
     expect(outsideEdge.action).toBe("pass-through");
@@ -499,8 +537,13 @@ describe("step-scroll pass-through guards and active stop resolution", () => {
     expect(resolveActiveStop(timeline, 10.6, "projects")).toBe("projects-0");
     expect(resolveActiveStop(timeline, 10.9, "projects")).toBe("projects-1");
     expect(resolveActiveStop(timeline, 18.5, "projects")).toBe("projects-6");
-    // Once Astrophotos / Contact take over:
-    expect(resolveActiveStop(timeline, 22.0, "astrophotos")).toBe("astrophotos");
+    // The Astrophoto in view: the second half of the Flight out to the deep sky, each Hold, and the nearer object.
+    expect(resolveActiveStop(timeline, 20.0, "projects")).toBe("projects-6");
+    expect(resolveActiveStop(timeline, 21.0, "astrophotos")).toBe("astrophotos-0");
+    expect(resolveActiveStop(timeline, 22.0, "astrophotos")).toBe("astrophotos-0");
+    expect(resolveActiveStop(timeline, 23.3, "astrophotos")).toBe("astrophotos-1");
+    expect(resolveActiveStop(timeline, 25.5, "astrophotos")).toBe("astrophotos-2");
+    // Once Contact takes over:
     expect(resolveActiveStop(timeline, 28.5, "contact")).toBe("contact");
   });
 });

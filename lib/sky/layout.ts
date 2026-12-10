@@ -60,6 +60,14 @@ export function deepSkyDistance(lightYears: number | undefined) {
   return Math.min(distance, SCALE.skyRadius * 0.9);
 }
 
+/** A deep-sky object's scene position: its true direction from Earth, at a compressed distance. */
+export function deepSkyPosition(
+  layout: Pick<SceneLayout, "direction">,
+  object: SkyPosition & { distance?: number },
+): Vec3 {
+  return scale(layout.direction(object), deepSkyDistance(object.distance));
+}
+
 /**
  * The camera at Earth, looking along the unit vector `direction`, with the
  * unit vector `north` (the north celestial pole) up on the screen. Used at
