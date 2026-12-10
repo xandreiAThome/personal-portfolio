@@ -1,0 +1,76 @@
+"use client";
+
+import { useMemo } from "react";
+import type { PlanetName } from "@/lib/sky/planets";
+import type { SceneLayout, ScenePlanet } from "@/lib/sky/layout";
+import type { Vec3 } from "@/lib/sky/coordinates";
+import { FadeGroup, type Visibility } from "./fade";
+import type { SceneLabel } from "./labels";
+
+const VISIBILITY: Visibility = { about: 1, projects: 0.25 };
+
+/** Enlarged radii, in scene units (1 AU is 12 units). See docs/adr/0002. */
+const PLANETS: Record<PlanetName, { radius: number; color: Vec3 }> = {
+  Mercury: { radius: 0.35, color: [0.75, 0.7, 0.65] },
+  Venus: { radius: 0.55, color: [1.3, 1.15, 0.85] },
+  Earth: { radius: 0.6, color: [0.45, 0.75, 1.5] },
+  Mars: { radius: 0.45, color: [1.4, 0.55, 0.3] },
+  Jupiter: { radius: 1.4, color: [1.3, 1.05, 0.8] },
+  Saturn: { radius: 1.15, color: [1.25, 1.1, 0.75] },
+  Uranus: { radius: 0.85, color: [0.6, 1.1, 1.2] },
+  Neptune: { radius: 0.85, color: [0.4, 0.6, 1.4] },
+};
+const SUN_RADIUS = 2.4;
+
+/**
+ * The Sun and the planets at their true positions for the moment of the
+ * visit, seen from Earth, with their orbits. Earth is at the center of the
+ * scene, as on the rest of the Journey.
+ */
+export function SolarSystem({ layout }: { layout: SceneLayout }) {
+
+  return (
+    <FadeGroup visibility={VISIBILITY}>
+      <mesh position={layout.sun.position}>
+        <sphereGeometry args={[SUN_RADIUS, 48, 48]} />
+        <meshBasicMaterial color={[7, 4.4, 1.6]} toneMapped={false} />
+      </mesh>
+      {layout.planets.map((planet) => (
+        <Planet key={planet.name} planet={planet} />
+      ))}
+    </FadeGroup>
+  );
+}
+
+/** The names of the Sun and the planets. */
+export function solarSystemLabels(layout: SceneLayout): SceneLabel[] {
+  return [
+    { id: "solar-Sun", position: layout.sun.position, text: "Sun", offset: 22 },
+    ...layout.planets.map(({ name, position }) => ({
+      id: `solar-${name}`,
+      position,
+      text: name,
+      offset: 16,
+    })),
+  ];
+}
+
+function Planet({ planet }: { planet: ScenePlanet }) {
+  const { radius, color } = PLANETS[planet.name];
+  const orbit = useMemo(() => new Float32Array(planet.orbit.flat()), [planet.orbit]);
+
+  return (
+    <>
+      <mesh position={planet.position}>
+        <sphereGeometry args={[radius, 32, 32]} />
+        <meshBasicMaterial color={color} toneMapped={false} />
+      </mesh>
+      <lineLoop>
+        <bufferGeometry>
+          <bufferAttribute attach="attributes-position" args={[orbit, 3]} />
+        </bufferGeometry>
+        <lineBasicMaterial color={[0.5, 0.6, 1]} transparent opacity={0.3} depthWrite={false} />
+      </lineLoop>
+    </>
+  );
+}

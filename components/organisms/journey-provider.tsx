@@ -34,6 +34,8 @@ interface Journey {
   current: number;
   /** Scrolls to the Section of a Waypoint, so the camera flies there. */
   flyTo: (index: number) => void;
+  /** The moment of the visit. The Home Sky shows the sky above Manila at this moment. */
+  visitTime: Date;
 }
 
 const JourneyContext = createContext<Journey | null>(null);
@@ -51,6 +53,8 @@ export function useJourney() {
 export function JourneyProvider({ children }: { children: React.ReactNode }) {
   const [waypoints, setWaypoints] = useState<readonly Waypoint[]>([]);
   const [current, setCurrent] = useState(0);
+  // Nothing renders this on the server, so the server's time does not reach the page.
+  const [visitTime] = useState(readVisitTime);
   const holdRanges = useRef<HoldRange[]>([]);
   const progress = useRef<JourneyProgress>({ from: 0, to: 0, t: 0 });
 
@@ -102,9 +106,21 @@ export function JourneyProvider({ children }: { children: React.ReactNode }) {
   );
 
   const journey = useMemo(
-    () => ({ waypoints, progress, current, flyTo }),
-    [waypoints, current, flyTo],
+    () => ({ waypoints, progress, current, flyTo, visitTime }),
+    [waypoints, current, flyTo, visitTime],
   );
 
   return <JourneyContext.Provider value={journey}>{children}</JourneyContext.Provider>;
+}
+
+/**
+ * Now, or the time in the `sky-time` URL parameter (any time `Date` reads,
+ * such as `?sky-time=2026-12-10T14:00:00Z`), to compare the Home Sky with a
+ * planetarium app.
+ */
+function readVisitTime(): Date {
+  if (typeof window === "undefined") return new Date();
+  const wanted = new URLSearchParams(window.location.search).get("sky-time");
+  const time = wanted ? new Date(wanted) : new Date();
+  return Number.isNaN(time.getTime()) ? new Date() : time;
 }

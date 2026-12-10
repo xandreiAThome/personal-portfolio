@@ -9,6 +9,7 @@ import { SceneBackdrop } from "@/components/organisms/scene-backdrop";
 import { WaypointRail } from "@/components/molecules/waypoint-rail";
 import { DistanceReadout } from "@/components/molecules/distance-readout";
 import { loadProjects, loadSection } from "@/lib/content";
+import { lightYearRange } from "@/lib/sky/readout";
 
 export default async function Home() {
   const [hero, about, projectsSection, contact, projects] = await Promise.all([
@@ -21,7 +22,10 @@ export default async function Home() {
 
   return (
     <JourneyProvider>
-      <SceneBackdrop />
+      <SceneBackdrop
+        projectStars={projects.map(({ slug, star }) => ({ slug, star }))}
+        skills={about.skills}
+      />
       <main className="relative z-10 text-foreground">
         <Navigation />
         <HeroSection hero={hero} />
@@ -31,7 +35,9 @@ export default async function Home() {
         <Footer />
       </main>
       <WaypointRail />
-      <DistanceReadout />
+      <DistanceReadout
+        readouts={{ projects: lightYearRange(projects.map(({ star }) => star.distance)) }}
+      />
     </JourneyProvider>
   );
 }

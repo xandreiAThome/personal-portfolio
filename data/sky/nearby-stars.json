@@ -1,0 +1,402 @@
+[
+ {
+  "name": "Proxima Centauri",
+  "ra": 217.4398,
+  "dec": -62.6795,
+  "distance": 4.227,
+  "mag": 11.01,
+  "ci": 1.807
+ },
+ {
+  "name": "Rigil Kentaurus",
+  "ra": 219.9115,
+  "dec": -60.834,
+  "distance": 4.321,
+  "mag": -0.01,
+  "ci": 0.71
+ },
+ {
+  "name": "Barnard's Star",
+  "ra": 269.4521,
+  "dec": 4.6934,
+  "distance": 5.948,
+  "mag": 9.54,
+  "ci": 1.57
+ },
+ {
+  "name": "Wolf 359",
+  "ra": 164.1223,
+  "dec": 7.0153,
+  "distance": 7.797,
+  "mag": 13.45,
+  "ci": 2
+ },
+ {
+  "name": "Lalande 21185",
+  "ra": 165.8345,
+  "dec": 35.9699,
+  "distance": 8.307,
+  "mag": 7.49,
+  "ci": 1.502
+ },
+ {
+  "name": "Sirius",
+  "ra": 101.2872,
+  "dec": -16.7161,
+  "distance": 8.601,
+  "mag": -1.44,
+  "ci": 0.009
+ },
+ {
+  "name": "Ross 154",
+  "ra": 282.4555,
+  "dec": -23.8362,
+  "distance": 9.686,
+  "mag": 10.37,
+  "ci": 1.51
+ },
+ {
+  "name": "Ross 248",
+  "ra": 355.4757,
+  "dec": 44.1749,
+  "distance": 10.335,
+  "mag": 12.29,
+  "ci": 1.9
+ },
+ {
+  "name": "Ran",
+  "ra": 53.2327,
+  "dec": -9.4583,
+  "distance": 10.49,
+  "mag": 3.72,
+  "ci": 0.881
+ },
+ {
+  "name": "Lacaille 9352",
+  "ra": 346.463,
+  "dec": -35.8531,
+  "distance": 10.685,
+  "mag": 7.35,
+  "ci": 1.483
+ },
+ {
+  "name": "Ross 128",
+  "ra": 176.935,
+  "dec": 0.8046,
+  "distance": 10.944,
+  "mag": 11.12,
+  "ci": 1.746
+ },
+ {
+  "name": "EZ Aqr",
+  "ra": 339.6384,
+  "dec": -15.3025,
+  "distance": 11.082,
+  "mag": 12.66,
+  "ci": 1.98
+ },
+ {
+  "name": "Struve 2398 A",
+  "ra": 280.6977,
+  "dec": 59.6304,
+  "distance": 11.641,
+  "mag": 8.94,
+  "ci": 1.504
+ },
+ {
+  "name": "Procyon",
+  "ra": 114.8255,
+  "dec": 5.225,
+  "distance": 11.462,
+  "mag": 0.4,
+  "ci": 0.432
+ },
+ {
+  "name": "Groombridge 34",
+  "ra": 4.5926,
+  "dec": 44.023,
+  "distance": 11.7,
+  "mag": 8.09,
+  "ci": 1.56
+ },
+ {
+  "name": "Luyten's Star",
+  "ra": 111.8521,
+  "dec": 5.2258,
+  "distance": 12.402,
+  "mag": 9.84,
+  "ci": 1.573
+ },
+ {
+  "name": "Kapteyn's Star",
+  "ra": 77.9125,
+  "dec": -45.0184,
+  "distance": 12.757,
+  "mag": 8.86,
+  "ci": 1.543
+ },
+ {
+  "name": "Lacaille 8760",
+  "ra": 319.3159,
+  "dec": -38.8674,
+  "distance": 12.871,
+  "mag": 6.69,
+  "ci": 1.397
+ },
+ {
+  "name": "Kruger 60",
+  "ra": 336.9996,
+  "dec": 57.6959,
+  "distance": 13.05,
+  "mag": 9.59,
+  "ci": 1.613
+ },
+ {
+  "name": "Ross 614",
+  "ra": 97.3475,
+  "dec": -2.814,
+  "distance": 13.46,
+  "mag": 11.12,
+  "ci": 1.69
+ },
+ {
+  "name": "Van Maanen's Star",
+  "ra": 12.2912,
+  "dec": 5.3886,
+  "distance": 13.903,
+  "mag": 12.37,
+  "ci": 0.554
+ },
+ {
+  "name": "Wolf 1061",
+  "ra": 247.5753,
+  "dec": -12.6626,
+  "distance": 13.999,
+  "mag": 10.1,
+  "ci": 1.604
+ },
+ {
+  "name": "Keid",
+  "ra": 63.8181,
+  "dec": -7.6529,
+  "distance": 16.257,
+  "mag": 4.43,
+  "ci": 0.82
+ },
+ {
+  "name": "Altair",
+  "ra": 297.6958,
+  "dec": 8.8683,
+  "distance": 16.73,
+  "mag": 0.76,
+  "ci": 0.221
+ },
+ {
+  "name": "Alsafi",
+  "ra": 293.0872,
+  "dec": 69.6612,
+  "distance": 18.769,
+  "mag": 4.67,
+  "ci": 0.786
+ },
+ {
+  "name": "Guniibuu",
+  "ra": 258.8375,
+  "dec": -26.6028,
+  "distance": 19.352,
+  "mag": 4.33,
+  "ci": 0.855
+ },
+ {
+  "name": "Achird",
+  "ra": 12.2739,
+  "dec": 57.8152,
+  "distance": 19.416,
+  "mag": 3.46,
+  "ci": 0.587
+ },
+ {
+  "name": "82 G. Eri",
+  "ra": 49.9792,
+  "dec": -43.0698,
+  "distance": 19.711,
+  "mag": 4.26,
+  "ci": 0.711
+ },
+ {
+  "name": "268 G. Cet",
+  "ra": 39.0204,
+  "dec": 6.8869,
+  "distance": 23.419,
+  "mag": 5.79,
+  "ci": 0.918
+ },
+ {
+  "name": "96 G. Psc",
+  "ra": 12.0957,
+  "dec": 5.2806,
+  "distance": 24.315,
+  "mag": 5.74,
+  "ci": 0.89
+ },
+ {
+  "name": "Vega",
+  "ra": 279.2346,
+  "dec": 38.7837,
+  "distance": 25.045,
+  "mag": 0.03,
+  "ci": -0.001
+ },
+ {
+  "name": "Fomalhaut",
+  "ra": 344.4126,
+  "dec": -29.6222,
+  "distance": 25.126,
+  "mag": 1.17,
+  "ci": 0.145
+ },
+ {
+  "name": "Tabit",
+  "ra": 72.46,
+  "dec": 6.9613,
+  "distance": 26.316,
+  "mag": 3.19,
+  "ci": 0.484
+ },
+ {
+  "name": "Gar",
+  "ra": 191.986,
+  "dec": 9.7514,
+  "distance": 27.3,
+  "mag": 11.39,
+  "ci": 1.563
+ },
+ {
+  "name": "Chara",
+  "ra": 188.4362,
+  "dec": 41.3575,
+  "distance": 27.526,
+  "mag": 4.24,
+  "ci": 0.588
+ },
+ {
+  "name": "Rana",
+  "ra": 55.8121,
+  "dec": -9.7634,
+  "distance": 29.487,
+  "mag": 3.52,
+  "ci": 0.915
+ },
+ {
+  "name": "Groombridge 1830",
+  "ra": 178.2423,
+  "dec": 37.7187,
+  "distance": 29.653,
+  "mag": 6.42,
+  "ci": 0.754
+ },
+ {
+  "name": "Añañuca",
+  "ra": 146.1248,
+  "dec": -45.7765,
+  "distance": 32.194,
+  "mag": 10.22,
+  "ci": 1.53
+ },
+ {
+  "name": "Noquisi",
+  "ra": 175.546,
+  "dec": 26.7066,
+  "distance": 33.075,
+  "mag": 10.67,
+  "ci": 1.493
+ },
+ {
+  "name": "Hoerikwaggo",
+  "ra": 92.5595,
+  "dec": -74.753,
+  "distance": 33.261,
+  "mag": 5.08,
+  "ci": 0.714
+ },
+ {
+  "name": "Pollux",
+  "ra": 116.3292,
+  "dec": 28.0262,
+  "distance": 33.785,
+  "mag": 1.16,
+  "ci": 0.991
+ },
+ {
+  "name": "Alula Australis",
+  "ra": 169.5468,
+  "dec": 31.5288,
+  "distance": 33.975,
+  "mag": 4.33,
+  "ci": 0.59
+ },
+ {
+  "name": "Tianji",
+  "ra": 250.3217,
+  "dec": 31.6027,
+  "distance": 34.95,
+  "mag": 2.81,
+  "ci": 0.65
+ },
+ {
+  "name": "Deltoton",
+  "ra": 34.2629,
+  "dec": 34.2242,
+  "distance": 35.173,
+  "mag": 4.84,
+  "ci": 0.607
+ },
+ {
+  "name": "Zavijava",
+  "ra": 177.6738,
+  "dec": 1.7647,
+  "distance": 35.646,
+  "mag": 3.59,
+  "ci": 0.518
+ },
+ {
+  "name": "Denebola",
+  "ra": 177.2649,
+  "dec": 14.5721,
+  "distance": 35.877,
+  "mag": 2.14,
+  "ci": 0.09
+ },
+ {
+  "name": "Arcturus",
+  "ra": 213.9154,
+  "dec": 19.1824,
+  "distance": 36.717,
+  "mag": -0.05,
+  "ci": 1.239
+ },
+ {
+  "name": "Muphrid",
+  "ra": 208.6712,
+  "dec": 18.3977,
+  "distance": 37.169,
+  "mag": 2.68,
+  "ci": 0.58
+ },
+ {
+  "name": "Porrima",
+  "ra": 190.4152,
+  "dec": -1.4494,
+  "distance": 38.111,
+  "mag": 2.74,
+  "ci": 0.368
+ },
+ {
+  "name": "Deneb Algedi",
+  "ra": 326.7602,
+  "dec": -16.1273,
+  "distance": 38.704,
+  "mag": 2.85,
+  "ci": 0.18
+ }
+]

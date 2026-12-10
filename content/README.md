@@ -49,6 +49,9 @@ Each file in `projects/` is one Project. The file name, without `.md`, is the Pr
 | `order` | yes | A number. Cards show from the lowest number to the highest |
 | `link` | no | The public web address of the Project |
 | `private` | no | `true` if the code is private. The default is `false` |
+| `star` | no | The name of a real nearby star, for example `Sirius`. The Project sits at this star on the Journey. The names are in `data/sky/nearby-stars.json`. Case does not matter. An unknown name stops the build, and so do two Projects with the same star |
+
+If a Project has no `star`, the site gives it one: the Projects without a `star` get the nearest free stars, in `order`. So the first Project usually sits at Proxima Centauri, 4.2 light-years away.
 
 The body is the full description of the Project. It shows in the Project panel, which opens when a visitor clicks the card. The panel has its own link, `#project-<id>`, for example `#project-pyscribe`.
 

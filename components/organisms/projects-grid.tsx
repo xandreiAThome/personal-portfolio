@@ -10,6 +10,7 @@ import { H2 } from "@/components/atoms/heading";
 import { Markdown } from "@/components/atoms/markdown";
 import { ProjectPanel } from "@/components/organisms/project-panel";
 import type { Project, Section } from "@/lib/content";
+import { lightYears } from "@/lib/sky/readout";
 import {
   PROJECT_CARD_SCROLL_MARGIN,
   projectId,
@@ -112,6 +113,7 @@ export function ProjectsGrid({ section, projects }: ProjectsGridProps) {
                 image={project.image}
                 tags={project.tags}
                 isPrivate={project.private}
+                star={`${project.star.name} · ${lightYears(project.star.distance)}`}
                 onOpen={() => open(project.slug)}
               />
             </motion.div>

@@ -50,10 +50,53 @@ Scans **antibiotic** prescriptions.
         link: "https://example.com/pyscribe",
         private: true,
         order: 3,
-        star: "Sirius",
+        star: expect.objectContaining({ name: "Sirius", distance: expect.closeTo(8.6, 1) }),
         body: "<p>Scans <strong>antibiotic</strong> prescriptions.</p>",
       },
     ]);
+  });
+
+  it("fails on a `star` that is not a known nearby star, naming the file and the star", async () => {
+    await writeContent(
+      "projects/pyscribe.md",
+      `---
+title: Pyscribe
+summary: s
+image: /i.png
+tags: []
+order: 1
+star: Vulcan
+---
+`,
+    );
+
+    const error = await loadProjects(root).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toContain(path.join(root, "projects/pyscribe.md"));
+    expect((error as Error).message).toMatch(/\bstar\b/);
+    expect((error as Error).message).toContain("Vulcan");
+  });
+
+  it("fails on two Projects with the same `star`, naming both files and the star", async () => {
+    const project = (title: string, order: number, star: string) => `---
+title: ${title}
+summary: s
+image: /i.png
+tags: []
+order: ${order}
+star: ${star}
+---
+`;
+    await writeContent("projects/one.md", project("One", 1, "Sirius"));
+    await writeContent("projects/two.md", project("Two", 2, "sirius"));
+
+    const error = await loadProjects(root).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toContain(path.join(root, "projects/one.md"));
+    expect((error as Error).message).toContain(path.join(root, "projects/two.md"));
+    expect((error as Error).message).toContain("Sirius");
   });
 
   it("fails on a file without a required field, naming the file and the field", async () => {
