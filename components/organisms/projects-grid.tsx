@@ -1,12 +1,16 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { motion } from "motion/react";
+import { useLenis } from "lenis/react";
 import { REVEAL_TRANSITION } from "@/lib/motion";
 import type { Variants } from "motion/react";
 import { ProjectCard } from "@/components/molecules/project-card";
 import { H2 } from "@/components/atoms/heading";
 import { Markdown } from "@/components/atoms/markdown";
+import { ProjectPanel } from "@/components/organisms/project-panel";
 import type { Project, Section } from "@/lib/content";
+import { projectId, useProjectHash } from "@/lib/project-hash";
 
 interface ProjectsGridProps {
   section: Section<"projects">;
@@ -14,6 +18,28 @@ interface ProjectsGridProps {
 }
 
 export function ProjectsGrid({ section, projects }: ProjectsGridProps) {
+  const { openSlug, open, close } = useProjectHash(projects.map((p) => p.slug));
+  const openProject = projects.find((p) => p.slug === openSlug) ?? null;
+  const lenis = useLenis();
+
+  // If the page opens with a #project-<slug> hash, scroll to that Project once.
+  const scrolledToHash = useRef(false);
+  useEffect(() => {
+    if (scrolledToHash.current || !lenis) return;
+    scrolledToHash.current = true;
+    const slug = openSlug;
+    if (!slug) return;
+    const card = document.getElementById(projectId(slug));
+    if (card) lenis.scrollTo(card, { offset: -120, immediate: true });
+  }, [lenis, openSlug]);
+
+  // Hold the page still while the panel is open.
+  useEffect(() => {
+    if (!lenis || !openProject) return;
+    lenis.stop();
+    return () => lenis.start();
+  }, [lenis, openProject]);
+
   const containerVariants = {
     hidden: { opacity: 0 },
     visible: {
@@ -34,7 +60,7 @@ export function ProjectsGrid({ section, projects }: ProjectsGridProps) {
   } satisfies Variants;
 
   return (
-    <section id="projects" className="py-40 px-6 nebula-bg">
+    <section id="projects" className="relative py-40 px-6">
       <div className="max-w-7xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -70,17 +96,19 @@ export function ProjectsGrid({ section, projects }: ProjectsGridProps) {
           {projects.map((project) => (
             <motion.div key={project.slug} variants={itemVariants}>
               <ProjectCard
+                id={projectId(project.slug)}
                 title={project.title}
                 summary={project.summary}
                 image={project.image}
                 tags={project.tags}
-                link={project.link}
                 isPrivate={project.private}
+                onOpen={() => open(project.slug)}
               />
             </motion.div>
           ))}
         </motion.div>
       </div>
+      <ProjectPanel project={openProject} onClose={close} />
     </section>
   );
 }

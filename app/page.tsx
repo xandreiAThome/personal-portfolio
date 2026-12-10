@@ -4,6 +4,10 @@ import { AboutSection } from "@/components/organisms/about-section";
 import { ProjectsGrid } from "@/components/organisms/projects-grid";
 import { ContactSection } from "@/components/organisms/contact-section";
 import { Footer } from "@/components/organisms/footer";
+import { JourneyProvider } from "@/components/organisms/journey-provider";
+import { SceneBackdrop } from "@/components/organisms/scene-backdrop";
+import { WaypointRail } from "@/components/molecules/waypoint-rail";
+import { DistanceReadout } from "@/components/molecules/distance-readout";
 import { loadProjects, loadSection } from "@/lib/content";
 
 export default async function Home() {
@@ -16,13 +20,18 @@ export default async function Home() {
   ]);
 
   return (
-    <main className="bg-background text-foreground">
-      <Navigation />
-      <HeroSection hero={hero} photo={about.photo} />
-      <AboutSection about={about} />
-      <ProjectsGrid section={projectsSection} projects={projects} />
-      <ContactSection contact={contact} />
-      <Footer />
-    </main>
+    <JourneyProvider>
+      <SceneBackdrop />
+      <main className="relative z-10 text-foreground">
+        <Navigation />
+        <HeroSection hero={hero} />
+        <AboutSection about={about} />
+        <ProjectsGrid section={projectsSection} projects={projects} />
+        <ContactSection contact={contact} />
+        <Footer />
+      </main>
+      <WaypointRail />
+      <DistanceReadout />
+    </JourneyProvider>
   );
 }

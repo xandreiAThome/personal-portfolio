@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { motion } from "motion/react";
 import { REVEAL_TRANSITION } from "@/lib/motion";
 import { H2 } from "@/components/atoms/heading";
@@ -13,7 +14,7 @@ export function AboutSection({ about }: AboutSectionProps) {
   return (
     <section
       id="about"
-      className="py-32 px-6 bg-background/50 min-h-screen flex items-center nebula-bg"
+      className="relative py-32 px-6 min-h-screen flex items-center"
     >
       <div className="max-w-4xl mx-auto flex flex-col items-center text-center">
         <motion.div
@@ -23,6 +24,13 @@ export function AboutSection({ about }: AboutSectionProps) {
           transition={REVEAL_TRANSITION}
           className="flex flex-col items-center gap-4 mb-12"
         >
+          <Image
+            src={about.photo}
+            alt="Profile photo"
+            width={160}
+            height={160}
+            className="size-32 md:size-40 rounded-full object-cover border border-white/15 shadow-[0_0_40px_-8px_var(--primary)] mb-4"
+          />
           <div className="flex items-center gap-2">
             <span className="text-secondary-text tracking-widest text-xs uppercase font-mono font-bold">
               Biography
