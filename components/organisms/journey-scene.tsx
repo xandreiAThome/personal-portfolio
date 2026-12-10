@@ -3,8 +3,7 @@
 import { useMemo } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Bloom, EffectComposer } from "@react-three/postprocessing";
-import { cameraPose } from "@/lib/journey/progress";
-import type { Vec3 } from "@/lib/journey/progress";
+import { cameraPose, type Vec3 } from "@/lib/journey/progress";
 import { useJourney } from "@/components/organisms/journey-provider";
 
 /**

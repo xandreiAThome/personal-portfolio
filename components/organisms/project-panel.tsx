@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { FiExternalLink } from "react-icons/fi";
 import { Markdown } from "@/components/atoms/markdown";
+import { Tag } from "@/components/atoms/tag";
 import {
   Dialog,
   DialogContent,
@@ -51,12 +52,7 @@ export function ProjectPanel({ project, onClose }: ProjectPanelProps) {
 
             <div className="flex flex-wrap gap-2">
               {project.tags.map((tag) => (
-                <span
-                  key={tag}
-                  className="px-3 py-1.5 rounded-lg text-[10px] font-bold font-mono uppercase tracking-[0.2em] bg-primary/5 border border-primary/10 text-primary-text/90"
-                >
-                  {tag}
-                </span>
+                <Tag key={tag} label={tag} />
               ))}
             </div>
 

@@ -12,13 +12,13 @@ import {
   type RefObject,
 } from "react";
 import { useLenis } from "lenis/react";
-import { CLICK_SCROLL } from "@/lib/motion";
+import { clickScrollTo } from "@/lib/motion";
 import {
   currentWaypoint,
   journeyProgress,
-  sectionStops,
+  sectionHoldRanges,
   type JourneyProgress,
-  type Stop,
+  type HoldRange,
 } from "@/lib/journey/progress";
 import { WAYPOINTS, type Waypoint } from "@/lib/journey/waypoints";
 
@@ -51,11 +51,11 @@ export function useJourney() {
 export function JourneyProvider({ children }: { children: React.ReactNode }) {
   const [waypoints, setWaypoints] = useState<readonly Waypoint[]>([]);
   const [current, setCurrent] = useState(0);
-  const stops = useRef<Stop[]>([]);
+  const holdRanges = useRef<HoldRange[]>([]);
   const progress = useRef<JourneyProgress>({ from: 0, to: 0, t: 0 });
 
   const update = useCallback((scroll: number) => {
-    progress.current = journeyProgress(scroll, stops.current);
+    progress.current = journeyProgress(scroll, holdRanges.current);
     setCurrent(currentWaypoint(progress.current));
   }, []);
 
@@ -73,7 +73,7 @@ export function JourneyProvider({ children }: { children: React.ReactNode }) {
       });
       const viewportHeight = window.innerHeight;
       const maxScroll = document.documentElement.scrollHeight - viewportHeight;
-      stops.current = sectionStops(boxes, viewportHeight, maxScroll);
+      holdRanges.current = sectionHoldRanges(boxes, viewportHeight, maxScroll);
       setWaypoints((previous) => {
         const next = present.map(({ waypoint }) => waypoint);
         const same =
@@ -95,10 +95,8 @@ export function JourneyProvider({ children }: { children: React.ReactNode }) {
 
   const flyTo = useCallback(
     (index: number) => {
-      const stop = stops.current[index];
-      if (!stop) return;
-      if (lenis) lenis.scrollTo(stop.start, CLICK_SCROLL);
-      else window.scrollTo({ top: stop.start, behavior: "smooth" });
+      const holdRange = holdRanges.current[index];
+      if (holdRange) clickScrollTo(lenis, holdRange.start);
     },
     [lenis],
   );

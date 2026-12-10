@@ -10,7 +10,12 @@ import { H2 } from "@/components/atoms/heading";
 import { Markdown } from "@/components/atoms/markdown";
 import { ProjectPanel } from "@/components/organisms/project-panel";
 import type { Project, Section } from "@/lib/content";
-import { projectId, useProjectHash } from "@/lib/project-hash";
+import {
+  PROJECT_CARD_SCROLL_MARGIN,
+  projectId,
+  projectSlug,
+  useProjectHash,
+} from "@/lib/project-hash";
 
 interface ProjectsGridProps {
   section: Section<"projects">;
@@ -23,15 +28,20 @@ export function ProjectsGrid({ section, projects }: ProjectsGridProps) {
   const lenis = useLenis();
 
   // If the page opens with a #project-<slug> hash, scroll to that Project once.
+  // Read the hash from the browser, not from `openSlug`: during hydration
+  // `openSlug` still holds the server value, which has no hash.
   const scrolledToHash = useRef(false);
   useEffect(() => {
     if (scrolledToHash.current || !lenis) return;
     scrolledToHash.current = true;
-    const slug = openSlug;
+    const slug = projectSlug(
+      window.location.hash,
+      projects.map((p) => p.slug),
+    );
     if (!slug) return;
     const card = document.getElementById(projectId(slug));
-    if (card) lenis.scrollTo(card, { offset: -120, immediate: true });
-  }, [lenis, openSlug]);
+    if (card) lenis.scrollTo(card, { offset: -PROJECT_CARD_SCROLL_MARGIN, immediate: true });
+  }, [lenis, projects]);
 
   // Hold the page still while the panel is open.
   useEffect(() => {

@@ -10,6 +10,28 @@ export function projectId(slug: string) {
   return `project-${slug}`;
 }
 
+/**
+ * The slug of the Project that a URL hash opens, or null when the hash names
+ * no known Project or is malformed.
+ */
+export function projectSlug(hash: string, slugs: readonly string[]): string | null {
+  if (!hash.startsWith(PREFIX)) return null;
+  let slug: string;
+  try {
+    slug = decodeURIComponent(hash.slice(PREFIX.length));
+  } catch {
+    // A malformed percent-encoding, such as `#project-%E0`.
+    return null;
+  }
+  return slugs.includes(slug) ? slug : null;
+}
+
+/**
+ * The space, in CSS pixels, kept above a Project card when the page scrolls to
+ * it, so the fixed navigation bar does not cover the card.
+ */
+export const PROJECT_CARD_SCROLL_MARGIN = 112;
+
 // `history.replaceState` fires no event, so the hook notifies its own listeners.
 const listeners = new Set<() => void>();
 
@@ -38,11 +60,10 @@ export function useProjectHash(slugs: readonly string[]) {
     () => window.location.hash,
     () => "",
   );
-  const slug = hash.startsWith(PREFIX) ? decodeURIComponent(hash.slice(PREFIX.length)) : null;
   const open = useCallback((next: string) => setHash(`#${projectId(next)}`), []);
   const close = useCallback(() => setHash(""), []);
   return {
-    openSlug: slug !== null && slugs.includes(slug) ? slug : null,
+    openSlug: projectSlug(hash, slugs),
     open,
     close,
   };
