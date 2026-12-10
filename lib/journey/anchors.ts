@@ -4,6 +4,7 @@ import {
   EARTH_SURFACE_POS,
   earthToSunPath,
 } from "./earth-to-sun";
+import { pointInFrame, starHoldFrame, type ProjectStarPosition } from "./star-flight";
 import { horizonAngles, horizonDirection } from "@/lib/sky/coordinates";
 import type { SceneLayout } from "@/lib/sky/layout";
 import { add, cross, length, normalize, scale, sub, type Vec3 } from "@/lib/sky/vector";
@@ -128,4 +129,64 @@ export function anchoredContentLayout(layout: SceneLayout): AnchoredContentLayou
       headingPosition: skillsHeadingPos,
     },
   };
+}
+
+/** The 3D anchors of one Project at its star. */
+export interface ProjectAnchors {
+  /** The 3D title on a wide screen: above the Plate, left of the star. */
+  headingDesktopPosition: Vec3;
+  /** The 3D title on a phone: centered above the star. */
+  headingMobilePosition: Vec3;
+  /** Cap height of the 3D title in scene units, on a wide screen and on a phone. */
+  headingDesktopSize: number;
+  headingMobileSize: number;
+  plateAnchor: Vec3;
+  plateRestQuaternion: Quaternion;
+  plateHoldDistance: number;
+  /** The star, where the phone caption's leader line points. */
+  mobileLeaderAnchor: Vec3;
+}
+
+/** Where a Plate's center sits at its Hold on a wide screen, as tangent offsets (right, up) per unit of depth. */
+const PROJECT_PLATE_ON_SCREEN = { x: -0.4, y: -0.06 } as const;
+/** Where the 3D title sits above the Plate on a wide screen, and above the star on a phone. */
+const PROJECT_HEADING_ON_SCREEN = {
+  wide: { x: PROJECT_PLATE_ON_SCREEN.x, y: 0.3 },
+  narrow: { x: 0, y: 0.3 },
+} as const;
+
+/**
+ * The 3D anchors of each Project, in `order`: its title and its Plate beside
+ * its star, placed in the camera frame of the Project's Hold so both read
+ * cleanly when the camera arrives.
+ */
+export function projectContentLayout(
+  layout: SceneLayout,
+  stars: readonly ProjectStarPosition[],
+): ProjectAnchors[] {
+  return stars.map((star) => {
+    const wide = starHoldFrame(layout, star, false);
+    const narrow = starHoldFrame(layout, star, true);
+    const plateAnchor = pointInFrame(wide, PROJECT_PLATE_ON_SCREEN.x, PROJECT_PLATE_ON_SCREEN.y);
+    // Resting orientation turned away from the camera, so the Plate turns to face the visitor on arrival.
+    const restTarget = add(wide.position, scale(wide.right, wide.depth * 0.55));
+    return {
+      headingDesktopPosition: pointInFrame(
+        wide,
+        PROJECT_HEADING_ON_SCREEN.wide.x,
+        PROJECT_HEADING_ON_SCREEN.wide.y,
+      ),
+      headingMobilePosition: pointInFrame(
+        narrow,
+        PROJECT_HEADING_ON_SCREEN.narrow.x,
+        PROJECT_HEADING_ON_SCREEN.narrow.y,
+      ),
+      headingDesktopSize: wide.depth * 0.06,
+      headingMobileSize: narrow.depth * 0.045,
+      plateAnchor,
+      plateRestQuaternion: facingQuaternion(plateAnchor, restTarget, wide.up),
+      plateHoldDistance: wide.depth,
+      mobileLeaderAnchor: wide.star,
+    };
+  });
 }

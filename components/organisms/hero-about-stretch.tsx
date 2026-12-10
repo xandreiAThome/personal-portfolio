@@ -23,6 +23,7 @@ import {
   ramp,
   sampleTimeline,
 } from "@/lib/journey/timeline";
+import { planetDistanceKm } from "@/lib/sky/layout";
 import { formatCoordinates, MANILA } from "@/lib/sky/place";
 import { cn } from "@/lib/utils";
 
@@ -168,8 +169,8 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
   const heroPlainHeading = hero.headingParts.map((part) => part.text).join(" ");
   const aboutHold = timeline.holdOf("about")!;
   const skillsHold = timeline.holdById("hold-skills")!;
-  // Extra 100dvh below Skill Constellation Hold lets #projects scroll in cleanly while the dim layer fades in.
-  const stretchScreens = skillsHold.end + 1;
+  // Up to the end of the Skill Constellation Hold; `ProjectsStretch` continues the page from there.
+  const stretchScreens = skillsHold.end;
 
   const handleExploreProjects = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
@@ -439,20 +440,26 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
 }
 
 /**
- * Mono Flight caption that fades in and out at fixed sky stops during Flight 1,
- * and stays completely hidden during every Hold.
+ * Mono Flight caption that fades in and out at fixed sky stops during the
+ * Flights from Manila to the last Project star, and stays completely hidden
+ * during every Hold.
  */
 function FlightCaptionOverlay() {
-  const { timeline, layout, frame } = useJourney();
+  const { timeline, layout, frame, projectStars } = useJourney();
   const containerRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLSpanElement>(null);
   const dotRef = useRef<HTMLSpanElement>(null);
   const detailRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    const distances = layout
-      ? { moonDistanceKm: layout.moonDistanceKm, sunDistanceKm: layout.sunDistanceKm }
-      : undefined;
+    const distances = {
+      projectStars,
+      ...(layout && {
+        moonDistanceKm: layout.moonDistanceKm,
+        sunDistanceKm: layout.sunDistanceKm,
+        neptuneDistanceKm: planetDistanceKm(layout, "Neptune"),
+      }),
+    };
     let raf = 0;
     const tick = () => {
       const el = containerRef.current;
@@ -489,7 +496,7 @@ function FlightCaptionOverlay() {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [timeline, layout, frame]);
+  }, [timeline, layout, frame, projectStars]);
 
   return (
     <div

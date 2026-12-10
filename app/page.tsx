@@ -1,6 +1,6 @@
 import { Navigation } from "@/components/organisms/navigation";
 import { HeroAboutStretch } from "@/components/organisms/hero-about-stretch";
-import { ProjectsGrid } from "@/components/organisms/projects-grid";
+import { ProjectsStretch } from "@/components/organisms/projects-stretch";
 import { AstrophotosSection } from "@/components/organisms/astrophotos-section";
 import { ContactSection } from "@/components/organisms/contact-section";
 import { Footer } from "@/components/organisms/footer";
@@ -29,11 +29,14 @@ export default async function Home() {
   const showAstrophotos = astrophotos.length > 0;
 
   return (
-    <JourneyProvider projectCount={projects.length} astrophotoCount={astrophotos.length}>
+    <JourneyProvider
+      projectStars={projects.map(({ star }) => ({ name: star.name, distance: star.distance }))}
+      astrophotoCount={astrophotos.length}
+    >
       <SceneBackdrop
         heroHeadingParts={hero.headingParts}
         aboutHeading={about.heading}
-        projectStars={projects.map(({ slug, star }) => ({ slug, star }))}
+        projectStars={projects.map(({ slug, title, star }) => ({ slug, title, star }))}
         skills={about.skills}
         deepSkyTargets={astrophotos.map(({ slug, target }) => ({
           slug,
@@ -46,8 +49,8 @@ export default async function Home() {
       <main className="relative text-foreground pointer-events-none">
         <Navigation showAstrophotos={showAstrophotos} />
         <HeroAboutStretch hero={hero} about={about} />
+        <ProjectsStretch section={projectsSection} projects={projects} />
         <div className="relative z-[25] pointer-events-auto">
-          <ProjectsGrid section={projectsSection} projects={projects} />
           {showAstrophotos && (
             <AstrophotosSection section={astrophotosSection} astrophotos={astrophotos} />
           )}
@@ -56,7 +59,7 @@ export default async function Home() {
         </div>
       </main>
       <AccessibleModeToggle />
-      <WaypointRail />
+      <WaypointRail projectTitles={projects.map(({ title }) => title)} />
       <DistanceReadout
         readouts={{ projects: lightYearRange(projects.map(({ star }) => star.distance)) }}
         astrophotoReadouts={astrophotos.map(({ target }) => deepSkyReadout(target))}
