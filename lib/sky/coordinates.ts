@@ -1,7 +1,5 @@
-import { AstroTime, Observer, Rotation_EQJ_HOR, RotateVector, Vector } from "astronomy-engine";
-import type { Vec3 } from "@/lib/journey/progress";
-
-export type { Vec3 };
+import { AstroTime, Observer, Refraction, Rotation_EQJ_HOR, RotateVector, Vector } from "astronomy-engine";
+import { normalize, type Vec3 } from "./vector";
 
 /** A position on the sky: J2000 right ascension and declination, in degrees. */
 export interface SkyPosition {
@@ -12,7 +10,7 @@ export interface SkyPosition {
 /** Where the Home Sky is seen from. */
 export const MANILA = { latitude: 14.5995, longitude: 120.9842 } as const;
 
-const MANILA_OBSERVER = new Observer(MANILA.latitude, MANILA.longitude, 0);
+export const MANILA_OBSERVER = new Observer(MANILA.latitude, MANILA.longitude, 0);
 const RAD = Math.PI / 180;
 
 /**
@@ -24,7 +22,11 @@ const RAD = Math.PI / 180;
  * and the horizon is the plane y = 0. The scene keeps this frame for the
  * whole Journey, so every object keeps its true direction from Earth.
  */
-export type SkyFrame = readonly number[];
+export type SkyFrame = readonly [
+  number, number, number,
+  number, number, number,
+  number, number, number,
+];
 
 /**
  * The J2000 equatorial unit vector toward a sky position: +x toward right
@@ -40,11 +42,12 @@ export function equatorialVector({ ra, dec }: SkyPosition): Vec3 {
 export function skyFrame(date: Date): SkyFrame {
   const rotation = Rotation_EQJ_HOR(date, MANILA_OBSERVER);
   // astronomy-engine's horizon frame: +x north, +y west, +z zenith.
-  const columns = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]] as const).map(([x, y, z]) => {
+  const [a, b, c] = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]] as const).map(([x, y, z]) => {
     const h = RotateVector(rotation, new Vector(x, y, z, new AstroTime(date)));
-    return [-h.y, h.z, -h.x];
+    return [-h.y, h.z, -h.x] as const;
   });
-  return [0, 1, 2].flatMap((row) => columns.map((column) => column[row]));
+  // The scene vectors of the three axes are the columns of the matrix.
+  return [a[0], b[0], c[0], a[1], b[1], c[1], a[2], b[2], c[2]];
 }
 
 /** Turns a J2000 equatorial vector into a scene vector. */
@@ -66,13 +69,31 @@ export function horizonDirection(altitude: number, azimuth: number): Vec3 {
   ];
 }
 
+/** The altitude and the azimuth (clockwise from north) of a scene direction, in degrees. */
+export function horizonAngles(direction: Vec3) {
+  const [x, y, z] = normalize(direction);
+  return {
+    altitude: Math.asin(Math.max(-1, Math.min(1, y))) / RAD,
+    azimuth: (Math.atan2(x, -z) / RAD + 360) % 360,
+  };
+}
+
+/**
+ * Where a scene direction appears from the ground: the air bends light, so an
+ * object looks higher than it is, by about 0.5° at the horizon and nothing at
+ * the zenith. Uses astronomy-engine's normal refraction, as planetarium apps
+ * such as Stellarium do. Returns a unit vector.
+ */
+export function refract(direction: Vec3): Vec3 {
+  const { altitude, azimuth } = horizonAngles(direction);
+  return horizonDirection(altitude + Refraction("normal", altitude), azimuth);
+}
+
 /**
  * Where a sky position appears from Manila at `date`: the altitude above the
- * horizon and the azimuth clockwise from north, in degrees. Geometric, with no
- * atmospheric refraction.
+ * horizon and the azimuth clockwise from north, in degrees. The altitude
+ * includes atmospheric refraction, as in the Home Sky.
  */
 export function manilaHorizon(position: SkyPosition, date: Date) {
-  const [x, y, z] = toScene(skyFrame(date), equatorialVector(position));
-  const azimuth = (Math.atan2(x, -z) / RAD + 360) % 360;
-  return { altitude: Math.asin(Math.max(-1, Math.min(1, y))) / RAD, azimuth };
+  return horizonAngles(refract(toScene(skyFrame(date), equatorialVector(position))));
 }

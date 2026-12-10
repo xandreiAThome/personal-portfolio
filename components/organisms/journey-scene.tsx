@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { cameraPose } from "@/lib/journey/progress";
+import type { WaypointId } from "@/lib/journey/waypoints";
 import { sceneLayout, type SceneLayout } from "@/lib/sky/layout";
 import { useJourney } from "@/components/organisms/journey-provider";
 import { useCurrentWaypointId } from "@/components/organisms/scene/fade";
@@ -19,6 +20,7 @@ import {
   SkillConstellation,
   placeSkillConstellation,
   skillLabel,
+  type PlacedSkillConstellation,
 } from "@/components/organisms/scene/skill-constellation";
 import {
   NearbyStars,
@@ -26,6 +28,29 @@ import {
   type ProjectStar,
 } from "@/components/organisms/scene/nearby-stars";
 import { MILKY_WAY_LABELS, MilkyWay } from "@/components/organisms/scene/milky-way";
+
+/** What the labels of a Waypoint are made from. */
+interface LabelSources {
+  layout: SceneLayout;
+  constellation: PlacedSkillConstellation;
+  hoveredSkill: number | null;
+  projectStars: readonly ProjectStar[];
+}
+
+/**
+ * The labels at each Waypoint. How visible each part of the scene is at each
+ * Waypoint is in `components/organisms/scene/fade.tsx`.
+ */
+const LABELS: Record<WaypointId, (sources: LabelSources) => SceneLabel[]> = {
+  home: ({ layout }) => homeSkyLabels(layout),
+  about: ({ layout, constellation, hoveredSkill }) => [
+    ...solarSystemLabels(layout),
+    ...skillLabel(constellation, hoveredSkill),
+  ],
+  projects: ({ layout, projectStars }) => nearbyStarLabels(layout, projectStars),
+  astrophotos: () => [],
+  contact: () => MILKY_WAY_LABELS,
+};
 
 export interface JourneySceneProps {
   /** The star of each Project, for the Projects Waypoint. */
@@ -47,20 +72,11 @@ export default function JourneyScene({ projectStars, skills }: JourneySceneProps
   const [hoveredSkill, setHoveredSkill] = useState<number | null>(null);
 
   // Only the labels of the Waypoint the visitor is at.
-  const labels = useMemo((): SceneLabel[] => {
-    switch (current) {
-      case "home":
-        return homeSkyLabels(layout);
-      case "about":
-        return [...solarSystemLabels(layout), ...skillLabel(constellation, hoveredSkill)];
-      case "projects":
-        return nearbyStarLabels(layout, projectStars);
-      case "contact":
-        return MILKY_WAY_LABELS;
-      default:
-        return [];
-    }
-  }, [current, layout, constellation, hoveredSkill, projectStars]);
+  const labels = useMemo(
+    (): SceneLabel[] =>
+      current ? LABELS[current]({ layout, constellation, hoveredSkill, projectStars }) : [],
+    [current, layout, constellation, hoveredSkill, projectStars],
+  );
   const labelElements = useLabelElements();
 
   return (

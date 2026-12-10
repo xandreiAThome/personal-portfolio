@@ -5,11 +5,9 @@ import { nearbyStarDistance, type SceneLayout } from "@/lib/sky/layout";
 import { NEARBY_STARS, type NearbyStar } from "@/lib/sky/stars";
 import { starColor } from "@/lib/sky/star-color";
 import { scale } from "@/lib/sky/vector";
-import { FadeGroup, type Visibility } from "./fade";
+import { FadeGroup } from "./fade";
 import type { SceneLabel } from "./labels";
-import { StarPoints } from "./star-points";
-
-const VISIBILITY: Visibility = { projects: 1, about: 0.15, astrophotos: 0.4 };
+import { StarPoints, starPointData } from "./star-points";
 
 /** A Project and the nearby star where it sits. */
 export interface ProjectStar {
@@ -44,30 +42,23 @@ export function NearbyStars({ layout, projectStars }: { layout: SceneLayout; pro
 
   const points = useMemo(() => {
     const projectNames = new Set(projectStars.map(({ star }) => star.name));
-    const stars = [
-      ...NEARBY_STARS.map((star) => ({ star, project: projectNames.has(star.name) })),
-      { star: null, project: false },
-    ];
-    return {
-      positions: new Float32Array(
-        stars.flatMap(({ star }) => (star ? starPosition(layout, star) : [0, 0, 0])),
-      ),
-      colors: new Float32Array(
-        stars.flatMap(({ star, project }) => {
-          // The Sun is the last point.
-          if (!star) return [2.4, 2, 1.2];
-          const glow = project ? 2.2 : 0.7;
-          return starColor(star.ci).map((c) => c * glow);
-        }),
-      ),
-      // Scene units: the points shrink with distance.
-      sizes: new Float32Array(stars.map(({ star, project }) => (!star ? 40 : project ? 70 : 30))),
-    };
+    // Sizes are in scene units: the points shrink with distance.
+    return starPointData([
+      ...NEARBY_STARS.map((star) => {
+        const project = projectNames.has(star.name);
+        return {
+          position: starPosition(layout, star),
+          color: scale(starColor(star.ci), project ? 2.2 : 0.7),
+          size: project ? 70 : 30,
+        };
+      }),
+      { position: [0, 0, 0], color: [2.4, 2, 1.2], size: 40 }, // The Sun.
+    ]);
   }, [layout, projectStars]);
 
   return (
-    <FadeGroup visibility={VISIBILITY}>
-      <StarPoints {...points} worldSized />
+    <FadeGroup part="nearbyStars">
+      <StarPoints points={points} worldSized />
     </FadeGroup>
   );
 }

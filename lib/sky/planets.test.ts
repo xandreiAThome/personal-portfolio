@@ -1,11 +1,9 @@
+import { Body, GeoVector } from "astronomy-engine";
 import { describe, expect, it } from "vitest";
 import { solarSystem } from "./planets";
-import type { Vec3 } from "./coordinates";
+import { angleBetween, length } from "./vector";
 
 const DEG = 180 / Math.PI;
-const length = ([x, y, z]: Vec3) => Math.hypot(x, y, z);
-const angleBetween = (a: Vec3, b: Vec3) =>
-  Math.acos((a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (length(a) * length(b))) * DEG;
 
 describe("solarSystem", () => {
   it("puts the Sun at right ascension 0 and declination 0 at the March equinox, 1 AU away", () => {
@@ -26,7 +24,20 @@ describe("solarSystem", () => {
     const { sun, planets } = solarSystem(new Date("2026-01-10T08:00:00Z"));
     const jupiter = planets.find((p) => p.name === "Jupiter")!;
 
-    expect(angleBetween(sun, jupiter.position)).toBeGreaterThan(178);
+    expect(angleBetween(sun, jupiter.position) * DEG).toBeGreaterThan(178);
+  });
+
+  it("puts the Moon where it is seen from Manila, shifted from the geocentric place by its parallax", () => {
+    // At 18:00 Manila time on 10 December 2026, the Moon is 406,134 km away
+    // and about 4° above the western horizon. Its horizontal parallax is
+    // asin(6378 km / 406,134 km) = 0.90°, and near the horizon almost all of it shows.
+    const date = new Date("2026-12-10T10:00:00Z");
+    const { moon } = solarSystem(date);
+    const geocentric = GeoVector(Body.Moon, date, true);
+
+    const shift = angleBetween(moon, [geocentric.x, geocentric.y, geocentric.z]) * DEG;
+    expect(shift).toBeGreaterThan(0.87);
+    expect(shift).toBeLessThan(0.92);
   });
 
   it("draws each orbit around the Sun, through the planet", () => {

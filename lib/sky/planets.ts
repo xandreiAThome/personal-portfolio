@@ -1,5 +1,6 @@
-import { Body, GeoVector, HelioVector } from "astronomy-engine";
-import type { Vec3 } from "./coordinates";
+import { Body, Equator, GeoVector, HelioVector } from "astronomy-engine";
+import { MANILA_OBSERVER } from "./coordinates";
+import type { Vec3 } from "./vector";
 
 export type PlanetName =
   | "Mercury"
@@ -37,7 +38,7 @@ export interface Planet {
 export interface SolarSystem {
   /** The Sun seen from Earth, in AU. */
   sun: Vec3;
-  /** The Moon seen from Earth, in AU. */
+  /** The Moon seen from Manila, in AU. */
   moon: Vec3;
   planets: Planet[];
 }
@@ -48,6 +49,9 @@ const toVec3 = ({ x, y, z }: { x: number; y: number; z: number }): Vec3 => [x, y
  * The Sun, the Moon and the planets for `date`, as J2000 equatorial vectors
  * from Earth, in AU. A direction from these vectors is the true direction on
  * the sky, with light time and aberration.
+ *
+ * The Moon is so near that its place on the sky depends on where on Earth
+ * you stand (up to about 1°, its parallax), so it is seen from Manila.
  */
 export function solarSystem(date: Date): SolarSystem {
   const sun = toVec3(GeoVector(Body.Sun, date, true));
@@ -64,5 +68,6 @@ export function solarSystem(date: Date): SolarSystem {
     return { name, position, orbit };
   });
 
-  return { sun, moon: toVec3(GeoVector(Body.Moon, date, true)), planets };
+  const moon = toVec3(Equator(Body.Moon, date, MANILA_OBSERVER, false, true).vec);
+  return { sun, moon, planets };
 }

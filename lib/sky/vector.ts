@@ -1,4 +1,5 @@
-import type { Vec3 } from "./coordinates";
+/** A point or a direction in 3D space. */
+export type Vec3 = readonly [number, number, number];
 
 export const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 export const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -14,3 +15,7 @@ export const normalize = (a: Vec3): Vec3 => scale(a, 1 / (length(a) || 1));
 
 /** The part of `a` at right angles to the unit vector `axis`. */
 export const reject = (a: Vec3, axis: Vec3): Vec3 => sub(a, scale(axis, dot(a, axis)));
+
+/** The angle between two vectors, in radians. */
+export const angleBetween = (a: Vec3, b: Vec3) =>
+  Math.acos(Math.max(-1, Math.min(1, dot(a, b) / (length(a) * length(b) || 1))));

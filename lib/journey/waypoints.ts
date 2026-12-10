@@ -22,7 +22,7 @@ export interface Waypoint {
 export const WAYPOINTS: readonly Waypoint[] = [
   { sectionId: "home", label: "Home", readout: "0 km" },
   { sectionId: "about", label: "About", readout: "8.3 light-minutes to the Sun" },
-  // The page sets the real range of the Project stars. See `projectsReadout`.
+  // The page sets the real range of the Project stars. See `lightYearRange` in app/page.tsx.
   { sectionId: "projects", label: "Projects", readout: "4.2 light-years" },
   // Ticket 05 sets the distance of each Astrophoto.
   { sectionId: "astrophotos", label: "Astrophotos", readout: "1,344 light-years" },
