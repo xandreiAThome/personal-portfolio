@@ -7,6 +7,7 @@ import type { Group, Material } from "three";
 import { earthToSunVisibility, type ScenePart } from "@/lib/journey/earth-to-sun";
 import { blendByWaypoint } from "@/lib/journey/progress";
 import { PROJECTS_VISIBILITY, starFlightVisibility } from "@/lib/journey/star-flight";
+import { ASTROPHOTOS_VISIBILITY, deepSkyFlightVisibility } from "@/lib/journey/deep-sky-flight";
 import { sampleTimeline } from "@/lib/journey/timeline";
 import type { WaypointId } from "@/lib/journey/waypoints";
 import { useJourney } from "@/components/organisms/journey-provider";
@@ -23,8 +24,8 @@ const VISIBILITY: Record<WaypointId, Partial<Record<ScenePart, number>>> = {
   about: { stars: 0.55, solarSystem: 1, skillConstellation: 1, nearbyStars: 0.15 },
   // Matches the Project Holds, where the anchored stretch hands off to this table.
   projects: PROJECTS_VISIBILITY,
-  // The camera is back at Earth, so the real stars frame each object.
-  astrophotos: { stars: 0.8, deepSky: 1, milkyWay: 0.1 },
+  // Matches the Astrophoto Holds: the camera looks from Earth, so the real stars frame each object.
+  astrophotos: ASTROPHOTOS_VISIBILITY,
   contact: { milkyWay: 1 },
 };
 
@@ -36,10 +37,9 @@ export function useCurrentWaypointId(): WaypointId | undefined {
 
 /**
  * Fades its children in and out along the Journey. Inside the anchored
- * stretch (Hero to the last Project) it follows the timeline: the
- * Earth-to-Sun visibility, then the nearby-star visibility. Below the
- * Projects it blends by Waypoint, so Astrophotos and Contact keep their
- * existing behavior.
+ * stretch it follows the timeline: the Earth-to-Sun visibility, the
+ * nearby-star visibility, then the deep-sky visibility. Past it, it blends
+ * by Waypoint, so Contact keeps its existing behavior.
  */
 export function FadeGroup({ part, children }: { part: ScenePart; children: React.ReactNode }) {
   const group = useRef<Group>(null);
@@ -50,8 +50,10 @@ export function FadeGroup({ part, children }: { part: ScenePart; children: React
     let weight: number;
     if (frame.current.inAnchoredStretch) {
       const { scrollScreens } = frame.current;
+      const sample = sampleTimeline(timeline, scrollScreens);
       weight =
-        starFlightVisibility(part, sampleTimeline(timeline, scrollScreens)) ??
+        starFlightVisibility(part, sample) ??
+        deepSkyFlightVisibility(part, sample) ??
         earthToSunVisibility(part, timeline, scrollScreens);
     } else {
       const values = waypoints.map((w) => VISIBILITY[w.sectionId][part] ?? 0);

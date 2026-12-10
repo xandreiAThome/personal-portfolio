@@ -19,8 +19,8 @@ const FALLBACK_IMAGE = "/scene-fallback.webp";
 /**
  * The 3D scene, fixed behind the whole page. The HTML Hero shows at once. The
  * scene loads after the first paint and fades in when it is ready. The 40%
- * dark dim layer is removed for the anchored stretch (Hero to the last
- * Project) and fades back in below it for Astrophotos and Contact.
+ * dark dim layer is removed for the anchored stretch and fades back in
+ * below it for Contact.
  */
 export function SceneBackdrop(props: JourneySceneProps) {
   const { sceneMode: mode, sceneReady, markSceneReady, reportSceneFailure, frame } = useJourney();
@@ -39,7 +39,7 @@ export function SceneBackdrop(props: JourneySceneProps) {
   }, []);
 
   // Sync the 40% dark dim layer opacity with scroll without React re-renders:
-  // 0% from Hero through the last Project Hold in live mode, then ramping to 100%.
+  // 0% through the anchored stretch in live mode, then ramping to 100%.
   useEffect(() => {
     let raf = 0;
     const tick = () => {
@@ -68,7 +68,7 @@ export function SceneBackdrop(props: JourneySceneProps) {
           </SceneErrorBoundary>
         </div>
       )}
-      {/* 40% dim layer: 0% from Hero to the last Project in live mode; returns below it and in static fallback. */}
+      {/* 40% dim layer: 0% through the anchored stretch in live mode; returns below it and in static fallback. */}
       <div
         ref={dimRef}
         className="absolute inset-0 bg-background/40"

@@ -1,7 +1,7 @@
 import { Navigation } from "@/components/organisms/navigation";
 import { HeroAboutStretch } from "@/components/organisms/hero-about-stretch";
 import { ProjectsStretch } from "@/components/organisms/projects-stretch";
-import { AstrophotosSection } from "@/components/organisms/astrophotos-section";
+import { AstrophotosStretch } from "@/components/organisms/astrophotos-stretch";
 import { ContactSection } from "@/components/organisms/contact-section";
 import { Footer } from "@/components/organisms/footer";
 import { JourneyProvider } from "@/components/organisms/journey-provider";
@@ -24,23 +24,28 @@ export default async function Home() {
       // Drafts only in `next dev`.
       loadAstrophotos(),
     ]);
-  // With no Astrophotos, the Section is left out. Its Waypoint, side-rail entry
+  // With no Astrophotos, the Section is left out. Its Holds, Waypoint, side-rail entry
   // and readout go with it, because the Journey visits only the Sections on the page.
   const showAstrophotos = astrophotos.length > 0;
+  const astrophotoNames = astrophotos.map(({ target }) => target.commonName ?? target.label);
 
   return (
     <JourneyProvider
       projectStars={projects.map(({ star }) => ({ name: star.name, distance: star.distance }))}
-      astrophotoCount={astrophotos.length}
+      astrophotoTargets={astrophotos.map(({ target }) => ({
+        name: target.label,
+        distance: target.distance?.lightYears,
+      }))}
     >
       <SceneBackdrop
         heroHeadingParts={hero.headingParts}
         aboutHeading={about.heading}
         projectStars={projects.map(({ slug, title, star }) => ({ slug, title, star }))}
         skills={about.skills}
-        deepSkyTargets={astrophotos.map(({ slug, target }) => ({
+        deepSkyTargets={astrophotos.map(({ slug, target }, index) => ({
           slug,
           label: target.label,
+          name: astrophotoNames[index],
           ra: target.ra,
           dec: target.dec,
           distance: target.distance?.lightYears,
@@ -50,16 +55,19 @@ export default async function Home() {
         <Navigation showAstrophotos={showAstrophotos} />
         <HeroAboutStretch hero={hero} about={about} />
         <ProjectsStretch section={projectsSection} projects={projects} />
+        {showAstrophotos && (
+          <AstrophotosStretch section={astrophotosSection} astrophotos={astrophotos} />
+        )}
         <div className="relative z-[25] pointer-events-auto">
-          {showAstrophotos && (
-            <AstrophotosSection section={astrophotosSection} astrophotos={astrophotos} />
-          )}
           <ContactSection contact={contact} />
           <Footer />
         </div>
       </main>
       <AccessibleModeToggle />
-      <WaypointRail projectTitles={projects.map(({ title }) => title)} />
+      <WaypointRail
+        projectTitles={projects.map(({ title }) => title)}
+        astrophotoNames={astrophotoNames}
+      />
       <DistanceReadout
         readouts={{ projects: lightYearRange(projects.map(({ star }) => star.distance)) }}
         astrophotoReadouts={astrophotos.map(({ target }) => deepSkyReadout(target))}

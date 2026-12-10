@@ -441,11 +441,11 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
 
 /**
  * Mono Flight caption that fades in and out at fixed sky stops during the
- * Flights from Manila to the last Project star, and stays completely hidden
+ * Flights of the anchored stretch, and stays completely hidden
  * during every Hold.
  */
 function FlightCaptionOverlay() {
-  const { timeline, layout, frame, projectStars } = useJourney();
+  const { timeline, layout, frame, projectStars, astrophotoTargets } = useJourney();
   const containerRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLSpanElement>(null);
   const dotRef = useRef<HTMLSpanElement>(null);
@@ -454,6 +454,7 @@ function FlightCaptionOverlay() {
   useEffect(() => {
     const distances = {
       projectStars,
+      astrophotoTargets,
       ...(layout && {
         moonDistanceKm: layout.moonDistanceKm,
         sunDistanceKm: layout.sunDistanceKm,
@@ -496,7 +497,7 @@ function FlightCaptionOverlay() {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [timeline, layout, frame, projectStars]);
+  }, [timeline, layout, frame, projectStars, astrophotoTargets]);
 
   return (
     <div

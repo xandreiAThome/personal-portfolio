@@ -5,6 +5,11 @@ import {
   earthToSunPath,
 } from "./earth-to-sun";
 import { pointInFrame, starHoldFrame, type ProjectStarPosition } from "./star-flight";
+import {
+  deepSkyHoldFrame,
+  pointInDeepSkyFrame,
+  type DeepSkyObjectPosition,
+} from "./deep-sky-flight";
 import { horizonAngles, horizonDirection } from "@/lib/sky/coordinates";
 import type { SceneLayout } from "@/lib/sky/layout";
 import { add, cross, length, normalize, scale, sub, type Vec3 } from "@/lib/sky/vector";
@@ -187,6 +192,64 @@ export function projectContentLayout(
       plateRestQuaternion: facingQuaternion(plateAnchor, restTarget, wide.up),
       plateHoldDistance: wide.depth,
       mobileLeaderAnchor: wide.star,
+    };
+  });
+}
+
+/** The 3D anchors of one Astrophoto at its object. */
+export interface AstrophotoAnchors {
+  /** The 3D object name on a wide screen: above the Plate. */
+  headingDesktopPosition: Vec3;
+  /** The 3D object name on a phone: above the object. */
+  headingMobilePosition: Vec3;
+  /** Cap height of the 3D name in scene units, on a wide screen and on a phone. */
+  headingDesktopSize: number;
+  headingMobileSize: number;
+  /** The object itself: the framed Plate hangs over the glowing object. */
+  plateAnchor: Vec3;
+  plateRestQuaternion: Quaternion;
+  plateHoldDistance: number;
+  /** The object, where the phone caption's leader line points. */
+  mobileLeaderAnchor: Vec3;
+}
+
+/** Where the 3D object name sits at the Hold, as tangent offsets (right, up) per unit of depth. */
+const ASTROPHOTO_HEADING_ON_SCREEN = {
+  wide: { x: 0, y: 0.3 },
+  narrow: { x: 0, y: 0.32 },
+} as const;
+
+/**
+ * The 3D anchors of each Astrophoto, in `order`: the framed Plate over its
+ * object, in the object's true direction from Earth, and the object name
+ * above it, placed in the camera frame of the Astrophoto's Hold.
+ */
+export function astrophotoContentLayout(
+  layout: SceneLayout,
+  targets: readonly DeepSkyObjectPosition[],
+): AstrophotoAnchors[] {
+  return targets.map((target) => {
+    const wide = deepSkyHoldFrame(layout, target, false);
+    const narrow = deepSkyHoldFrame(layout, target, true);
+    // Resting orientation turned away from the camera, so the Plate turns to face the visitor on arrival.
+    const restTarget = add(wide.position, scale(wide.right, wide.depth * 0.55));
+    return {
+      headingDesktopPosition: pointInDeepSkyFrame(
+        wide,
+        ASTROPHOTO_HEADING_ON_SCREEN.wide.x,
+        ASTROPHOTO_HEADING_ON_SCREEN.wide.y,
+      ),
+      headingMobilePosition: pointInDeepSkyFrame(
+        narrow,
+        ASTROPHOTO_HEADING_ON_SCREEN.narrow.x,
+        ASTROPHOTO_HEADING_ON_SCREEN.narrow.y,
+      ),
+      headingDesktopSize: wide.depth * 0.055,
+      headingMobileSize: narrow.depth * 0.042,
+      plateAnchor: wide.object,
+      plateRestQuaternion: facingQuaternion(wide.object, restTarget, wide.up),
+      plateHoldDistance: wide.depth,
+      mobileLeaderAnchor: wide.object,
     };
   });
 }

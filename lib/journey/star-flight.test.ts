@@ -153,5 +153,8 @@ describe("starFlightVisibility", () => {
 
   it("knows nothing outside the Projects", () => {
     expect(starFlightVisibility("stars", sampleTimeline(timeline, 6.5))).toBeNull();
+    // The Flight that leaves the last Project star belongs to what comes next.
+    const leaving = timeline.flightBetween("projects", "contact")!;
+    expect(starFlightVisibility("stars", sampleTimeline(timeline, leaving.start + 0.1))).toBeNull();
   });
 });

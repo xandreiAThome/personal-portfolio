@@ -2,6 +2,7 @@ import type { Matrix4 } from "three";
 import { Quaternion } from "three";
 import { dot, sub, type Vec3 } from "@/lib/sky/vector";
 import {
+  astrophotoHoldIndex,
   isAboutHold,
   isAboutToSkillsFlight,
   isHoldAt,
@@ -148,6 +149,35 @@ export function projectPlateState(sample: TimelineSample, index: number): PlateM
   }
 
   const leaving = span.from === "projects" && span.fromItemIndex === index;
+  if (leaving) {
+    const fadeTo = 0.3;
+    return { opacity: 1 - ramp(t, 0.02, fadeTo), faceWeight: 1 - ramp(t, 0, fadeTo * 0.8) };
+  }
+
+  return { opacity: 0, faceWeight: 0 };
+}
+
+/**
+ * Live opacity and face-camera weight for the framed Plate of the Astrophoto
+ * with `index` in `order`: it turns in at the end of the Flight (or the
+ * turn) that arrives at its object, faces the visitor throughout its Hold,
+ * and tilts away as the camera turns to the next object.
+ */
+export function astrophotoPlateState(sample: TimelineSample, index: number): PlateMotionState {
+  if (astrophotoHoldIndex(sample) === index) {
+    return { opacity: 1, faceWeight: 1 };
+  }
+  const { span, t } = sample;
+  if (span.kind !== "flight") return { opacity: 0, faceWeight: 0 };
+
+  const arriving = span.to === "astrophotos" && (span.toItemIndex ?? 0) === index;
+  if (arriving) {
+    // The long Flight from the nearby stars waits until its Flight caption has gone.
+    const [fadeFrom, turnFrom] = span.from === "astrophotos" ? [0.7, 0.72] : [0.82, 0.84];
+    return { opacity: ramp(t, fadeFrom, 0.96), faceWeight: ramp(t, turnFrom, 1) };
+  }
+
+  const leaving = span.from === "astrophotos" && span.fromItemIndex === index;
   if (leaving) {
     const fadeTo = 0.3;
     return { opacity: 1 - ramp(t, 0.02, fadeTo), faceWeight: 1 - ramp(t, 0, fadeTo * 0.8) };

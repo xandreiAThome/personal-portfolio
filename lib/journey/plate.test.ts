@@ -3,6 +3,7 @@ import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from "three";
 import { buildTimeline, sampleTimeline } from "./timeline";
 import {
   aboutPlateState,
+  astrophotoPlateState,
   cameraCssMatrix,
   heroPlateState,
   isInFrontOfCamera,
@@ -166,5 +167,33 @@ describe("Project Plate motion states", () => {
   it("fades the last Plate out as the Journey leaves the nearby stars", () => {
     expect(at(leaving.start + 0.05 * leaving.length, 2).opacity).toBeGreaterThan(0);
     expect(at(leaving.start + 0.5 * leaving.length, 2)).toEqual({ opacity: 0, faceWeight: 0 });
+  });
+});
+
+describe("Astrophoto Plate motion states", () => {
+  const timeline = buildTimeline({ projectCount: 2, astrophotoCount: 3 });
+  const toDeepSky = timeline.flightBetween("projects", "astrophotos")!;
+  const turn = timeline.flightById("flight-astrophotos-0-to-astrophotos-1")!;
+  const at = (screens: number, index: number) => astrophotoPlateState(sampleTimeline(timeline, screens), index);
+
+  it("faces the visitor at full opacity throughout its own Hold only", () => {
+    const hold = timeline.holdOf("astrophotos", 1)!;
+    for (const t of [0, 0.5, 0.95]) {
+      expect(at(hold.start + t, 1)).toEqual({ opacity: 1, faceWeight: 1 });
+      expect(at(hold.start + t, 0)).toEqual({ opacity: 0, faceWeight: 0 });
+    }
+  });
+
+  it("arrives after the deep-sky Flight caption has gone, and stays hidden among the nearby stars", () => {
+    expect(at(timeline.holdOf("projects", 1)!.start + 0.5, 0)).toEqual({ opacity: 0, faceWeight: 0 });
+    expect(at(toDeepSky.start + 0.7 * toDeepSky.length, 0)).toEqual({ opacity: 0, faceWeight: 0 });
+    expect(at(toDeepSky.start + 0.9 * toDeepSky.length, 0).opacity).toBeGreaterThan(0);
+  });
+
+  it("hands over on a turn between two objects: the old Plate tilts away while the next one turns in", () => {
+    expect(at(turn.start + 0.15 * turn.length, 0).opacity).toBeGreaterThan(0);
+    expect(at(turn.start + 0.15 * turn.length, 1)).toEqual({ opacity: 0, faceWeight: 0 });
+    expect(at(turn.start + 0.85 * turn.length, 0)).toEqual({ opacity: 0, faceWeight: 0 });
+    expect(at(turn.start + 0.85 * turn.length, 1).opacity).toBeGreaterThan(0);
   });
 });

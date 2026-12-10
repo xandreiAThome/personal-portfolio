@@ -4,6 +4,8 @@ import { useEffect, useRef } from "react";
 import { FrameCorners } from "@/components/atoms/frame";
 import { useJourney } from "@/components/organisms/journey-provider";
 import {
+  astrophotoHoldReadout,
+  astrophotoIndexAt,
   EARTH_ORBIT_DISTANCE_KM,
   flightDistanceKm,
   formatFlightDistance,
@@ -32,7 +34,9 @@ interface DistanceReadoutProps {
  * Shows the real distance from Earth for the current Waypoint and counts live
  * during Flights. At the Home Sky it shows Manila local time; in Earth orbit
  * it shows "Earth orbit" beneath "36,000 km"; at a Project Hold it shows the
- * light-years to the Project's star, with the star's name beneath.
+ * light-years to the Project's star, with the star's name beneath; at an
+ * Astrophoto Hold the light-years to the object, with its name beneath, or
+ * only its name when the distance is unknown.
  */
 export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadoutProps) {
   const {
@@ -45,13 +49,16 @@ export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadou
     frame,
     sceneMode,
     projectStars,
+    astrophotoTargets,
   } = useJourney();
   const valueRef = useRef<HTMLDivElement>(null);
   const subtextRef = useRef<HTMLDivElement>(null);
 
   const waypoint = waypoints[current];
   const astrophotoReadout =
-    waypoint?.sectionId === "astrophotos" ? astrophotoReadouts?.[activeAstrophoto] : undefined;
+    waypoint?.sectionId === "astrophotos" && activeAstrophoto !== null
+      ? astrophotoReadouts?.[activeAstrophoto]
+      : undefined;
   const staticText =
     astrophotoReadout ?? (waypoint ? readouts?.[waypoint.sectionId] ?? waypoint.readout : "");
   const manilaLabel = `Sky above Manila at ${formatManilaTime(skyTime)}`;
@@ -60,6 +67,7 @@ export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadou
     if (sceneMode !== "live") return;
     const distances = {
       projectStars,
+      astrophotoTargets,
       ...(layout && {
         moonDistanceKm: layout.moonDistanceKm,
         sunDistanceKm: layout.sunDistanceKm,
@@ -86,6 +94,9 @@ export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadou
           const sample = sampleTimeline(timeline, frame.current.scrollScreens);
           const flightKm = flightDistanceKm(sample, distances);
           const projectReadout = projectHoldReadout(sample, projectStars);
+          const astrophotoReadout = astrophotoHoldReadout(sample, astrophotoTargets);
+          // Toward an object whose distance is unknown, the readout names the object only.
+          const objectInView = astrophotoTargets[astrophotoIndexAt(sample) ?? -1];
           if (flightKm !== null) {
             const text = formatFlightDistance(flightKm);
             if (valueEl.textContent !== text) valueEl.textContent = text;
@@ -106,6 +117,13 @@ export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadou
               valueEl.textContent = projectReadout.distance;
             }
             setSubtext(projectReadout.star);
+          } else if (astrophotoReadout) {
+            const text = astrophotoReadout.distance ?? astrophotoReadout.object;
+            if (valueEl.textContent !== text) valueEl.textContent = text;
+            setSubtext(astrophotoReadout.distance ? astrophotoReadout.object : null);
+          } else if (objectInView) {
+            if (valueEl.textContent !== objectInView.name) valueEl.textContent = objectInView.name;
+            setSubtext(null);
           }
         } else {
           if (valueEl.textContent !== staticText) valueEl.textContent = staticText;
@@ -122,6 +140,7 @@ export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadou
     frame,
     layout,
     projectStars,
+    astrophotoTargets,
     readouts,
     staticText,
     manilaLabel,

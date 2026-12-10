@@ -27,6 +27,7 @@ import {
   useProjectHash,
 } from "@/lib/project-hash";
 import { lightYears } from "@/lib/sky/readout";
+import { useIsMobile } from "@/lib/browser-support";
 import { cn } from "@/lib/utils";
 
 interface ProjectsStretchProps {
@@ -138,12 +139,15 @@ export function ProjectsStretch({ section, projects }: ProjectsStretchProps) {
 
   const skillsEnd = timeline.holdById("hold-skills")!.end;
   const firstHold = timeline.holdOf("projects", 0)!;
+  const lastHoldEnd = timeline.holdOf("projects", projects.length - 1)?.end ?? firstHold.end;
+  // Up to the end of the last Project Hold, where `AstrophotosStretch` takes over. Without
+  // Astrophotos, on through the Flight to the Milky Way, plus one screen so Contact scrolls in.
+  const stretchEnd = timeline.holdOf("astrophotos") ? lastHoldEnd : anchoredEnd + 1;
 
   return (
     <div
       className="relative pointer-events-none"
-      // Up to the end of the last Project Hold, plus one screen so the next Section scrolls in.
-      style={{ height: `${(anchoredEnd + 1 - skillsEnd) * 100}dvh` }}
+      style={{ height: `${(stretchEnd - skillsEnd) * 100}dvh` }}
     >
       <section
         id="projects"
@@ -151,7 +155,7 @@ export function ProjectsStretch({ section, projects }: ProjectsStretchProps) {
         className="pointer-events-none absolute inset-x-0"
         style={{
           top: `${(firstHold.start - skillsEnd) * 100}dvh`,
-          height: `${(anchoredEnd - firstHold.start) * 100}dvh`,
+          height: `${(lastHoldEnd - firstHold.start) * 100}dvh`,
         }}
       >
         <h2 id="projects-heading" className="sr-only">
@@ -360,17 +364,4 @@ function ProjectStop({ project, index, total, anchors, isMobile, onOpen }: Proje
       )}
     </li>
   );
-}
-
-/** True on screens narrower than 768 px, where the bottom caption replaces the Plates. */
-function useIsMobile() {
-  const [isMobile, setIsMobile] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width: 767px)");
-    const sync = () => setIsMobile(mq.matches);
-    sync();
-    mq.addEventListener("change", sync);
-    return () => mq.removeEventListener("change", sync);
-  }, []);
-  return isMobile;
 }

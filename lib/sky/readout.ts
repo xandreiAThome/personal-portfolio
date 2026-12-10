@@ -33,12 +33,14 @@ export function deepSkyReadout({
   distance?: Pick<DeepSkyDistance, "lightYears">;
 }): string {
   if (distance === undefined) return label;
-  const { lightYears } = distance;
-  const text =
-    lightYears >= 1_000_000
-      ? `${MILLIONS.format(lightYears / 1_000_000)} million light-years`
-      : `${WHOLE.format(lightYears)} light-years`;
-  return `${label} · ${text}`;
+  return `${label} · ${deepSkyLightYears(distance.lightYears)}`;
+}
+
+/** A deep-sky distance, such as "1,350 light-years" or "2.56 million light-years". */
+export function deepSkyLightYears(lightYears: number): string {
+  return lightYears >= 1_000_000
+    ? `${MILLIONS.format(lightYears / 1_000_000)} million light-years`
+    : `${WHOLE.format(lightYears)} light-years`;
 }
 
 /**

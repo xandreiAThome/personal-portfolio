@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   anchoredStretchEnd,
+  astrophotoHoldReadout,
   buildTimeline,
   EARTH_ORBIT_DISTANCE_KM,
   flightCaptionAt,
@@ -17,6 +18,7 @@ import {
   sampleTimeline,
   SUN_DISTANCE_KM,
 } from "./timeline";
+import { loadAstrophotos } from "@/lib/content";
 
 describe("buildTimeline", () => {
   it("computes contiguous scroll ranges for every Hold and Flight including Earth-orbit About and Solar System Skills", () => {
@@ -149,11 +151,6 @@ describe("Project Holds", () => {
     for (let i = 1; i < holds.length; i++) {
       expect(holds[i].start - holds[i - 1].end).toBe(0.5);
     }
-  });
-
-  it("ends the anchored stretch with the last Project Hold", () => {
-    expect(anchoredStretchEnd(buildTimeline({ projectCount: 7, astrophotoCount: 3 }))).toBe(19.5);
-    expect(anchoredStretchEnd(buildTimeline({ projectCount: 2, astrophotoCount: 0 }))).toBe(12.0);
   });
 
   it("names the Project in view: at its Hold, and the nearer Project during a short Flight", () => {
@@ -471,5 +468,142 @@ describe("flightCaptionAt among the nearby stars", () => {
 
   it("shows no caption at a Project Hold", () => {
     expect(flightCaptionAt(sampleTimeline(timeline, 9.8), { projectStars })).toBeNull();
+  });
+});
+
+describe("Astrophoto Holds", () => {
+  it("gives each Astrophoto that is not a draft its own Hold, in order, joined by short Flights", async () => {
+    // In `next dev` the three placeholder drafts show: M42, M31, M45 by `order`.
+    const astrophotos = await loadAstrophotos(undefined, { includeDrafts: true });
+    const timeline = buildTimeline({ projectCount: 7, astrophotoCount: astrophotos.length });
+    const holds = timeline.spans.filter((s) => s.kind === "hold" && s.waypoint === "astrophotos");
+
+    expect(astrophotos.map((a) => a.object)).toEqual(["M42", "M31", "M45"]);
+    expect(holds.map((h) => h.id)).toEqual([
+      "hold-astrophotos-0",
+      "hold-astrophotos-1",
+      "hold-astrophotos-2",
+    ]);
+    // The long Flight from the last Project star (19.5) is 2.5 screens; short Flights are 0.5.
+    expect(holds.map((h) => h.start)).toEqual([22, 23.5, 25]);
+    expect(timeline.flightBetween("projects", "astrophotos")).toMatchObject({ start: 19.5, end: 22 });
+  });
+
+  it("has no Astrophotos Hold and no Astrophotos Flight in production when every Astrophoto is a draft", async () => {
+    const published = await loadAstrophotos(undefined, { includeDrafts: false });
+    const timeline = buildTimeline({ projectCount: 7, astrophotoCount: published.length });
+
+    expect(timeline.spans.some((s) => s.kind === "hold" && s.waypoint === "astrophotos")).toBe(false);
+    expect(
+      timeline.spans.some(
+        (s) => s.kind === "flight" && (s.from === "astrophotos" || s.to === "astrophotos"),
+      ),
+    ).toBe(false);
+    // The Flight goes from the nearby stars straight to the Milky Way.
+    expect(timeline.flightBetween("projects", "contact")).toMatchObject({ start: 19.5, end: 22 });
+  });
+
+  it("reads out the light-years to the object at its Hold, or only its name when the distance is unknown", () => {
+    const timeline = buildTimeline({ projectCount: 7, astrophotoCount: 3 });
+    const targets = [
+      { name: "M42", distance: 1350 },
+      { name: "M31", distance: 2_560_000 },
+      { name: "NGC 2244" },
+    ];
+    const at = (screens: number) => astrophotoHoldReadout(sampleTimeline(timeline, screens), targets);
+
+    expect(at(22.2)).toEqual({ distance: "1,350 light-years", object: "M42" });
+    expect(at(24.0)).toEqual({ distance: "2.56 million light-years", object: "M31" });
+    expect(at(25.5)).toEqual({ distance: null, object: "NGC 2244" });
+    expect(at(18.8)).toBeNull(); // a Project Hold
+    expect(at(23.2)).toBeNull(); // the short Flight between two Astrophotos
+  });
+
+  it("counts from the last Project star out to the object, and between objects", () => {
+    const timeline = buildTimeline({ projectCount: 2, astrophotoCount: 2 });
+    const projectStars = [
+      { name: "Proxima Centauri", distance: 4.227 },
+      { name: "Ross 154", distance: 9.686 },
+    ];
+    const astrophotoTargets = [
+      { name: "M42", distance: 1350 },
+      { name: "M31", distance: 2_560_000 },
+    ];
+    const toDeepSky = timeline.flightBetween("projects", "astrophotos")!;
+    const between = timeline.flightBetween("astrophotos", "astrophotos")!;
+    const textAt = (span: typeof toDeepSky, t: number) =>
+      formatFlightDistance(
+        flightDistanceKm(
+          { span, t, scrollScreens: span.start + t * span.length },
+          { projectStars, astrophotoTargets },
+        )!,
+      );
+
+    expect(textAt(toDeepSky, 0)).toBe("9.7 light-years");
+    expect(textAt(toDeepSky, 1)).toBe("1,350 light-years");
+    let previous = 0;
+    for (let t = 0; t <= 1.0001; t += 0.05) {
+      const km = flightDistanceKm(
+        { span: toDeepSky, t: Math.min(t, 1), scrollScreens: 0 },
+        { projectStars, astrophotoTargets },
+      )!;
+      expect(km).toBeGreaterThanOrEqual(previous);
+      previous = km;
+    }
+    expect(textAt(between, 0)).toBe("1,350 light-years");
+    expect(textAt(between, 1)).toBe("2.56 million light-years");
+  });
+
+  it("has no live distance toward an object whose distance is unknown", () => {
+    const timeline = buildTimeline({ projectCount: 1, astrophotoCount: 1 });
+    const toDeepSky = timeline.flightBetween("projects", "astrophotos")!;
+    expect(
+      flightDistanceKm(
+        { span: toDeepSky, t: 0.5, scrollScreens: 0 },
+        { projectStars: [{ name: "Sirius", distance: 8.6 }], astrophotoTargets: [{ name: "NGC 2244" }] },
+      ),
+    ).toBeNull();
+  });
+
+  it("captions the Flight out to the deep sky and names the next object on a short Flight", () => {
+    const timeline = buildTimeline({ projectCount: 1, astrophotoCount: 2 });
+    const options = {
+      projectStars: [{ name: "Ross 154", distance: 9.686 }],
+      astrophotoTargets: [{ name: "M42", distance: 1350 }, { name: "NGC 2244" }],
+    };
+    const toDeepSky = timeline.flightBetween("projects", "astrophotos")!;
+    const between = timeline.flightBetween("astrophotos", "astrophotos")!;
+    const at = (span: typeof toDeepSky, t: number) =>
+      flightCaptionAt({ span, t, scrollScreens: span.start + t * span.length }, options);
+
+    expect(at(toDeepSky, 0.22)).toMatchObject({ title: "Leaving the nearby stars", detail: "" });
+    expect(at(toDeepSky, 0.66)).toMatchObject({ title: "The deep sky", detail: "1,350 light-years to M42" });
+    expect(at(toDeepSky, 0.66)!.opacity).toBeGreaterThan(0.8);
+    // Gone before the first Astrophoto's Plate arrives.
+    expect(at(toDeepSky, 0.86)).toBeNull();
+    expect(at(between, 0.5)).toMatchObject({ title: "NGC 2244", detail: "" });
+    expect(at(between, 0.05)).toBeNull();
+    expect(flightCaptionAt(sampleTimeline(timeline, timeline.holdOf("astrophotos", 1)!.start + 0.5), options)).toBeNull();
+  });
+
+  it("flies from the nearby stars straight to the Milky Way when there are no Astrophotos", () => {
+    const timeline = buildTimeline({ projectCount: 1, astrophotoCount: 0 });
+    const options = { projectStars: [{ name: "Ross 154", distance: 9.686 }] };
+    const toGalaxy = timeline.flightBetween("projects", "contact")!;
+    const at = (t: number) => flightCaptionAt({ span: toGalaxy, t, scrollScreens: 0 }, options);
+    const kmAt = (t: number) => flightDistanceKm({ span: toGalaxy, t, scrollScreens: 0 }, options)!;
+
+    expect(at(0.22)).toMatchObject({ title: "Leaving the nearby stars" });
+    expect(at(0.66)).toMatchObject({
+      title: "The Milky Way",
+      detail: "26,000 light-years to the galactic center",
+    });
+    expect(formatFlightDistance(kmAt(0))).toBe("9.7 light-years");
+    expect(formatFlightDistance(kmAt(1))).toBe("26,000 light-years");
+  });
+
+  it("ends the anchored stretch with the last Astrophoto Hold, or where Contact begins without Astrophotos", () => {
+    expect(anchoredStretchEnd(buildTimeline({ projectCount: 7, astrophotoCount: 3 }))).toBe(26);
+    expect(anchoredStretchEnd(buildTimeline({ projectCount: 2, astrophotoCount: 0 }))).toBe(14.5);
   });
 });

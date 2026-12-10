@@ -14,14 +14,12 @@ interface AstrophotoCardProps {
   readout: string;
   image: string;
   date?: string;
-  /** True for the Astrophoto in the middle of the screen, which the camera looks at. */
-  active: boolean;
   /** Opens the viewer. */
   onOpen: () => void;
   className?: string;
 }
 
-/** One Astrophoto in the list, as a figure plate. A click opens the full-size image. */
+/** One Astrophoto in the stacked fallback, as a figure plate. A click opens the full-size image. */
 export function AstrophotoCard({
   figure,
   label,
@@ -29,7 +27,6 @@ export function AstrophotoCard({
   readout,
   image,
   date,
-  active,
   onOpen,
   className,
 }: AstrophotoCardProps) {
@@ -39,8 +36,7 @@ export function AstrophotoCard({
       onClick={onOpen}
       aria-haspopup="dialog"
       className={cn(
-        "group relative block w-full border bg-card backdrop-blur-sm text-left transition-colors duration-500 cursor-pointer hover:border-tick",
-        active ? "border-tick" : "border-hairline",
+        "group relative block w-full border border-hairline bg-card backdrop-blur-sm text-left transition-colors duration-500 cursor-pointer hover:border-tick",
         className,
       )}
     >
