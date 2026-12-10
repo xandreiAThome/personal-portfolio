@@ -16,7 +16,23 @@ export function lightYearRange(distances: readonly number[]): string {
     : `${nearest} – ${farthest} light-years`;
 }
 
-const MANILA_TIME = new Intl.DateTimeFormat("en-US", {
+const WHOLE = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const MILLIONS = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+
+/**
+ * The readout for an Astrophoto's object, such as "M42 · 1,350 light-years"
+ * or "M31 · 2.56 million light-years". Only the name if the distance is unknown.
+ */
+export function deepSkyReadout(name: string, distance: number | undefined): string {
+  if (distance === undefined) return name;
+  const text =
+    distance >= 1_000_000
+      ? `${MILLIONS.format(distance / 1_000_000)} million light-years`
+      : `${WHOLE.format(distance)} light-years`;
+  return `${name} · ${text}`;
+}
+
+const MANILA_TIME =new Intl.DateTimeFormat("en-US", {
   timeZone: "Asia/Manila",
   hour: "numeric",
   minute: "2-digit",

@@ -17,6 +17,8 @@ export type ScenePart =
   | "solarSystem"
   | "skillConstellation"
   | "nearbyStars"
+  /** The objects of the Astrophotos. */
+  | "deepSky"
   | "milkyWay";
 
 /**
@@ -28,7 +30,8 @@ const VISIBILITY: Record<WaypointId, Partial<Record<ScenePart, number>>> = {
   home: { stars: 1, homeSky: 1 },
   about: { stars: 0.55, solarSystem: 1, skillConstellation: 1, nearbyStars: 0.15 },
   projects: { stars: 0.55, solarSystem: 0.25, nearbyStars: 1 },
-  astrophotos: { stars: 0.4, nearbyStars: 0.4, milkyWay: 0.1 },
+  // The camera is back at Earth, so the real stars frame each object.
+  astrophotos: { stars: 0.8, deepSky: 1, milkyWay: 0.1 },
   contact: { milkyWay: 1 },
 };
 

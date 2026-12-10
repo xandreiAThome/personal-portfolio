@@ -7,16 +7,21 @@ import { formatManilaTime } from "@/lib/sky/readout";
 interface DistanceReadoutProps {
   /** Readout text that depends on the content, such as the range of the Project stars. */
   readouts?: Partial<Record<WaypointId, string>>;
+  /** One readout for each Astrophoto, in `order`, such as "M42 · 1,350 light-years". */
+  astrophotoReadouts?: readonly string[];
 }
 
 /**
  * Shows the real distance from Earth for the current Waypoint. At the Home
- * Sky, it also shows the Manila time of the sky.
+ * Sky, it also shows the Manila time of the sky. At the Astrophotos, it
+ * shows the object of the Astrophoto in view.
  */
-export function DistanceReadout({ readouts }: DistanceReadoutProps) {
-  const { waypoints, current, visitTime } = useJourney();
+export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadoutProps) {
+  const { waypoints, current, visitTime, activeAstrophoto } = useJourney();
   const waypoint = waypoints[current];
   if (!waypoint) return null;
+  const astrophotoReadout =
+    waypoint.sectionId === "astrophotos" ? astrophotoReadouts?.[activeAstrophoto] : undefined;
 
   return (
     <div
@@ -26,7 +31,7 @@ export function DistanceReadout({ readouts }: DistanceReadoutProps) {
         Distance from Earth
       </div>
       <div className="text-sm text-foreground/90 tabular-nums">
-        {readouts?.[waypoint.sectionId] ?? waypoint.readout}
+        {astrophotoReadout ?? readouts?.[waypoint.sectionId] ?? waypoint.readout}
       </div>
       {waypoint.sectionId === "home" && (
         <div className="mt-1 text-[11px] text-foreground/60 tabular-nums">

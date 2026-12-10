@@ -10,7 +10,7 @@ import {
   type SkyPosition,
 } from "./coordinates";
 import { solarSystem, type PlanetName } from "./planets";
-import { add, cross, normalize, reject, scale, sub, type Vec3 } from "./vector";
+import { add, cross, length, normalize, reject, scale, sub, type Vec3 } from "./vector";
 
 /**
  * The scale of the scene. Each Waypoint has its own compressed distances, and
@@ -29,6 +29,34 @@ export const SCALE = {
 /** How far from Earth a nearby star is drawn, in scene units, for its real distance in light-years. */
 export function nearbyStarDistance(lightYears: number) {
   return 600 + 60 * lightYears;
+}
+
+/** Where an Astrophoto object with an unknown distance is drawn, in scene units. */
+const UNKNOWN_DEEP_SKY_DISTANCE = 3000;
+
+/**
+ * How far from Earth a deep-sky object is drawn, in scene units, for its
+ * real distance in light-years. The scale is logarithmic, so the Pleiades
+ * (444 light-years) and the Andromeda Galaxy (2.56 million) both fit inside
+ * the sphere of stars.
+ */
+export function deepSkyDistance(lightYears: number | undefined) {
+  if (lightYears === undefined) return UNKNOWN_DEEP_SKY_DISTANCE;
+  const distance = 1200 + 700 * Math.log10(Math.max(lightYears, 100) / 100);
+  return Math.min(distance, SCALE.skyRadius * 0.9);
+}
+
+/**
+ * The camera at Earth, looking along the unit vector `direction`, with the
+ * unit vector `north` (the north celestial pole) up on the screen. Used at
+ * the Astrophotos Waypoint, so each object shows in its true direction.
+ */
+export function lookFromEarth(direction: Vec3, north: Vec3): CameraPose {
+  // Near the pole, north is along the line of sight, so any right angle will do.
+  const up = [north, [1, 0, 0] as const, [0, 1, 0] as const]
+    .map((axis) => reject(axis, direction))
+    .find((candidate) => length(candidate) > 0.05)!;
+  return { position: [0, 0, 0], target: scale(direction, 1000), up: normalize(up) };
 }
 
 /** The distance from the Sun to the center of the Milky Way. */
@@ -65,6 +93,8 @@ export interface SceneLayout {
   direction: (position: SkyPosition) => Vec3;
   /** The scene direction where a sky position appears from Manila, for the Home Sky. */
   skyDirection: (position: SkyPosition) => Vec3;
+  /** Unit vector toward the north celestial pole. */
+  celestialNorth: Vec3;
   sun: { position: Vec3; skyDirection: Vec3 };
   moonSkyDirection: Vec3;
   planets: ScenePlanet[];
@@ -114,9 +144,11 @@ export function sceneLayout(date: Date): SceneLayout {
   );
 
   const sunSkyDirection = refract(sun);
+  const celestialNorth = direction({ ra: 0, dec: 90 });
 
   return {
     direction,
+    celestialNorth,
     skyDirection: (position) => refract(direction(position)),
     sun: { position: sun, skyDirection: sunSkyDirection },
     moonSkyDirection: refract(toScene(frame, system.moon)),
@@ -127,8 +159,8 @@ export function sceneLayout(date: Date): SceneLayout {
       home: { position: [0, 0, 0], target: homeTarget(sunSkyDirection), up: [0, 1, 0] },
       about: { position: aboutPosition, target: sun, up: eclipticNorth },
       projects: { position: scale(overEcliptic, 2600), target: [0, 0, 0], up: eclipticNorth },
-      // Ticket 05 points this Waypoint at the Astrophotos.
-      astrophotos: { position: scale(overEcliptic, 3400), target: [0, 0, 0], up: eclipticNorth },
+      // The camera turns toward the Astrophoto in view. See `CameraRig` in journey-scene.tsx.
+      astrophotos: lookFromEarth(towardCenter, celestialNorth),
       contact: {
         position: add(contactTarget, scale(overDisk, 16_000)),
         target: contactTarget,

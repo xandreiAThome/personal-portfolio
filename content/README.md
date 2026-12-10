@@ -14,9 +14,13 @@ content/
     hero.md
     about.md
     projects.md
+    astrophotos.md
     contact.md
   projects/
     <one file for each Project>.md
+  astrophotos/
+    README.md   (the guide to add a photo, not an Astrophoto)
+    <one file for each Astrophoto>.md
 ```
 
 ## Section files
@@ -26,6 +30,7 @@ content/
 | `hero.md` | `name`, `heading`, `resumeUrl` (optional) | The tagline under the heading |
 | `about.md` | `heading`, `photo`, `skills` (a list of skill names) | The first paragraph is the intro. The other paragraphs are the description |
 | `projects.md` | `heading` | The intro above the Project cards |
+| `astrophotos.md` | `heading` | The intro above the Astrophotos |
 | `contact.md` | `heading`, `socialLinks` (a list, see below) | The intro above the contact form |
 
 Each item in `socialLinks` has these fields:
@@ -54,6 +59,27 @@ Each file in `projects/` is one Project. The file name, without `.md`, is the Pr
 If a Project has no `star`, the site gives it one: the Projects without a `star` get the nearest free stars, in `order`. So the first Project usually sits at Proxima Centauri, 4.2 light-years away.
 
 The body is the full description of the Project. It shows in the Project panel, which opens when a visitor clicks the card. The panel has its own link, `#project-<id>`, for example `#project-pyscribe`.
+
+## Astrophoto files
+
+Each file in `astrophotos/` is one Astrophoto: a photo of a sky object that you took. The file name, without `.md`, is the Astrophoto's id. `astrophotos/README.md` is the step-by-step guide to add a photo.
+
+| Field | Required | Meaning |
+| ----- | -------- | ------- |
+| `object` | yes | The catalog name of the object, for example `M42`, `NGC 7000`, `IC 434` or `Mel 22`. The site finds its sky position and its distance. Case, spaces and leading zeros do not matter. An unknown name stops the build. The names are in `data/sky/deep-sky.json` |
+| `image` | yes | A path under `public/astrophotos/` that starts with `/astrophotos/`, for example `/astrophotos/m42.jpg` |
+| `order` | yes | A number. The Journey visits the Astrophotos from the lowest number to the highest |
+| `date` | no | The capture date, for example `2026-01-05` |
+| `location` | no | The capture place |
+| `equipment` | no | Telescope, camera and mount |
+| `exposure` | no | For example `120 × 30 s` |
+| `draft` | no | `true` to show the Astrophoto only in `npm run dev`. The default is `false` |
+
+The body is your story about the capture. It shows in the viewer, which opens when a visitor clicks the photo.
+
+The distance in the readout comes from `data/sky/deep-sky-distances.json`. If the object has no distance there, the readout shows only its name.
+
+If every Astrophoto is a draft, the built site hides the Astrophotos Section, its Waypoint, its side-rail entry and its navigation link.
 
 ## Accent colors
 
