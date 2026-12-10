@@ -3,6 +3,8 @@ import Image from "next/image";
 import { H3 } from "@/components/atoms/heading";
 import { Paragraph } from "@/components/atoms/text";
 import { Badge } from "@/components/atoms/badge";
+import { Tag } from "@/components/atoms/tag";
+import { PROJECT_CARD_SCROLL_MARGIN } from "@/lib/project-hash";
 
 interface ProjectCardProps {
   /** The element id, which is also the URL hash that opens the Project panel. */
@@ -39,9 +41,10 @@ export function ProjectCard({
       className={cn(
         "group relative rounded-3xl overflow-hidden bg-card/40 backdrop-blur-xl border border-white/10 flex flex-col h-full",
         "hover:border-primary/50 hover:shadow-[0_0_50px_-12px_rgba(255,0,255,0.2)] transition-all duration-700",
-        "hover:-translate-y-3 cursor-pointer scroll-mt-28",
+        "hover:-translate-y-3 cursor-pointer",
         className,
       )}
+      style={{ scrollMarginTop: PROJECT_CARD_SCROLL_MARGIN }}
     >
       {/* Subtle Glow Overlay */}
       <div className="absolute inset-0 bg-linear-to-tr from-primary/20 via-transparent to-secondary/10 opacity-0 group-hover:opacity-100 transition-opacity duration-700" />
@@ -83,12 +86,11 @@ export function ProjectCard({
         {/* Tags */}
         <div className="flex flex-wrap gap-2 mt-auto">
           {tags.map((tag) => (
-            <span
+            <Tag
               key={tag}
-              className="px-3 py-1.5 rounded-lg text-[10px] font-bold font-mono uppercase tracking-[0.2em] bg-primary/5 border border-primary/10 text-primary-text/90 group-hover:text-primary-text transition-colors"
-            >
-              {tag}
-            </span>
+              label={tag}
+              className="group-hover:text-primary-text transition-colors"
+            />
           ))}
         </div>
       </div>
