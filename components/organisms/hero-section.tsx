@@ -3,12 +3,8 @@
 import { useState } from "react";
 import { motion } from "motion/react";
 import { EASE_OUT, REVEAL_TRANSITION } from "@/lib/motion";
-import Image from "next/image";
-import { Starfield } from "@/components/atoms/starfield";
 import { H1 } from "@/components/atoms/heading";
 import { Markdown } from "@/components/atoms/markdown";
-import { SiReact, SiNodedotjs, SiDocker, SiPytorch } from "react-icons/si";
-import { BiLogoPostgresql } from "react-icons/bi";
 import { IoDownload } from "react-icons/io5";
 import type { Section } from "@/lib/content";
 import { cn } from "@/lib/utils";
@@ -20,63 +16,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-const PythonIcon = () => {
-  return (
-    <Image
-      src={"/Python-logo.png"}
-      alt={"python logo"}
-      width={32}
-      height={32}
-      loading="eager"
-    />
-  );
-};
-
-const PLANETS = [
-  {
-    icon: SiReact,
-    color: "#61DAFB",
-    radius: "var(--orbit-1)",
-    duration: 20,
-    delay: 0,
-  },
-  {
-    icon: SiNodedotjs,
-    color: "#339933",
-    radius: "var(--orbit-2)",
-    duration: 30,
-    delay: -5,
-  },
-  {
-    icon: BiLogoPostgresql,
-    color: "#3178C6",
-    radius: "var(--orbit-3)",
-    duration: 40,
-    delay: -10,
-  },
-  {
-    icon: SiPytorch,
-    color: "#EE4C2C",
-    radius: "var(--orbit-4)",
-    duration: 50,
-    delay: -15,
-  },
-  {
-    icon: PythonIcon,
-    color: "#FFFF00",
-    radius: "var(--orbit-5)",
-    duration: 60,
-    delay: -20,
-  },
-  {
-    icon: SiDocker,
-    color: "#2496ED",
-    radius: "var(--orbit-6)",
-    duration: 70,
-    delay: -25,
-  },
-];
-
 const HIGHLIGHT_GLOWS = [
   "drop-shadow-[0_0_10px_rgba(255,0,255,0.3)]",
   "drop-shadow-[0_0_10px_rgba(0,255,255,0.3)]",
@@ -84,83 +23,16 @@ const HIGHLIGHT_GLOWS = [
 
 interface HeroSectionProps {
   hero: Section<"hero">;
-  /** The owner's photo, shown as the sun. */
-  photo: string;
 }
 
-export function HeroSection({ hero, photo }: HeroSectionProps) {
+export function HeroSection({ hero }: HeroSectionProps) {
   const [isResumeOpen, setIsResumeOpen] = useState(false);
   const parts = hero.headingParts;
   return (
     <section
       id="home"
-      className="relative min-h-dvh flex items-center justify-center overflow-hidden nebula-bg"
+      className="relative min-h-dvh flex items-center justify-center overflow-hidden"
     >
-      <Starfield className="absolute inset-0" />
-
-      {/* Solar System Visuals */}
-      <motion.div
-        initial={{ opacity: 0, scale: 0.8 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 1.5, ease: EASE_OUT }}
-        className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden"
-        aria-hidden="true"
-      >
-        {/* Container for orbits: w-0 h-0 prevents it from pushing layout, scale handles responsiveness */}
-        <div className="relative w-0 h-0 flex items-center justify-center scale-[0.5] sm:scale-75 md:scale-70 translate-y-[-8%] sm:translate-y-0">
-          {PLANETS.map((planet, i) => (
-            <div
-              key={i}
-              className="absolute border border-white/10 rounded-full"
-              style={{
-                width: `calc(${planet.radius} * 2)`,
-                height: `calc(${planet.radius} * 2)`,
-              }}
-            >
-              <div
-                className="absolute inset-0 orbit-container"
-                style={{
-                  animationDuration: `${planet.duration}s`,
-                  animationDelay: `${planet.delay}s`,
-                }}
-              >
-                <div
-                  className="absolute orbit-item flex items-center justify-center bg-card/60 backdrop-blur-xl border border-white/20 rounded-full w-16 h-16 aspect-square shadow-[0_0_30px_rgba(255,255,255,0.05)]"
-                  style={{
-                    left: "50%",
-                    top: 0,
-                    transform: "translate(-50%, -50%)",
-                    animationDuration: `${planet.duration}s`,
-                    animationDelay: `${planet.delay}s`,
-                  }}
-                >
-                  <planet.icon style={{ color: planet.color }} size={32} />
-                </div>
-              </div>
-            </div>
-          ))}
-
-          {/* Sun (Profile) - Perfectly circular and centered */}
-          <div
-            className="absolute z-20 w-48 h-48 md:w-56 md:h-56 aspect-square rounded-full overflow-hidden sun-element 
-          bg-background flex items-center justify-center pointer-events-auto 
-          hover:scale-110 transition-transform duration-700 shrink-0"
-          >
-            <Image
-              src={photo}
-              alt="Profile"
-              width={224}
-              height={224}
-              className="w-full h-full object-cover rounded-full"
-              priority
-            />
-            {/* Supernova Overlay */}
-
-            <div className="absolute inset-0 bg-linear-to-tr from-yellow-400/30 via-orange-500/20 to-red-500/30 mix-blend-overlay rounded-full" />
-          </div>
-        </div>
-      </motion.div>
-
       <div className="relative z-30 min-h-screen text-center px-6 max-w-5xl mx-auto w-full">
         <div className="top-20 relative">
           <motion.div

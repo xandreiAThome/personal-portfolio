@@ -26,12 +26,7 @@
   --ring: oklch(0.7 0.25 310);
   --radius: 0.5rem;
 
-  /* Nebula Gradients */
-  --nebula-gradient: linear-gradient(
-    135deg,
-    oklch(0.15 0.1 300) 0%,
-    oklch(0.06 0.01 260) 100%
-  );
+  /* A soft glow behind the page */
   --supernova-glow: radial-gradient(
     circle at center,
     oklch(0.7 0.25 310 / 0.15) 0%,
@@ -41,28 +36,6 @@
   --primary-text: oklch(0.8 0.12 292.581); /* High-contrast version of primary for text on dark bg */
   --secondary-text: oklch(0.76 0.11 250);   /* High-contrast version of secondary for text on dark bg */
 
-  /* Solar Colors for the Sun */
-  --sun-core: oklch(0.8 0.2 60);
-  --sun-outer: oklch(0.6 0.25 50);
-
-  /* Responsive Orbit Radii */
-  --orbit-1: 220px;
-  --orbit-2: 380px;
-  --orbit-3: 540px;
-  --orbit-4: 700px;
-  --orbit-5: 860px;
-  --orbit-6: 1020px;
-}
-
-@media (min-width: 768px) {
-  :root {
-    --orbit-1: 200px;
-    --orbit-2: 280px;
-    --orbit-3: 360px;
-    --orbit-4: 440px;
-    --orbit-5: 520px;
-    --orbit-6: 600px;
-  }
 }
 
 .dark {
@@ -105,82 +78,5 @@
     @apply bg-background text-foreground antialiased selection:bg-primary/30 selection:text-white;
     background-image: var(--supernova-glow);
     background-attachment: fixed;
-  }
-
-  /* Cosmic Animations */
-  @keyframes twinkle {
-    0%,
-    100% {
-      opacity: 0.3;
-      transform: scale(1);
-    }
-    50% {
-      opacity: 1;
-      transform: scale(1.1);
-    }
-  }
-
-  @keyframes sun-glow {
-    0%,
-    100% {
-      box-shadow:
-        0 0 30px 5px var(--sun-core),
-        0 0 60px 10px var(--sun-outer);
-    }
-    50% {
-      box-shadow:
-        0 0 50px 10px var(--sun-core),
-        0 0 90px 20px var(--sun-outer);
-    }
-  }
-
-  @keyframes orbit {
-    from {
-      transform: rotate(0deg);
-    }
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
-  @keyframes fadeInUp {
-    from {
-      opacity: 0;
-      transform: translateY(30px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  .star {
-    animation: twinkle 3s infinite;
-  }
-  .sun-element {
-    animation: sun-glow 5s ease-in-out infinite;
-  }
-  .orbit-container {
-    animation: orbit linear infinite;
-  }
-  .orbit-item {
-    animation: orbit linear infinite reverse;
-  }
-
-  /* Section Nebula Effects */
-  .nebula-bg {
-    background: var(--nebula-gradient);
-    position: relative;
-  }
-  .nebula-bg::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(
-      circle at 70% 30%,
-      oklch(0.6 0.2 250 / 0.05),
-      transparent 50%
-    );
-    pointer-events: none;
   }
 }

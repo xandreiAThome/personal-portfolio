@@ -4,7 +4,6 @@ import type React from "react";
 import { CiLinkedin } from "react-icons/ci";
 import { motion } from "motion/react";
 import { REVEAL_TRANSITION } from "@/lib/motion";
-import { Starfield } from "@/components/atoms/starfield";
 import { H2 } from "@/components/atoms/heading";
 import { Markdown } from "@/components/atoms/markdown";
 import { useState, useEffect, useRef, useSyncExternalStore } from "react";
@@ -162,9 +161,8 @@ export function ContactSection({ contact }: ContactSectionProps) {
   return (
     <section
       id="contact"
-      className="relative py-32 px-6 bg-linear-to-b from-background/40 to-background overflow-hidden"
+      className="relative py-32 px-6 overflow-hidden"
     >
-      <Starfield className="absolute inset-0 opacity-60 " />
       <div className="max-w-5xl mx-auto relative z-30">
         <motion.div
           initial={{ opacity: 0, y: 20 }}

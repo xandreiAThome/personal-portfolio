@@ -3,7 +3,7 @@
 import { NavLink } from "@/components/molecules/nav-link";
 import { useState, useEffect, useMemo } from "react";
 import { motion } from "motion/react";
-import { REVEAL_TRANSITION } from "@/lib/motion";
+import { CLICK_SCROLL, REVEAL_TRANSITION } from "@/lib/motion";
 import { IoIosMenu } from "react-icons/io";
 import { useLenis } from "lenis/react";
 import {
@@ -36,10 +36,7 @@ export function Navigation() {
     const elem = document.getElementById(targetId);
     if (elem) {
       if (lenis) {
-        lenis.scrollTo(elem, {
-          duration: 1.2,
-          easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // easeOutExpo
-        });
+        lenis.scrollTo(elem, CLICK_SCROLL);
       } else {
         elem.scrollIntoView({
           behavior: "smooth",
