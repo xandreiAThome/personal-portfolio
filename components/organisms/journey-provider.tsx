@@ -25,6 +25,26 @@ import {
   sampleTimeline,
   type JourneyTimeline,
 } from "@/lib/journey/timeline";
+import {
+  buildControlledStops,
+  canScrollInDirection,
+  completeFlight,
+  createStepScrollState,
+  flightDurationSec,
+  flightEasing,
+  handleStepGesture,
+  PROJECTS_BOUNDARY_TOLERANCE_PX,
+  requestDirectFlight,
+  resolveActiveStop,
+  SETTLE_COOLDOWN_MS,
+  shouldBypassStepScroll,
+  syncStopFromScroll,
+  type ControlledStop,
+  type ControlledStopId,
+  type JourneyStopId,
+  type ScrollDirection,
+  type StepScrollState,
+} from "@/lib/journey/step-scroll";
 import { WAYPOINTS, type Waypoint, type WaypointId } from "@/lib/journey/waypoints";
 import { useAccessibleMode, useReducedMotion, useWebGL } from "@/lib/browser-support";
 import {
@@ -45,6 +65,8 @@ export interface JourneyFrameState {
   dimWeight: number;
   /** True while the timeline owns the camera (Hero Hold, Flight 1, About Hold in live mode). */
   inAnchoredStretch: boolean;
+  /** True while a controlled step-scroll Flight is actively animating. */
+  isFlightActive: boolean;
 }
 
 interface Journey {
@@ -61,10 +83,14 @@ interface Journey {
   frame: RefObject<JourneyFrameState>;
   /** The index in `waypoints` of the Waypoint the visitor is at. */
   current: number;
+  /** Active Journey stop id, including the Skill Constellation sub-stop (`skills`). */
+  activeStop: JourneyStopId;
   /** Scrolls to the Hold of a Waypoint by index, so the camera flies there. */
   flyTo: (index: number) => void;
   /** Scrolls to the Hold of a Waypoint by Section id, so the camera flies there. */
   flyToSection: (sectionId: WaypointId) => void;
+  /** Flies directly to any Journey stop (`home`, `about`, `skills`, `projects`, `astrophotos`, `contact`). */
+  flyToStop: (stopId: JourneyStopId) => void;
   /**
    * The moment of the sky above Manila that the Home Sky shows: the moment of
    * the visit in the live scene, or the capture time of the static image.
@@ -121,6 +147,7 @@ export function JourneyProvider({
 }: JourneyProviderProps) {
   const [waypoints, setWaypoints] = useState<readonly Waypoint[]>([]);
   const [current, setCurrent] = useState(0);
+  const [activeStop, setActiveStop] = useState<JourneyStopId>("home");
   const [activeAstrophoto, setActiveAstrophoto] = useState(0);
   const [visitTime] = useState(readVisitTime);
   const webgl = useWebGL();
@@ -157,12 +184,17 @@ export function JourneyProvider({
 
   const holdRanges = useRef<HoldRange[]>([]);
   const waypointsRef = useRef<readonly Waypoint[]>([]);
+  const controlledStopsRef = useRef<readonly ControlledStop[]>([]);
+  const stepStateRef = useRef<StepScrollState>(createStepScrollState(0));
+  const flightTokenRef = useRef(0);
+  const activeStopRef = useRef<JourneyStopId>("home");
   const progress = useRef<JourneyProgress>({ from: 0, to: 0, t: 0 });
   const frame = useRef<JourneyFrameState>({
     scrollScreens: 0,
     speedScreensPerSec: 0,
     dimWeight: 0,
     inAnchoredStretch: false,
+    isFlightActive: false,
   });
 
   const aboutHoldEnd = timeline.holdOf("about")?.end ?? 4.5;
@@ -179,10 +211,23 @@ export function JourneyProvider({
         ? Math.min(Math.max((scrollScreens - aboutHoldEnd) / 0.75, 0), 1)
         : 1;
 
+      if (liveAnchored) {
+        stepStateRef.current = syncStopFromScroll(
+          stepStateRef.current,
+          controlledStopsRef.current,
+          scrollPx,
+          performance.now(),
+        );
+        frame.current.isFlightActive = stepStateRef.current.flight !== null;
+      } else {
+        frame.current.isFlightActive = false;
+      }
+
       progress.current = journeyProgress(scrollPx, holdRanges.current);
 
-      if (liveAnchored && scrollScreens <= aboutHoldEnd) {
-        const sample = sampleTimeline(timeline, scrollScreens);
+      let nextIdx = currentWaypoint(progress.current);
+      if (liveAnchored && scrollScreens <= aboutHoldEnd + 0.005) {
+        const sample = sampleTimeline(timeline, Math.min(scrollScreens, aboutHoldEnd));
         const wpId: WaypointId =
           sample.span.kind === "hold"
             ? sample.span.waypoint
@@ -190,15 +235,62 @@ export function JourneyProvider({
               ? sample.span.from
               : sample.span.to;
         const idx = waypointsRef.current.findIndex((w) => w.sectionId === wpId);
-        if (idx >= 0) setCurrent(idx);
-      } else {
-        setCurrent(currentWaypoint(progress.current));
+        if (idx >= 0) nextIdx = idx;
       }
+      setCurrent(nextIdx);
+
+      const nextWpId: WaypointId = waypointsRef.current[nextIdx]?.sectionId ?? "home";
+      const nextStop: JourneyStopId = liveAnchored
+        ? resolveActiveStop(timeline, scrollScreens, nextWpId)
+        : nextWpId;
+      activeStopRef.current = nextStop;
+      setActiveStop(nextStop);
     },
     [mode, timeline, aboutHoldEnd],
   );
 
   const lenis = useLenis((instance) => updateScroll(instance.scroll), [updateScroll]);
+  const lenisRef = useRef(lenis);
+  useEffect(() => {
+    lenisRef.current = lenis;
+  }, [lenis]);
+
+  const executeFlight = useCallback(
+    (targetPx: number, durationSec: number, isControlled: boolean) => {
+      const token = ++flightTokenRef.current;
+      frame.current.isFlightActive = true;
+      const instance = lenisRef.current;
+      if (instance) {
+        instance.scrollTo(targetPx, {
+          duration: durationSec,
+          easing: flightEasing,
+          force: true,
+          onComplete: () => {
+            if (flightTokenRef.current !== token) return;
+            if (isControlled) {
+              stepStateRef.current = completeFlight(
+                stepStateRef.current,
+                controlledStopsRef.current,
+                performance.now(),
+              );
+            }
+            frame.current.isFlightActive = false;
+          },
+        });
+      } else {
+        window.scrollTo({ top: targetPx, behavior: "smooth" });
+        if (isControlled) {
+          stepStateRef.current = completeFlight(
+            stepStateRef.current,
+            controlledStopsRef.current,
+            performance.now() + Math.round(durationSec * 1000),
+          );
+        }
+        frame.current.isFlightActive = false;
+      }
+    },
+    [],
+  );
 
   // Smoothly measure scroll velocity and decay it cleanly to 0 when the visitor stops scrolling.
   useEffect(() => {
@@ -255,12 +347,25 @@ export function JourneyProvider({
           const end = Math.min(Math.max(start, top + rect.height - viewportHeight), maxScroll);
           return { start, end };
         });
+        const projectsEl = document.getElementById("projects");
+        const projectsTopPx = projectsEl
+          ? projectsEl.getBoundingClientRect().top + window.scrollY
+          : (aboutHold.end + 1) * viewportHeight;
+        controlledStopsRef.current = buildControlledStops({
+          timeline,
+          viewportHeight,
+          projectsTopPx,
+          maxScrollPx: maxScroll,
+        });
       } else {
         const boxes = present.map(({ element }) => {
           const rect = element.getBoundingClientRect();
           return { top: rect.top + window.scrollY, height: rect.height };
         });
         holdRanges.current = sectionHoldRanges(boxes, viewportHeight, maxScroll);
+        controlledStopsRef.current = [];
+        stepStateRef.current = createStepScrollState(0);
+        frame.current.isFlightActive = false;
       }
 
       const nextWaypoints = present.map(({ waypoint }) => waypoint);
@@ -283,25 +388,269 @@ export function JourneyProvider({
     };
   }, [mode, timeline, updateScroll]);
 
+  // Attach controlled step-scroll listeners (wheel, touch swipe, keyboard) in live 3D mode.
+  useEffect(() => {
+    if (mode !== "live") return;
+
+    const TOUCH_SWIPE_THRESHOLD_PX = 40;
+    let touchStart: {
+      x: number;
+      y: number;
+      target: EventTarget | null;
+      handled: boolean;
+    } | null = null;
+
+    const hasOpenDialog = () => document.querySelector('[role="dialog"]') !== null;
+    const isInOpenMenu = (target: EventTarget | null) =>
+      target instanceof Element && target.closest('[role="menu"]') !== null;
+    const hasScrollableAncestor = (target: EventTarget | null, direction: ScrollDirection) => {
+      let node = target instanceof Element ? target : null;
+      while (node && node !== document.body && node !== document.documentElement) {
+        const overflowY = window.getComputedStyle(node).overflowY;
+        if (overflowY === "auto" || overflowY === "scroll" || overflowY === "overlay") {
+          if (
+            canScrollInDirection(
+              {
+                scrollTop: node.scrollTop,
+                scrollHeight: node.scrollHeight,
+                clientHeight: node.clientHeight,
+              },
+              direction,
+            )
+          ) {
+            return true;
+          }
+        }
+        node = node.parentElement;
+      }
+      return false;
+    };
+
+    const onWheel = (event: WheelEvent) => {
+      if (Math.abs(event.deltaY) < 1 || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+      const direction: ScrollDirection = event.deltaY > 0 ? 1 : -1;
+      if (
+        shouldBypassStepScroll({
+          sceneMode: mode,
+          hasOpenDialog: hasOpenDialog(),
+          kind: "wheel",
+          inOpenMenu: isInOpenMenu(event.target),
+          hasScrollableAncestor: hasScrollableAncestor(event.target, direction),
+        })
+      ) {
+        return;
+      }
+
+      const transition = handleStepGesture(stepStateRef.current, controlledStopsRef.current, {
+        direction,
+        scrollY: window.scrollY,
+        nowMs: performance.now(),
+      });
+      stepStateRef.current = transition.state;
+      if (transition.action === "pass-through") return;
+
+      event.preventDefault();
+      event.stopPropagation();
+      if (transition.action === "fly") {
+        executeFlight(transition.targetPx, transition.durationSec, true);
+      }
+    };
+
+    const onTouchStart = (event: TouchEvent) => {
+      if (event.touches.length !== 1) {
+        touchStart = null;
+        return;
+      }
+      const touch = event.touches[0];
+      touchStart = {
+        x: touch.clientX,
+        y: touch.clientY,
+        target: event.target,
+        handled: false,
+      };
+    };
+
+    const onTouchMove = (event: TouchEvent) => {
+      if (!touchStart || event.touches.length !== 1) return;
+      const touch = event.touches[0];
+      const dx = touchStart.x - touch.clientX;
+      const dy = touchStart.y - touch.clientY;
+      if (Math.abs(dy) < 6 || Math.abs(dx) > Math.abs(dy)) return;
+
+      const direction: ScrollDirection = dy > 0 ? 1 : -1;
+      if (
+        shouldBypassStepScroll({
+          sceneMode: mode,
+          hasOpenDialog: hasOpenDialog(),
+          kind: "touch",
+          inOpenMenu: isInOpenMenu(touchStart.target),
+          hasScrollableAncestor: hasScrollableAncestor(touchStart.target, direction),
+        })
+      ) {
+        return;
+      }
+
+      const stops = controlledStopsRef.current;
+      const projectsStop = stops[stops.length - 1];
+      const nowMs = performance.now();
+      const scrollY = window.scrollY;
+      if (!stepStateRef.current.flight && projectsStop) {
+        if (scrollY > projectsStop.targetPx + PROJECTS_BOUNDARY_TOLERANCE_PX) return;
+        if (scrollY >= projectsStop.targetPx - PROJECTS_BOUNDARY_TOLERANCE_PX && direction === 1) {
+          const inCooldown =
+            stepStateRef.current.lastArrivalAtMs !== null &&
+            stepStateRef.current.lastDirection === 1 &&
+            nowMs - stepStateRef.current.lastArrivalAtMs < SETTLE_COOLDOWN_MS;
+          if (!inCooldown) return;
+        }
+        if (scrollY <= 2 && direction === -1) return;
+      }
+
+      event.preventDefault();
+      if (!touchStart.handled && Math.abs(dy) >= TOUCH_SWIPE_THRESHOLD_PX) {
+        touchStart.handled = true;
+        const transition = handleStepGesture(stepStateRef.current, stops, {
+          direction,
+          scrollY,
+          nowMs,
+        });
+        stepStateRef.current = transition.state;
+        if (transition.action === "fly") {
+          executeFlight(transition.targetPx, transition.durationSec, true);
+        }
+      }
+    };
+
+    const onTouchEnd = () => {
+      touchStart = null;
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      let direction: ScrollDirection | null = null;
+      if (event.key === "ArrowDown" || event.key === "PageDown") direction = 1;
+      else if (event.key === "ArrowUp" || event.key === "PageUp") direction = -1;
+      else if (event.key === " " || event.key === "Spacebar") {
+        direction = event.shiftKey ? -1 : 1;
+      }
+      if (direction === null) return;
+
+      const active =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : event.target instanceof HTMLElement
+            ? event.target
+            : null;
+      if (
+        shouldBypassStepScroll({
+          sceneMode: mode,
+          hasOpenDialog: hasOpenDialog(),
+          kind: "keyboard",
+          key: event.key,
+          hasModifierKey: event.metaKey || event.ctrlKey || event.altKey,
+          targetTagName: active?.tagName,
+          targetRole: active?.getAttribute("role"),
+          targetIsContentEditable: active?.isContentEditable,
+          inOpenMenu: isInOpenMenu(active),
+        })
+      ) {
+        return;
+      }
+
+      const transition = handleStepGesture(stepStateRef.current, controlledStopsRef.current, {
+        direction,
+        scrollY: window.scrollY,
+        nowMs: performance.now(),
+      });
+      stepStateRef.current = transition.state;
+      if (transition.action === "pass-through") return;
+
+      event.preventDefault();
+      if (transition.action === "fly") {
+        executeFlight(transition.targetPx, transition.durationSec, true);
+      }
+    };
+
+    window.addEventListener("wheel", onWheel, { capture: true, passive: false });
+    window.addEventListener("touchstart", onTouchStart, { capture: true, passive: true });
+    window.addEventListener("touchmove", onTouchMove, { capture: true, passive: false });
+    window.addEventListener("touchend", onTouchEnd, { capture: true, passive: true });
+    window.addEventListener("touchcancel", onTouchEnd, { capture: true, passive: true });
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("wheel", onWheel, { capture: true });
+      window.removeEventListener("touchstart", onTouchStart, { capture: true });
+      window.removeEventListener("touchmove", onTouchMove, { capture: true });
+      window.removeEventListener("touchend", onTouchEnd, { capture: true });
+      window.removeEventListener("touchcancel", onTouchEnd, { capture: true });
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [mode, executeFlight]);
+
+  const flyToStop = useCallback(
+    (stopId: JourneyStopId) => {
+      if (mode !== "live") {
+        const sectionId: WaypointId = stopId === "skills" ? "about" : stopId;
+        const idx = waypointsRef.current.findIndex((w) => w.sectionId === sectionId);
+        const holdRange = idx >= 0 ? holdRanges.current[idx] : undefined;
+        if (holdRange) {
+          clickScrollTo(lenisRef.current, holdRange.start);
+          return;
+        }
+        const el = document.getElementById(sectionId);
+        if (el) clickScrollTo(lenisRef.current, el);
+        return;
+      }
+
+      const isControlledStop =
+        stopId === "home" || stopId === "about" || stopId === "skills" || stopId === "projects";
+      if (isControlledStop) {
+        const plan = requestDirectFlight(stepStateRef.current, controlledStopsRef.current, {
+          targetId: stopId as ControlledStopId,
+          scrollY: window.scrollY,
+          nowMs: performance.now(),
+        });
+        if (!plan) return;
+        stepStateRef.current = plan.state;
+        executeFlight(plan.targetPx, plan.durationSec, true);
+        return;
+      }
+
+      // Lower free-scroll Waypoints (Astrophotos, Contact): interrupt any active flight and fly directly.
+      const stops = controlledStopsRef.current;
+      stepStateRef.current = createStepScrollState(Math.max(stops.length - 1, 0));
+      const idx = waypointsRef.current.findIndex((w) => w.sectionId === stopId);
+      const holdRange = idx >= 0 ? holdRanges.current[idx] : undefined;
+      const targetPx =
+        holdRange?.start ??
+        (() => {
+          const el = document.getElementById(stopId);
+          return el ? el.getBoundingClientRect().top + window.scrollY : null;
+        })();
+      if (targetPx === null || Math.abs(window.scrollY - targetPx) <= 2) return;
+      const durationSec = Math.max(flightDurationSec(activeStopRef.current, stopId), 1.6);
+      executeFlight(targetPx, durationSec, false);
+    },
+    [mode, executeFlight],
+  );
+
   const flyTo = useCallback(
     (index: number) => {
+      const wp = waypointsRef.current[index];
+      if (wp) {
+        flyToStop(wp.sectionId);
+        return;
+      }
       const holdRange = holdRanges.current[index];
-      if (holdRange) clickScrollTo(lenis, holdRange.start);
+      if (holdRange) clickScrollTo(lenisRef.current, holdRange.start);
     },
-    [lenis],
+    [flyToStop],
   );
 
   const flyToSection = useCallback(
     (sectionId: WaypointId) => {
-      const idx = waypointsRef.current.findIndex((w) => w.sectionId === sectionId);
-      if (idx >= 0) {
-        flyTo(idx);
-        return;
-      }
-      const el = document.getElementById(sectionId);
-      if (el) clickScrollTo(lenis, el);
+      flyToStop(sectionId);
     },
-    [flyTo, lenis],
+    [flyToStop],
   );
 
   const journey = useMemo<Journey>(
@@ -311,8 +660,10 @@ export function JourneyProvider({
       progress,
       frame,
       current,
+      activeStop,
       flyTo,
       flyToSection,
+      flyToStop,
       skyTime,
       layout,
       sceneMode: mode,
@@ -329,8 +680,10 @@ export function JourneyProvider({
       waypoints,
       timeline,
       current,
+      activeStop,
       flyTo,
       flyToSection,
+      flyToStop,
       skyTime,
       layout,
       mode,

@@ -311,7 +311,9 @@ const TAILWIND_LG = 1024;
  * Moves the camera every frame. Inside the Hero -> About stretch it follows
  * the pure Journey timeline (`earthToSunPath`), adjusting the near plane near
  * Earth's surface. Past the About Hold it hands off seamlessly to the Waypoint
- * camera path for Projects, Astrophotos, and Contact.
+ * camera path for Projects, Astrophotos, and Contact. While parked on a Hold
+ * (Hero, About, or Skill Constellation), applies a subtle ambient breathing
+ * drift that fades cleanly to 0 during Flights or scroll motion.
  */
 function CameraRig({
   layout,
@@ -323,18 +325,48 @@ function CameraRig({
   const { waypoints, progress, timeline, frame, activeAstrophoto } = useJourney();
   const path = useMemo(() => earthToSunPath(layout), [layout]);
   const lookDirection = useRef<Vec3 | null>(null);
+  const driftWeight = useRef(0);
+  const aboutHold = timeline.holdOf("about");
+  const aboutHoldStart = aboutHold?.start ?? 3.5;
+  const aboutHoldEnd = aboutHold?.end ?? 4.5;
   const wanted = useMemo(() => {
     const target = deepSkyTargets[activeAstrophoto] ?? deepSkyTargets[0];
     return target ? layout.direction(target) : null;
   }, [layout, deepSkyTargets, activeAstrophoto]);
 
-  useFrame(({ camera, size }, delta) => {
+  useFrame(({ camera, size, clock }, delta) => {
     const cam = camera as PerspectiveCamera;
-    if (frame.current.inAnchoredStretch) {
-      const { position, target, up } = path.poseAt(timeline, frame.current.scrollScreens);
+    const { inAnchoredStretch, scrollScreens, speedScreensPerSec, isFlightActive } = frame.current;
+    const dt = Math.min(delta, 0.05);
+
+    const onAnchoredHold = inAnchoredStretch
+      ? sampleTimeline(timeline, scrollScreens).span.kind === "hold"
+      : scrollScreens <= aboutHoldEnd + 0.02;
+    const isMoving = isFlightActive || Math.abs(speedScreensPerSec) > 0.015;
+    const targetDrift = onAnchoredHold && !isMoving ? 1 : 0;
+    const driftRate = targetDrift > driftWeight.current ? 1.5 : 8;
+    driftWeight.current += (targetDrift - driftWeight.current) * Math.min(dt * driftRate, 1);
+    if (driftWeight.current < 1e-4 && targetDrift === 0) driftWeight.current = 0;
+
+    const applyAmbientDrift = () => {
+      const w = driftWeight.current;
+      if (w <= 0) return;
+      const t = clock.getElapsedTime();
+      camera.rotateY(Math.sin(t * 0.41) * 0.0042 * w);
+      camera.rotateX(Math.sin(t * 0.31 + 1.2) * 0.0026 * w);
+      // At Solar System / Skill Constellation scale (~115 units), add subtle parallax sway.
+      if (scrollScreens >= aboutHoldStart - 0.05) {
+        camera.translateX(Math.sin(t * 0.27 + 0.5) * 0.45 * w);
+        camera.translateY(Math.cos(t * 0.23) * 0.3 * w);
+      }
+    };
+
+    if (inAnchoredStretch) {
+      const { position, target, up } = path.poseAt(timeline, scrollScreens);
       camera.position.set(...position);
       camera.up.set(...up);
       camera.lookAt(...target);
+      applyAmbientDrift();
       // Near the Earth surface the camera sits ~0.009 units above the globe: pull near plane in.
       const altitude = Math.hypot(...position) - EARTH_RADIUS;
       const near = Math.min(Math.max(altitude * 0.4, 0.001), 0.5);
@@ -365,6 +397,7 @@ function CameraRig({
     camera.position.set(...position);
     camera.up.set(...up);
     camera.lookAt(...target);
+    applyAmbientDrift();
     if (size.width >= TAILWIND_LG) {
       const atAstrophotos = waypoints.map(({ sectionId }) => (sectionId === "astrophotos" ? 1 : 0));
       camera.rotateY(ASTROPHOTO_SIDE_TURN * blendByWaypoint(atAstrophotos, progress.current));

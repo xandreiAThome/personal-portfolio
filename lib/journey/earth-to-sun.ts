@@ -80,7 +80,13 @@ interface PoseKey {
   up: Vec3;
 }
 
-const smoothstep = (t: number) => t * t * (3 - 2 * t);
+function lerpVec3(a: Vec3, b: Vec3, u: number): Vec3 {
+  return [
+    a[0] + (b[0] - a[0]) * u,
+    a[1] + (b[1] - a[1]) * u,
+    a[2] + (b[2] - a[2]) * u,
+  ];
+}
 
 /**
  * Centripetal Catmull-Rom (alpha = 0.5) on the span from p1 to p2.
@@ -89,57 +95,134 @@ const smoothstep = (t: number) => t * t * (3 - 2 * t);
  */
 function catmullRom(p0: Vec3, p1: Vec3, p2: Vec3, p3: Vec3, t: number): Vec3 {
   const step = (a: Vec3, b: Vec3) => Math.max(Math.sqrt(length(sub(b, a))), 1e-4);
-  const lerp = (a: Vec3, b: Vec3, u: number): Vec3 => [
-    a[0] + (b[0] - a[0]) * u,
-    a[1] + (b[1] - a[1]) * u,
-    a[2] + (b[2] - a[2]) * u,
-  ];
   const t0 = 0;
   const t1 = t0 + step(p0, p1);
   const t2 = t1 + step(p1, p2);
   const t3 = t2 + step(p2, p3);
   const u = t1 + (t2 - t1) * t;
-  const a1 = lerp(p0, p1, (u - t0) / (t1 - t0));
-  const a2 = lerp(p1, p2, (u - t1) / (t2 - t1));
-  const a3 = lerp(p2, p3, (u - t2) / (t3 - t2));
-  const b1 = lerp(a1, a2, (u - t0) / (t2 - t0));
-  const b2 = lerp(a2, a3, (u - t1) / (t3 - t1));
-  return lerp(b1, b2, (u - t1) / (t2 - t1));
+  const a1 = lerpVec3(p0, p1, (u - t0) / (t1 - t0));
+  const a2 = lerpVec3(p1, p2, (u - t1) / (t2 - t1));
+  const a3 = lerpVec3(p2, p3, (u - t2) / (t3 - t2));
+  const b1 = lerpVec3(a1, a2, (u - t0) / (t2 - t0));
+  const b2 = lerpVec3(a2, a3, (u - t1) / (t3 - t1));
+  return lerpVec3(b1, b2, (u - t1) / (t2 - t1));
 }
 
-/** Interpolates a camera pose along sorted `PoseKey`s with smooth turning and exact endpoints. */
-function interpolateKeys(keys: readonly PoseKey[], s: number): CameraPose {
+/** Geodesic tangent vector at unit `from` pointing toward unit `to`, with length equal to the angle in radians. */
+function logMap(from: Vec3, to: Vec3): Vec3 {
+  const a = normalize(from);
+  const b = normalize(to);
+  const angle = Math.acos(Math.min(Math.max(dot(a, b), -1), 1));
+  if (angle < 1e-5) return [0, 0, 0];
+  const tangent = reject(b, a);
+  const dir = length(tangent) > 1e-5 ? normalize(tangent) : orthogonalUp(a, [0, 1, 0]);
+  return scale(dir, angle);
+}
+
+/** Rotates unit `origin` along its tangent vector `tangent` by `length(tangent)` radians on the unit sphere. */
+function expMap(origin: Vec3, tangent: Vec3): Vec3 {
+  const angle = length(tangent);
+  if (angle < 1e-5) return normalize(origin);
+  const a = normalize(origin);
+  const axis = normalize(cross(a, tangent));
+  return normalize(rotateAround(a, axis, angle));
+}
+
+/** Spherical linear interpolation on the unit sphere for `t` in `[0, 1]`. */
+function slerpUnit(a: Vec3, b: Vec3, t: number): Vec3 {
+  const from = normalize(a);
+  const to = normalize(b);
+  const angle = Math.acos(Math.min(Math.max(dot(from, to), -1), 1));
+  if (angle < 1e-5) return from;
+  const axis =
+    Math.PI - angle < 1e-4
+      ? orthogonalUp(from, [0, 1, 0])
+      : normalize(cross(from, to));
+  return normalize(rotateAround(from, axis, angle * t));
+}
+
+/** C1-continuous geodesic angular velocity tangent at keypoint `idx` (Catmull-Rom on S^2). */
+function sphericalKeyTangent(keys: readonly PoseKey[], vecs: readonly Vec3[], idx: number): Vec3 {
+  const n = keys.length;
+  if (n < 2) return [0, 0, 0];
+  if (idx === 0) {
+    return scale(logMap(vecs[0], vecs[1]), 1 / (keys[1].t - keys[0].t || 1));
+  }
+  if (idx === n - 1) {
+    return scale(logMap(vecs[n - 1], vecs[n - 2]), -1 / (keys[n - 1].t - keys[n - 2].t || 1));
+  }
+  const dtL = keys[idx].t - keys[idx - 1].t || 1;
+  const dtR = keys[idx + 1].t - keys[idx].t || 1;
+  const vL = scale(logMap(vecs[idx], vecs[idx - 1]), -1 / dtL);
+  const vR = scale(logMap(vecs[idx], vecs[idx + 1]), 1 / dtR);
+  // Duration-weighted Catmull-Rom tangent keeps left/right velocities strictly C1-equal
+  // without letting a short neighboring span dominate a wide turn.
+  return scale(add(scale(vL, dtL), scale(vR, dtR)), 1 / (dtL + dtR));
+}
+
+/**
+ * Evaluates a C1-smooth cubic spherical Bezier segment (De Casteljau on S^2)
+ * with no extrapolation outside `[0, 1]`, guaranteeing unit length, exact
+ * endpoints, continuous angular velocity across internal keypoints, and bounded speed.
+ */
+function cubicSphere(p0: Vec3, m0: Vec3, p3: Vec3, m1: Vec3, t: number, h: number): Vec3 {
+  const p1 = expMap(p0, scale(m0, h / 3));
+  const p2 = expMap(p3, scale(m1, -h / 3));
+  const q0 = slerpUnit(p0, p1, t);
+  const q1 = slerpUnit(p1, p2, t);
+  const q2 = slerpUnit(p2, p3, t);
+  const r0 = slerpUnit(q0, q1, t);
+  const r1 = slerpUnit(q1, q2, t);
+  return slerpUnit(r0, r1, t);
+}
+
+interface PreparedKeys {
+  readonly keys: readonly PoseKey[];
+  readonly dirs: readonly Vec3[];
+  readonly dirTangents: readonly Vec3[];
+  readonly ups: readonly Vec3[];
+  readonly upTangents: readonly Vec3[];
+}
+
+function prepareKeys(keys: readonly PoseKey[]): PreparedKeys {
+  const dirs = keys.map((k) => normalize(sub(k.target, k.position)));
+  const ups = keys.map((k) => normalize(k.up));
+  const dirTangents = keys.map((_, idx) => sphericalKeyTangent(keys, dirs, idx));
+  const upTangents = keys.map((_, idx) => sphericalKeyTangent(keys, ups, idx));
+  return { keys, dirs, dirTangents, ups, upTangents };
+}
+
+/** Interpolates a camera pose along sorted `PoseKey`s with smooth continuous turning and exact endpoints. */
+function interpolateKeys(prepared: PreparedKeys, s: number): CameraPose {
+  const { keys, dirs, dirTangents, ups, upTangents } = prepared;
   const clamped = Math.min(Math.max(s, 0), 1);
   if (clamped <= keys[0].t) {
     const k = keys[0];
-    const dir = normalize(sub(k.target, k.position));
-    return { position: k.position, target: add(k.position, dir), up: orthogonalUp(dir, k.up) };
+    const dir = dirs[0];
+    return { position: k.position, target: add(k.position, dir), up: orthogonalUp(dir, ups[0]) };
   }
-  const last = keys[keys.length - 1];
+  const lastIdx = keys.length - 1;
+  const last = keys[lastIdx];
   if (clamped >= last.t) {
-    const dir = normalize(sub(last.target, last.position));
-    return { position: last.position, target: add(last.position, dir), up: orthogonalUp(dir, last.up) };
+    const dir = dirs[lastIdx];
+    return { position: last.position, target: add(last.position, dir), up: orthogonalUp(dir, ups[lastIdx]) };
   }
 
   let i = 0;
   while (i < keys.length - 2 && clamped > keys[i + 1].t) i++;
   const a = keys[i];
   const b = keys[i + 1];
-  const raw = (clamped - a.t) / (b.t - a.t || 1);
-  // Ease gently at the first and last spans so the camera departs and arrives smoothly.
-  const t =
-    i === 0 || i === keys.length - 2
-      ? smoothstep(raw) * 0.5 + raw * 0.5
-      : raw;
+  const h = b.t - a.t || 1;
+  const t = (clamped - a.t) / h;
 
   const k0 = keys[i - 1] ?? a;
   const k3 = keys[i + 2] ?? b;
   const position = catmullRom(k0.position, a.position, b.position, k3.position, t);
-  const dirA = normalize(sub(a.target, a.position));
-  const dirB = normalize(sub(b.target, b.position));
-  const dir = turnToward(dirA, dirB, smoothstep(t));
-  const rawUp = normalize(add(scale(a.up, 1 - t), scale(b.up, t)));
+
+  const dir = cubicSphere(dirs[i], dirTangents[i], dirs[i + 1], dirTangents[i + 1], t, h);
+  const rawUp = cubicSphere(ups[i], upTangents[i], ups[i + 1], upTangents[i + 1], t, h);
   const up = orthogonalUp(dir, rawUp);
+
   return { position, target: add(position, dir), up };
 }
 
@@ -220,8 +303,10 @@ export function earthToSunPath(layout: SceneLayout): EarthToSunPath {
   const pastMoonTarget = scale(moon, 0.48);
   const outbound = add(scale(sun, 0.35), scale(sub(aboutStartPos, sun), 0.48));
 
-  const heroEnd = interpolateKeys(heroKeys, 1);
-  const aboutStart = interpolateKeys(aboutKeys, 0);
+  const preparedHero = prepareKeys(heroKeys);
+  const preparedAbout = prepareKeys(aboutKeys);
+  const heroEnd = interpolateKeys(preparedHero, 1);
+  const aboutStart = interpolateKeys(preparedAbout, 0);
 
   const flightKeys: PoseKey[] = [
     { t: 0, position: heroEnd.position, target: heroEnd.target, up: heroEnd.up },
@@ -249,10 +334,11 @@ export function earthToSunPath(layout: SceneLayout): EarthToSunPath {
     { t: 0.78, position: outbound, target: sun, up: ecl },
     { t: 1, position: aboutStart.position, target: aboutStart.target, up: aboutStart.up },
   ];
+  const preparedFlight = prepareKeys(flightKeys);
 
-  const heroHoldPose = (t: number) => interpolateKeys(heroKeys, t);
-  const flightPose = (t: number) => interpolateKeys(flightKeys, t);
-  const aboutHoldPose = (t: number) => interpolateKeys(aboutKeys, t);
+  const heroHoldPose = (t: number) => interpolateKeys(preparedHero, t);
+  const flightPose = (t: number) => interpolateKeys(preparedFlight, t);
+  const aboutHoldPose = (t: number) => interpolateKeys(preparedAbout, t);
 
   const poseAt = (timeline: JourneyTimeline, scrollScreens: number): CameraPose => {
     const sample = sampleTimeline(timeline, scrollScreens);

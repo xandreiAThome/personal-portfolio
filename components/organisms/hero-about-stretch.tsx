@@ -53,6 +53,7 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
     layout,
     frame,
     flyToSection,
+    flyToStop,
   } = useJourney();
   const stage = usePlateStage();
   const [isResumeOpen, setIsResumeOpen] = useState(false);
@@ -412,6 +413,15 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
         </svg>
       )}
 
+      {/* Hero scroll cue — subtle Star-chart prompt, fades out immediately on departure */}
+      {sceneReady && (
+        <HeroScrollCue
+          isMobile={isMobile}
+          mobileHeroBoxRef={mobileHeroBoxRef}
+          onScrollDown={() => flyToStop("about")}
+        />
+      )}
+
       {/* Flight captions (only during Flights, never during Holds) */}
       {sceneReady && <FlightCaptionOverlay />}
 
@@ -485,5 +495,94 @@ function FlightCaptionOverlay() {
         <span ref={detailRef} className="text-accent" />
       </p>
     </div>
+  );
+}
+
+/**
+ * Subtle Star-chart "Scroll" cue with a thin vertical hairline and chevron at
+ * the bottom center of Hero Hold (tucked gently above the mobile bottom caption
+ * on `< 768px`). Fades out smoothly as soon as the visitor departs Hero.
+ */
+function HeroScrollCue({
+  isMobile,
+  mobileHeroBoxRef,
+  onScrollDown,
+}: {
+  isMobile: boolean;
+  mobileHeroBoxRef: React.RefObject<HTMLDivElement | null>;
+  onScrollDown: () => void;
+}) {
+  const { frame } = useJourney();
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    let raf = 0;
+    const tick = () => {
+      const el = buttonRef.current;
+      if (el) {
+        const { inAnchoredStretch, scrollScreens } = frame.current;
+        const opacity = inAnchoredStretch ? 1 - ramp(scrollScreens, 0.005, 0.04) : 0;
+        el.style.opacity = opacity.toFixed(3);
+        const active = opacity > 0.2;
+        el.style.pointerEvents = active ? "auto" : "none";
+        el.tabIndex = active ? 0 : -1;
+        if (active) el.removeAttribute("aria-hidden");
+        else el.setAttribute("aria-hidden", "true");
+
+        if (isMobile) {
+          const rect = mobileHeroBoxRef.current?.getBoundingClientRect();
+          const bottomPx = rect ? Math.max(window.innerHeight - rect.top + 10, 12) : 200;
+          el.style.bottom = `${Math.round(bottomPx)}px`;
+        } else {
+          el.style.bottom = "";
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [frame, isMobile, mobileHeroBoxRef]);
+
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      onClick={onScrollDown}
+      aria-label="Scroll to About"
+      className={cn(
+        "group fixed z-30 flex cursor-pointer items-center gap-2 text-muted-foreground transition-colors hover:text-accent focus-visible:text-accent focus-visible:outline-none [text-shadow:0_2px_14px_rgb(5_6_12/0.95)]",
+        isMobile
+          ? "left-4 flex-row"
+          : "bottom-6 left-1/2 -translate-x-1/2 flex-col gap-1.5",
+      )}
+      style={{ opacity: 0 }}
+    >
+      <span className="data-label text-[10px] tracking-[0.22em]">Scroll</span>
+      <span
+        aria-hidden="true"
+        className={cn(
+          "flex items-center",
+          isMobile ? "flex-row gap-1" : "flex-col",
+        )}
+      >
+        {!isMobile && (
+          <span className="block h-5 w-px bg-tick/80 transition-colors group-hover:bg-accent" />
+        )}
+        <svg
+          width="9"
+          height="6"
+          viewBox="0 0 9 6"
+          fill="none"
+          className="text-tick transition-transform duration-300 group-hover:translate-y-0.5 group-hover:text-accent"
+        >
+          <path
+            d="M1 1L4.5 4.5L8 1"
+            stroke="currentColor"
+            strokeWidth="1"
+            strokeLinecap="square"
+          />
+        </svg>
+      </span>
+    </button>
   );
 }
