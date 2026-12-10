@@ -24,7 +24,7 @@ export const WAYPOINTS: readonly Waypoint[] = [
   { sectionId: "about", label: "About", readout: "8.3 light-minutes to the Sun" },
   // The page sets the real range of the Project stars. See `lightYearRange` in app/page.tsx.
   { sectionId: "projects", label: "Projects", readout: "4.2 light-years" },
-  // Ticket 05 sets the distance of each Astrophoto.
-  { sectionId: "astrophotos", label: "Astrophotos", readout: "1,344 light-years" },
+  // The page sets the object and distance of the Astrophoto in view. See `DistanceReadout`.
+  { sectionId: "astrophotos", label: "Astrophotos", readout: "Deep sky" },
   { sectionId: "contact", label: "Contact", readout: "26,000 light-years to the galactic center" },
 ];

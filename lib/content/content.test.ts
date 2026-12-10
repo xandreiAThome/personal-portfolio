@@ -1,8 +1,8 @@
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadProjects, loadSection } from "./index";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadAstrophotos, loadProjects, loadSection } from "./index";
 
 let root: string;
 
@@ -161,6 +161,116 @@ order: ${order}
   });
 });
 
+describe("loadAstrophotos", () => {
+  beforeEach(async () => {
+    await mkdir(path.join(root, "astrophotos"));
+  });
+
+  it("loads a valid Astrophoto file with all its fields, and finds its object in the catalog", async () => {
+    await writeContent(
+      "astrophotos/orion.md",
+      `---
+object: M42
+image: /astrophotos/orion.jpg
+order: 1
+date: 2026-01-05
+location: Tagaytay
+equipment: 80 mm refractor, ZWO ASI533MC, EQ6-R
+exposure: 120 × 30 s
+---
+My **first** nebula.
+`,
+    );
+
+    const astrophotos = await loadAstrophotos(root, { includeDrafts: false });
+
+    expect(astrophotos).toEqual([
+      {
+        slug: "orion",
+        object: "M42",
+        image: "/astrophotos/orion.jpg",
+        order: 1,
+        date: "2026-01-05",
+        location: "Tagaytay",
+        equipment: "80 mm refractor, ZWO ASI533MC, EQ6-R",
+        exposure: "120 × 30 s",
+        draft: false,
+        target: expect.objectContaining({
+          name: "NGC 1976",
+          ra: expect.closeTo(83.8187, 3),
+          dec: expect.closeTo(-5.3897, 3),
+        }),
+        body: "<p>My <strong>first</strong> nebula.</p>",
+      },
+    ]);
+  });
+
+  it("fails on an `object` that is not in the catalog, naming the file and the object", async () => {
+    await writeContent(
+      "astrophotos/vulcan.md",
+      `---
+object: NGC 99999
+image: /astrophotos/vulcan.jpg
+order: 1
+---
+`,
+    );
+
+    const error = await loadAstrophotos(root, { includeDrafts: false }).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toContain(path.join(root, "astrophotos/vulcan.md"));
+    expect((error as Error).message).toContain('field "object"');
+    expect((error as Error).message).toContain("NGC 99999");
+  });
+
+  it("skips the owner's guide, README.md", async () => {
+    await writeContent("astrophotos/README.md", "# How to add an Astrophoto\n");
+
+    expect(await loadAstrophotos(root, { includeDrafts: true })).toEqual([]);
+  });
+
+  it("gives no Astrophotos when the folder does not exist", async () => {
+    await rm(path.join(root, "astrophotos"), { recursive: true });
+
+    expect(await loadAstrophotos(root, { includeDrafts: true })).toEqual([]);
+  });
+
+  describe("drafts", () => {
+    beforeEach(async () => {
+      await writeContent(
+        "astrophotos/m31.md",
+        "---\nobject: M31\nimage: /astrophotos/m31.jpg\norder: 2\ndraft: true\n---\n",
+      );
+      await writeContent(
+        "astrophotos/m45.md",
+        "---\nobject: M45\nimage: /astrophotos/m45.jpg\norder: 1\n---\n",
+      );
+    });
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it("are in the result of `next dev`", async () => {
+      vi.stubEnv("NODE_ENV", "development");
+
+      const astrophotos = await loadAstrophotos(root);
+
+      expect(astrophotos.map((a) => a.slug)).toEqual(["m45", "m31"]);
+    });
+
+    it("are not in the result of a production build", async () => {
+      vi.stubEnv("NODE_ENV", "production");
+
+      const astrophotos = await loadAstrophotos(root);
+
+      expect(astrophotos.map((a) => a.slug)).toEqual(["m45"]);
+    });
+  });
+
+});
+
 describe("loadSection", () => {
   it("loads a valid Section file with all its fields", async () => {
     await writeContent(
@@ -264,7 +374,9 @@ I also take photos.
 describe("the site's content directory", () => {
   it("has valid Section and Project files", async () => {
     const sections = await Promise.all(
-      (["hero", "about", "projects", "contact"] as const).map((name) => loadSection(name)),
+      (["hero", "about", "projects", "astrophotos", "contact"] as const).map((name) =>
+        loadSection(name),
+      ),
     );
     const projects = await loadProjects();
 
@@ -272,6 +384,7 @@ describe("the site's content directory", () => {
       "Welcome to my *Digital* *Cosmos*",
       "About Me",
       "Featured Projects",
+      "Astrophotos",
       "Let's Connect",
     ]);
     expect(projects.map((p) => p.title)).toEqual([
@@ -283,5 +396,17 @@ describe("the site's content directory", () => {
       "LEAP Week 2025",
       "Trip Management System",
     ]);
+  });
+
+  it("has valid Astrophoto files: three placeholders, all drafts", async () => {
+    const all = await loadAstrophotos(undefined, { includeDrafts: true });
+    const published = await loadAstrophotos(undefined, { includeDrafts: false });
+
+    expect(all.map((a) => [a.object, a.draft])).toEqual([
+      ["M42", true],
+      ["M31", true],
+      ["M45", true],
+    ]);
+    expect(published).toEqual([]);
   });
 });

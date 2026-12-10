@@ -3,6 +3,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import matter from "gray-matter";
 import { z } from "zod";
+import { findDeepSkyObject, type DeepSkyObject } from "@/lib/sky/deep-sky";
 import { assignStars, findNearbyStar, type NearbyStar } from "@/lib/sky/stars";
 import { headingParts, renderMarkdown, splitFirstBlock } from "./markdown";
 import { SOCIAL_ICONS } from "./social-icons";
@@ -36,6 +37,38 @@ export type Project = Omit<z.infer<typeof projectSchema>, "star"> & {
   /** The real nearby star where the Project sits on the Journey. */
   star: NearbyStar;
   /** The full description, rendered to HTML. */
+  body: string;
+};
+
+/** A text field. YAML reads a bare date such as 2026-01-05 as a date, so turn it back into text. */
+const text = z.union([
+  z.string(),
+  z.date().transform((date) => date.toISOString().slice(0, 10)),
+]);
+
+const astrophotoSchema = z.object({
+  // A catalog name from OpenNGC, such as M42 or NGC 7000.
+  object: z.string().refine((name) => findDeepSkyObject(name) !== undefined, {
+    error: (issue) =>
+      `unknown object "${issue.input}". Use a catalog name such as M42 or NGC 7000. See data/sky/README.md`,
+  }),
+  // A path under public/astrophotos/, such as /astrophotos/m42.jpg.
+  image: z
+    .string()
+    .regex(/^\/astrophotos\/[^/]/, "must be a path under public/astrophotos/, such as /astrophotos/m42.jpg"),
+  order: z.number(),
+  date: text.optional(),
+  location: z.string().optional(),
+  equipment: z.string().optional(),
+  exposure: z.string().optional(),
+  draft: z.boolean().default(false),
+});
+
+export type Astrophoto = z.infer<typeof astrophotoSchema> & {
+  slug: string;
+  /** The catalog entry of `object`: its sky position, and its distance if it is known. */
+  target: DeepSkyObject;
+  /** The owner's story about the capture, rendered to HTML. */
   body: string;
 };
 
@@ -106,6 +139,7 @@ const sections = {
     },
   ),
   projects: defineSection(z.object({ heading: z.string() }), noExtras),
+  astrophotos: defineSection(z.object({ heading: z.string() }), noExtras),
   contact: defineSection(
     z.object({
       heading: z.string(),
@@ -184,5 +218,46 @@ function checkUniqueStars(projects: readonly { file: string; fields: { star?: st
       );
     }
     byStar.set(star.name, file);
+  }
+}
+
+/**
+ * Loads every Astrophoto in `content/astrophotos/`, sorted by `order`, each
+ * with its catalog object. Drafts are left out, except in `next dev`. Every
+ * file is checked, drafts too. `README.md` is the guide for the owner, not an
+ * Astrophoto.
+ */
+export async function loadAstrophotos(
+  root = CONTENT_ROOT,
+  { includeDrafts = process.env.NODE_ENV === "development" } = {},
+): Promise<Astrophoto[]> {
+  const dir = path.join(root, "astrophotos");
+  const files = (await readdirOrEmpty(dir)).filter(
+    (name) => name.endsWith(".md") && name !== "README.md",
+  );
+
+  const astrophotos = await Promise.all(
+    files.map(async (name) => {
+      const { fields, body } = await loadFile(path.join(dir, name), astrophotoSchema);
+      return {
+        slug: path.basename(name, ".md"),
+        ...fields,
+        target: findDeepSkyObject(fields.object)!,
+        body,
+      };
+    }),
+  );
+  return astrophotos
+    .filter((astrophoto) => includeDrafts || !astrophoto.draft)
+    .sort((a, b) => a.order - b.order);
+}
+
+/** The file names in a folder, or none if the folder does not exist. */
+async function readdirOrEmpty(dir: string): Promise<string[]> {
+  try {
+    return await readdir(dir);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
   }
 }

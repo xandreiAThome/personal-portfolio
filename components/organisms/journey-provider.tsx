@@ -36,6 +36,12 @@ interface Journey {
   flyTo: (index: number) => void;
   /** The moment of the visit. The Home Sky shows the sky above Manila at this moment. */
   visitTime: Date;
+  /**
+   * The index, in `order`, of the Astrophoto in the middle of the screen. At
+   * the Astrophotos Waypoint, the camera turns toward its object.
+   */
+  activeAstrophoto: number;
+  setActiveAstrophoto: (index: number) => void;
 }
 
 const JourneyContext = createContext<Journey | null>(null);
@@ -53,6 +59,7 @@ export function useJourney() {
 export function JourneyProvider({ children }: { children: React.ReactNode }) {
   const [waypoints, setWaypoints] = useState<readonly Waypoint[]>([]);
   const [current, setCurrent] = useState(0);
+  const [activeAstrophoto, setActiveAstrophoto] = useState(0);
   // Nothing renders this on the server, so the server's time does not reach the page.
   const [visitTime] = useState(readVisitTime);
   const holdRanges = useRef<HoldRange[]>([]);
@@ -106,8 +113,8 @@ export function JourneyProvider({ children }: { children: React.ReactNode }) {
   );
 
   const journey = useMemo(
-    () => ({ waypoints, progress, current, flyTo, visitTime }),
-    [waypoints, current, flyTo, visitTime],
+    () => ({ waypoints, progress, current, flyTo, visitTime, activeAstrophoto, setActiveAstrophoto }),
+    [waypoints, current, flyTo, visitTime, activeAstrophoto],
   );
 
   return <JourneyContext.Provider value={journey}>{children}</JourneyContext.Provider>;

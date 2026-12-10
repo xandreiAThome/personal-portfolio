@@ -13,7 +13,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-export function Navigation() {
+interface NavigationProps {
+  /** False when the Astrophotos Section is hidden, because every Astrophoto is a draft. */
+  showAstrophotos: boolean;
+}
+
+export function Navigation({ showAstrophotos }: NavigationProps) {
   const [activeSection, setActiveSection] = useState("#home");
   const lenis = useLenis();
 
@@ -22,9 +27,10 @@ export function Navigation() {
       { href: "#home", label: "Home" },
       { href: "#about", label: "About" },
       { href: "#projects", label: "Projects" },
+      ...(showAstrophotos ? [{ href: "#astrophotos", label: "Astrophotos" }] : []),
       { href: "#contact", label: "Contact" },
     ],
-    [],
+    [showAstrophotos],
   );
 
   const handleScroll = (
