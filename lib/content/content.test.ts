@@ -76,6 +76,29 @@ Body.
     expect((error as Error).message).toMatch(/\btitle\b/);
   });
 
+  it.each([
+    "https://images.example.com/pyscribe.jpg",
+    "//images.example.com/pyscribe.jpg",
+    "showcase/pyscribe.jpg",
+  ])("fails on a Project image %s that is not a path under public/", async (image) => {
+    await writeContent(
+      "projects/pyscribe.md",
+      `---
+title: Pyscribe
+summary: s
+image: ${image}
+tags: []
+order: 1
+---
+`,
+    );
+
+    const error = await loadProjects(root).catch((e: unknown) => e);
+
+    expect((error as Error).message).toContain(path.join(root, "projects/pyscribe.md"));
+    expect((error as Error).message).toMatch(/\bimage\b/);
+  });
+
   it("returns Projects sorted by order, lowest first", async () => {
     const project = (title: string, order: number) => `---
 title: ${title}
@@ -126,6 +149,72 @@ Reach out via the *form*.
 
     expect((error as Error).message).toContain(path.join(root, "sections/about.md"));
     expect((error as Error).message).toMatch(/\bskills\b/);
+  });
+  it("fails on a social link with an icon the site does not know, naming the file and the field", async () => {
+    await writeContent(
+      "sections/contact.md",
+      `---
+heading: Let's Connect
+socialLinks:
+  - label: Myspace
+    url: https://myspace.com/someone
+    icon: FaMyspace
+---
+Hi.
+`,
+    );
+
+    const error = await loadSection("contact", root).catch((e: unknown) => e);
+
+    expect((error as Error).message).toContain(path.join(root, "sections/contact.md"));
+    expect((error as Error).message).toContain("socialLinks.0.icon");
+  });
+});
+
+describe("loadSection for the Hero", () => {
+  it("splits the heading into plain runs and the *highlighted* words, in order", async () => {
+    await writeContent(
+      "sections/hero.md",
+      `---
+name: Someone
+heading: Welcome to my *Digital* *Cosmos*
+---
+Tagline.
+`,
+    );
+
+    const hero = await loadSection("hero", root);
+
+    expect(hero.headingParts).toEqual([
+      { text: "Welcome to my", highlight: false },
+      { text: "Digital", highlight: true },
+      { text: "Cosmos", highlight: true },
+    ]);
+  });
+});
+
+describe("loadSection for About", () => {
+  it("splits the body into the intro (first paragraph) and the description (the rest)", async () => {
+    await writeContent(
+      "sections/about.md",
+      `---
+heading: About Me
+photo: /me.jpg
+skills: [React]
+---
+
+I am a *student*.
+
+I build things.
+
+I also take photos.
+`,
+    );
+
+    const about = await loadSection("about", root);
+
+    expect(about.intro).toBe("<p>I am a <em>student</em>.</p>");
+    expect(about.description).toBe("<p>I build things.</p>\n<p>I also take photos.</p>");
   });
 });
 
