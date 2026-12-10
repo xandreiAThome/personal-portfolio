@@ -12,7 +12,7 @@ import { canvasPixels, type SceneLabel } from "./labels";
 import { StarPoints, starPointData } from "./star-points";
 
 /** Half the width of the constellation, in scene units. Keeps every star in its northern sky patch. */
-const HALF_WIDTH = 44;
+const HALF_WIDTH = 38;
 /** How close the pointer must be to a star to highlight its name, in CSS pixels. */
 const HOVER_RADIUS = 22;
 

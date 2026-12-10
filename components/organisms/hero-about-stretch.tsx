@@ -588,33 +588,33 @@ function MobileHoldCaption({
       <div
         ref={aboutBoxRef}
         data-lenis-prevent
-        className="invisible fixed inset-x-3 bottom-3 z-30 max-h-[42dvh] overflow-y-auto border border-hairline bg-background/65 px-4 py-4 backdrop-blur-[2px]"
+        className="invisible fixed inset-x-3 bottom-3 z-30 max-h-[46dvh] overflow-y-auto border border-hairline bg-background/70 px-3.5 py-3 backdrop-blur-[2px]"
       >
         <FrameCorners />
-        <div className="mb-3 flex items-center gap-3">
-          <Frame className="shrink-0 p-1">
+        <div className="mb-2 flex items-center gap-3">
+          <Frame className="shrink-0 p-0.5">
             <Image
               src={about.photo}
               alt="Profile photo"
-              width={44}
-              height={44}
-              className="size-11 object-cover"
+              width={40}
+              height={40}
+              className="size-9 object-cover"
             />
           </Frame>
           <div>
-            <p className="data-label text-[10px] text-accent">Biography · beside the Sun</p>
-            <p className="mt-0.5 font-display text-xl leading-none text-foreground">
+            <p className="data-label text-[9px] text-accent">Biography · beside the Sun</p>
+            <p className="mt-0.5 font-display text-lg leading-none text-foreground">
               {hero.name}
             </p>
           </div>
         </div>
         <Markdown
           html={about.intro}
-          className="mb-2.5 text-sm leading-relaxed text-foreground"
+          className="mb-1.5 text-[13px] leading-snug text-foreground"
         />
         <Markdown
           html={about.description}
-          className="space-y-2 text-xs leading-relaxed text-muted-foreground"
+          className="space-y-1.5 text-[11.5px] leading-snug text-muted-foreground"
         />
       </div>
     </>

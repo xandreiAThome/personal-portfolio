@@ -63,7 +63,8 @@ export function anchoredContentLayout(layout: SceneLayout): AnchoredContentLayou
   const camUp = normalize(cross(camRight, camForward));
 
   const aboutHeadingDesktop = add(sub(sun, scale(camRight, 34)), scale(camUp, 31));
-  const aboutHeadingMobile = add(sun, scale(camUp, 24));
+  // Center horizontally along the About Hold mobile camera axis, directly above the glowing Sun.
+  const aboutHeadingMobile = add(sub(sun, scale(camRight, 7)), scale(camUp, 24));
   const aboutPlatePos = add(sub(sun, scale(camRight, 34)), scale(camUp, -11));
   const aboutPlateHoldDistance = length(sub(aboutPlatePos, aboutStart.position));
 

@@ -67,7 +67,7 @@ const LABELS: Record<WaypointId, (sources: LabelSources) => SceneLabel[]> = {
     ...solarSystemLabels(layout),
     {
       id: "constellation-title",
-      position: add(layout.skillPlane.center, scale(layout.skillPlane.up, 34)),
+      position: add(layout.skillPlane.center, scale(layout.skillPlane.up, 30)),
       text: "Skill Constellation",
       offset: 0,
       strong: true,

@@ -139,10 +139,10 @@ export function sceneLayout(date: Date): SceneLayout {
   );
   const aboutPosition = add(sun, scale(aboutOverEcliptic, 115));
   const placedSkillPlane = skillPlane(aboutPosition, sun, eclipticNorth);
-  // End of the About Hold frames the Skill Constellation cleanly in its northern patch of sky.
+  // End of the About Hold frames the Skill Constellation cleanly centered in its northern patch of sky.
   const aboutEndTarget = add(
     sun,
-    scale(sub(placedSkillPlane.center, sun), 0.56),
+    scale(sub(placedSkillPlane.center, sun), 0.72),
   );
 
   const towardCenter = direction(GALACTIC_CENTER);
@@ -200,8 +200,8 @@ function skillPlane(camera: Vec3, sun: Vec3, eclipticNorth: Vec3) {
   const right = normalize(cross(toSun, eclipticNorth));
   const screenUp = normalize(cross(right, toSun));
   const center = add(
-    add(add(camera, scale(toSun, 225)), scale(right, 82)),
-    scale(screenUp, 108),
+    add(add(camera, scale(toSun, 225)), scale(right, 70)),
+    scale(screenUp, 106),
   );
   // Face the plane gently toward the About camera so its figure reads without skew.
   const fromCamera = normalize(sub(center, camera));

@@ -44,4 +44,25 @@ describe("resolveLabelOverlaps", () => {
     expect(visible.has("skill-first")).toBe(true);
     expect(visible.has("skill-second")).toBe(false);
   });
+
+  it("hides labels that fall outside the viewport safe bounds or collide with chrome obstacle rects", () => {
+    const visible = resolveLabelOverlaps(
+      [
+        { id: "in-nav", x: 600, y: 36, width: 60, height: 16, priority: LABEL_PRIORITY.skill },
+        { id: "at-rail", x: 375, y: 400, width: 50, height: 16, priority: LABEL_PRIORITY.skill },
+        { id: "in-readout", x: 260, y: 110, width: 70, height: 16, priority: LABEL_PRIORITY.skill },
+        { id: "clear-sky", x: 180, y: 260, width: 60, height: 16, priority: LABEL_PRIORITY.skill },
+      ],
+      4,
+      {
+        safeBounds: { left: 12, top: 72, right: 346, bottom: 820 },
+        avoidRects: [{ left: 150, top: 64, right: 380, bottom: 140 }],
+      },
+    );
+
+    expect(visible.has("in-nav")).toBe(false);
+    expect(visible.has("at-rail")).toBe(false);
+    expect(visible.has("in-readout")).toBe(false);
+    expect(visible.has("clear-sky")).toBe(true);
+  });
 });

@@ -140,7 +140,15 @@ export function LabelProjector({
       });
     }
 
-    const visibleIds = resolveLabelOverlaps(candidates, 6);
+    const isNarrow = size.width < 768;
+    const safeBounds = isNarrow
+      ? { left: 12, top: 136, right: size.width - 42, bottom: size.height - 20 }
+      : { left: 16, top: 76, right: size.width - 72, bottom: size.height - 16 };
+    const avoidRects = isNarrow
+      ? [{ left: size.width - 270, top: 56, right: size.width, bottom: 142 }]
+      : [{ left: size.width - 295, top: size.height - 115, right: size.width, bottom: size.height }];
+
+    const visibleIds = resolveLabelOverlaps(candidates, 6, { safeBounds, avoidRects });
 
     for (const [id, { x, y }] of positions) {
       const element = elements.current.get(id);
