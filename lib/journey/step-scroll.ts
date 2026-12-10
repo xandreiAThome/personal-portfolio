@@ -1,12 +1,37 @@
 import type { SceneMode } from "@/lib/scene-mode";
-import type { JourneyTimeline } from "./timeline";
+import { holdScrollPx, projectIndexAt, sampleTimeline, type JourneyTimeline } from "./timeline";
 import type { WaypointId } from "./waypoints";
 
-/** Ordered stops owned by controlled step-scroll in the anchored stretch. */
-export type ControlledStopId = "home" | "about" | "skills" | "projects";
+/** The stop at the Hold of the Project with index `i` in `order`. */
+export type ProjectStopId = `projects-${number}`;
 
-/** Any stop or Waypoint along the Journey, including free-scroll sections below Projects. */
+/** Ordered stops owned by controlled step-scroll in the anchored stretch. */
+export type ControlledStopId = "home" | "about" | "skills" | ProjectStopId;
+
+/** Any stop or Waypoint along the Journey, including free-scroll sections below the Projects. */
 export type JourneyStopId = ControlledStopId | WaypointId;
+
+/** The stop at the Hold of the Project with `index` in `order`. */
+export function projectStopId(index: number): ProjectStopId {
+  return `projects-${index}`;
+}
+
+/** The Project index of a Project stop, or `null` for any other stop. */
+export function projectStopIndex(id: JourneyStopId): number | null {
+  const match = /^projects-(\d+)$/.exec(id);
+  return match ? Number(match[1]) : null;
+}
+
+/**
+ * The controlled stop that a Journey stop flies to: the Projects Waypoint
+ * means its first Project. `null` for the lower Waypoints that still scroll
+ * freely (Astrophotos, Contact).
+ */
+export function controlledStopFor(id: JourneyStopId): ControlledStopId | null {
+  if (id === "projects") return projectStopId(0);
+  if (id === "astrophotos" || id === "contact") return null;
+  return id;
+}
 
 export interface ControlledStop {
   readonly id: ControlledStopId;
@@ -17,18 +42,17 @@ export interface ControlledStop {
 export interface ControlledStopsInput {
   timeline: JourneyTimeline;
   viewportHeight: number;
-  projectsTopPx: number;
   maxScrollPx: number;
 }
 
 /**
- * Builds the ordered controlled stops for the anchored Hero -> About ->
- * Skill Constellation stretch and the handoff boundary at the top of `#projects`.
+ * Builds the ordered controlled stops of the anchored stretch: Hero, About,
+ * Skill Constellation, then one stop at each Project Hold. The last stop is
+ * the handoff boundary to free scrolling below the Projects.
  */
 export function buildControlledStops({
   timeline,
   viewportHeight,
-  projectsTopPx,
   maxScrollPx,
 }: ControlledStopsInput): readonly ControlledStop[] {
   const vh = Math.max(viewportHeight, 1);
@@ -37,12 +61,17 @@ export function buildControlledStops({
   const skillsHold = timeline.holdById("hold-skills");
   const aboutStartScreens = aboutHold?.start ?? 2.5;
   const skillsStartScreens = skillsHold?.start ?? 6.0;
+  const projectStops = timeline.spans.flatMap((span): ControlledStop[] =>
+    span.kind === "hold" && span.waypoint === "projects"
+      ? [{ id: projectStopId(span.itemIndex ?? 0), targetPx: clampPx(holdScrollPx(span, vh)) }]
+      : [],
+  );
 
   return [
     { id: "home", targetPx: 0 },
     { id: "about", targetPx: clampPx(aboutStartScreens * vh) },
     { id: "skills", targetPx: clampPx(skillsStartScreens * vh) },
-    { id: "projects", targetPx: clampPx(projectsTopPx) },
+    ...projectStops,
   ];
 }
 
@@ -51,41 +80,51 @@ const ADJACENT_DURATIONS: Record<string, number> = {
   "about->home": 2.6,
   "about->skills": 3.6,
   "skills->about": 3.6,
-  "skills->projects": 1.4,
-  "projects->skills": 1.4,
+  "skills->projects-0": 1.4,
+  "projects-0->skills": 1.4,
 };
 
-const STOP_ORDER: readonly JourneyStopId[] = [
-  "home",
-  "about",
-  "skills",
-  "projects",
-  "astrophotos",
-  "contact",
-];
+/** The short Flight between two neighbouring Project stars, in seconds. */
+const PROJECT_TO_PROJECT_SEC = 1.2;
+
+const REGION_ORDER: readonly WaypointId[] = ["home", "about", "projects", "astrophotos", "contact"];
+
+/** Where a stop sits along the Journey, counting Skill Constellation and the Project stars as their own regions. */
+function regionRank(id: JourneyStopId): number {
+  if (id === "skills") return 1.5;
+  if (projectStopIndex(id) !== null) return REGION_ORDER.indexOf("projects");
+  return REGION_ORDER.indexOf(id as WaypointId);
+}
 
 /**
  * Flight duration in seconds between two Journey stops.
- * Adjacent stops in the anchored stretch use tuned Flight durations; direct
- * multi-stop jumps are capped in `[1.6s, 2.6s]`.
+ * Adjacent stops use tuned Flight durations (a short Flight between two
+ * neighbouring Project stars is 1.2 s); direct multi-stop jumps are capped in
+ * `[1.6s, 2.6s]`.
  */
 export function flightDurationSec(from: JourneyStopId, to: JourneyStopId): number {
-  if (from === to) return 0;
-  const pair = ADJACENT_DURATIONS[`${from}->${to}`];
+  const a = controlledStopFor(from) ?? from;
+  const b = controlledStopFor(to) ?? to;
+  if (a === b) return 0;
+  const pair = ADJACENT_DURATIONS[`${a}->${b}`];
   if (pair !== undefined) return pair;
 
-  const fromIdx = STOP_ORDER.indexOf(from);
-  const toIdx = STOP_ORDER.indexOf(to);
-  const span = Math.abs(toIdx - fromIdx);
+  const fromProject = projectStopIndex(a);
+  const toProject = projectStopIndex(b);
+  if (fromProject !== null && toProject !== null) {
+    return Math.abs(toProject - fromProject) === 1 ? PROJECT_TO_PROJECT_SEC : 1.6;
+  }
+
+  const span = Math.abs(regionRank(b) - regionRank(a));
   if (span <= 1) return 1.6;
-  if (span === 2) return 2.0;
+  if (span <= 2) return 2.0;
   return 2.4;
 }
 
 /** Settle cooldown after a Flight arrives, preventing same-direction trackpad inertia from skipping stops. */
 export const SETTLE_COOLDOWN_MS = 350;
 
-/** Pixel tolerance around the top of `#projects` for intercepting upward scroll back to Skill Constellation. */
+/** Pixel tolerance around the last controlled stop (the last Project Hold) for intercepting upward scroll. */
 export const PROJECTS_BOUNDARY_TOLERANCE_PX = 6;
 
 export type ScrollDirection = 1 | -1;
@@ -202,10 +241,10 @@ export function handleStepGesture(
 
   const state = settleIfElapsed(rawState, stops, nowMs);
   const lastIdx = stops.length - 1;
-  const projectsStop = stops[lastIdx];
+  const boundaryStop = stops[lastIdx];
 
-  // Free-scroll zone past the Projects boundary: normal scrolling owns the page.
-  if (!state.flight && scrollY > projectsStop.targetPx + PROJECTS_BOUNDARY_TOLERANCE_PX) {
+  // Free-scroll zone past the last Project Hold: normal scrolling owns the page.
+  if (!state.flight && scrollY > boundaryStop.targetPx + PROJECTS_BOUNDARY_TOLERANCE_PX) {
     return { action: "pass-through", state };
   }
 
@@ -451,7 +490,7 @@ export function shouldBypassStepScroll(input: BypassGuardInput): boolean {
 }
 
 /**
- * Resolves the active stop id (`home`, `about`, `skills`, `projects`,
+ * Resolves the active stop id (`home`, `about`, `skills`, `projects-<i>`,
  * `astrophotos`, `contact`) from the current scroll position and active Waypoint.
  */
 export function resolveActiveStop(
@@ -459,6 +498,13 @@ export function resolveActiveStop(
   scrollScreens: number,
   currentWaypointId: WaypointId,
 ): JourneyStopId {
+  if (currentWaypointId === "projects") {
+    const index = projectIndexAt(sampleTimeline(timeline, scrollScreens));
+    if (index !== null) return projectStopId(index);
+    const first = timeline.holdOf("projects", 0);
+    const projectHolds = timeline.spans.filter((s) => s.kind === "hold" && s.waypoint === "projects");
+    return projectStopId(first && scrollScreens <= first.start ? 0 : Math.max(projectHolds.length - 1, 0));
+  }
   if (currentWaypointId !== "about") {
     return currentWaypointId;
   }

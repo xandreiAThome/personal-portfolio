@@ -10,9 +10,11 @@ import {
   isAboutHold,
   isHoldAt,
   isSkillsHold,
+  projectHoldReadout,
   sampleTimeline,
 } from "@/lib/journey/timeline";
 import { WAYPOINTS, type WaypointId } from "@/lib/journey/waypoints";
+import { planetDistanceKm } from "@/lib/sky/layout";
 import { formatManilaTime } from "@/lib/sky/readout";
 
 const WAYPOINT_READOUT = Object.fromEntries(
@@ -29,11 +31,21 @@ interface DistanceReadoutProps {
 /**
  * Shows the real distance from Earth for the current Waypoint and counts live
  * during Flights. At the Home Sky it shows Manila local time; in Earth orbit
- * it shows "Earth orbit" beneath "36,000 km".
+ * it shows "Earth orbit" beneath "36,000 km"; at a Project Hold it shows the
+ * light-years to the Project's star, with the star's name beneath.
  */
 export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadoutProps) {
-  const { waypoints, current, skyTime, layout, activeAstrophoto, timeline, frame, sceneMode } =
-    useJourney();
+  const {
+    waypoints,
+    current,
+    skyTime,
+    layout,
+    activeAstrophoto,
+    timeline,
+    frame,
+    sceneMode,
+    projectStars,
+  } = useJourney();
   const valueRef = useRef<HTMLDivElement>(null);
   const subtextRef = useRef<HTMLDivElement>(null);
 
@@ -46,9 +58,14 @@ export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadou
 
   useEffect(() => {
     if (sceneMode !== "live") return;
-    const distances = layout
-      ? { moonDistanceKm: layout.moonDistanceKm, sunDistanceKm: layout.sunDistanceKm }
-      : undefined;
+    const distances = {
+      projectStars,
+      ...(layout && {
+        moonDistanceKm: layout.moonDistanceKm,
+        sunDistanceKm: layout.sunDistanceKm,
+        neptuneDistanceKm: planetDistanceKm(layout, "Neptune"),
+      }),
+    };
     const orbitText = formatFlightDistance(EARTH_ORBIT_DISTANCE_KM);
     const setSubtext = (text: string | null) => {
       const el = subtextRef.current;
@@ -68,6 +85,7 @@ export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadou
         if (frame.current.inAnchoredStretch) {
           const sample = sampleTimeline(timeline, frame.current.scrollScreens);
           const flightKm = flightDistanceKm(sample, distances);
+          const projectReadout = projectHoldReadout(sample, projectStars);
           if (flightKm !== null) {
             const text = formatFlightDistance(flightKm);
             if (valueEl.textContent !== text) valueEl.textContent = text;
@@ -83,6 +101,11 @@ export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadou
             const skillsText = readouts?.about ?? WAYPOINT_READOUT.about;
             if (valueEl.textContent !== skillsText) valueEl.textContent = skillsText;
             setSubtext(null);
+          } else if (projectReadout) {
+            if (valueEl.textContent !== projectReadout.distance) {
+              valueEl.textContent = projectReadout.distance;
+            }
+            setSubtext(projectReadout.star);
           }
         } else {
           if (valueEl.textContent !== staticText) valueEl.textContent = staticText;
@@ -93,7 +116,17 @@ export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadou
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [sceneMode, timeline, frame, layout, readouts, staticText, manilaLabel, waypoint?.sectionId]);
+  }, [
+    sceneMode,
+    timeline,
+    frame,
+    layout,
+    projectStars,
+    readouts,
+    staticText,
+    manilaLabel,
+    waypoint?.sectionId,
+  ]);
 
   if (!waypoint) return null;
 

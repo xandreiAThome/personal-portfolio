@@ -74,7 +74,7 @@ function rotateAround(v: Vec3, axis: Vec3, angle: number): Vec3 {
 }
 
 /** Orthogonalizes `hint` against `forward`, returning a unit `up` vector. */
-function orthogonalUp(forward: Vec3, hint: Vec3): Vec3 {
+export function orthogonalUp(forward: Vec3, hint: Vec3): Vec3 {
   const f = normalize(forward);
   let up = reject(hint, f);
   if (length(up) < 1e-3) up = reject([1, 0, 0], f);
@@ -138,7 +138,7 @@ export function applyAboutViewportFraming(
   };
 }
 
-interface PoseKey {
+export interface PoseKey {
   t: number;
   position: Vec3;
   target: Vec3;
@@ -239,7 +239,7 @@ function cubicSphere(p0: Vec3, m0: Vec3, p3: Vec3, m1: Vec3, t: number, h: numbe
   return slerpUnit(r0, r1, t);
 }
 
-interface PreparedKeys {
+export interface PreparedKeys {
   readonly keys: readonly PoseKey[];
   readonly dirs: readonly Vec3[];
   readonly dirTangents: readonly Vec3[];
@@ -247,7 +247,7 @@ interface PreparedKeys {
   readonly upTangents: readonly Vec3[];
 }
 
-function prepareKeys(keys: readonly PoseKey[]): PreparedKeys {
+export function prepareKeys(keys: readonly PoseKey[]): PreparedKeys {
   const dirs = keys.map((k) => normalize(sub(k.target, k.position)));
   const ups = keys.map((k) => normalize(k.up));
   const dirTangents = keys.map((_, idx) => sphericalKeyTangent(keys, dirs, idx));
@@ -256,7 +256,7 @@ function prepareKeys(keys: readonly PoseKey[]): PreparedKeys {
 }
 
 /** Interpolates a camera pose along sorted `PoseKey`s with smooth continuous turning and exact endpoints. */
-function interpolateKeys(prepared: PreparedKeys, s: number): CameraPose {
+export function interpolateKeys(prepared: PreparedKeys, s: number): CameraPose {
   const { keys, dirs, dirTangents, ups, upTangents } = prepared;
   const clamped = Math.min(Math.max(s, 0), 1);
   if (clamped <= keys[0].t) {

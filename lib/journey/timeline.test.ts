@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  anchoredStretchEnd,
   buildTimeline,
   EARTH_ORBIT_DISTANCE_KM,
   flightCaptionAt,
@@ -11,6 +12,8 @@ import {
   isHoldAt,
   isHomeToAboutFlight,
   isSkillsHold,
+  projectHoldReadout,
+  projectIndexAt,
   sampleTimeline,
   SUN_DISTANCE_KM,
 } from "./timeline";
@@ -127,6 +130,46 @@ describe("buildTimeline", () => {
     ]);
     // 6 Holds (6) + 1 orbit Flight (1.5) + 3 long Flights (7.5) + 1 short Flight (0.5) = 15.5 screens.
     expect(timeline.totalScreens).toBeCloseTo(15.5, 10);
+  });
+});
+
+describe("Project Holds", () => {
+  it("gives each Project its own Hold, in order, joined by short Flights of half a screen", () => {
+    const timeline = buildTimeline({ projectCount: 4, astrophotoCount: 0 });
+    const holds = [0, 1, 2, 3].map((i) => timeline.holdOf("projects", i)!);
+
+    expect(holds.map((hold) => hold.id)).toEqual([
+      "hold-projects-0",
+      "hold-projects-1",
+      "hold-projects-2",
+      "hold-projects-3",
+    ]);
+    // The long Flight from the Sun ends at the first Project Hold (7.0 + 2.5).
+    expect(holds[0].start).toBe(9.5);
+    for (let i = 1; i < holds.length; i++) {
+      expect(holds[i].start - holds[i - 1].end).toBe(0.5);
+    }
+  });
+
+  it("ends the anchored stretch with the last Project Hold", () => {
+    expect(anchoredStretchEnd(buildTimeline({ projectCount: 7, astrophotoCount: 3 }))).toBe(19.5);
+    expect(anchoredStretchEnd(buildTimeline({ projectCount: 2, astrophotoCount: 0 }))).toBe(12.0);
+  });
+
+  it("names the Project in view: at its Hold, and the nearer Project during a short Flight", () => {
+    const timeline = buildTimeline({ projectCount: 3, astrophotoCount: 0 });
+    const at = (screens: number) => projectIndexAt(sampleTimeline(timeline, screens));
+
+    expect(at(6.5)).toBeNull(); // Skill Constellation Hold
+    expect(at(8.0)).toBeNull(); // first half of the Flight from the Sun
+    expect(at(9.0)).toBe(0); // second half of the Flight from the Sun
+    expect(at(9.5)).toBe(0);
+    expect(at(10.6)).toBe(0); // short Flight 0 -> 1, first half
+    expect(at(10.9)).toBe(1); // short Flight 0 -> 1, second half
+    expect(at(11.5)).toBe(1);
+    expect(at(13.0)).toBe(2);
+    expect(at(14.5)).toBe(2); // first half of the Flight away from the last Project
+    expect(at(15.5)).toBeNull();
   });
 });
 
@@ -254,6 +297,77 @@ describe("flightDistanceKm", () => {
   });
 });
 
+describe("Project readout", () => {
+  const timeline = buildTimeline({ projectCount: 3, astrophotoCount: 0 });
+  const projectStars = [
+    { name: "Proxima Centauri", distance: 4.227 },
+    { name: "Barnard's Star", distance: 5.948 },
+    { name: "Sirius", distance: 8.601 },
+  ];
+  const sampleAt = (screens: number) => sampleTimeline(timeline, screens);
+
+  it("gives the light-years to the star of the Project at its Hold", () => {
+    expect(projectHoldReadout(sampleAt(9.5), projectStars)).toEqual({
+      distance: "4.2 light-years",
+      star: "Proxima Centauri",
+    });
+    expect(projectHoldReadout(sampleAt(11.9), projectStars)).toEqual({
+      distance: "5.9 light-years",
+      star: "Barnard's Star",
+    });
+    expect(projectHoldReadout(sampleAt(13.0), projectStars)).toEqual({
+      distance: "8.6 light-years",
+      star: "Sirius",
+    });
+  });
+
+  it("gives nothing outside the Project Holds", () => {
+    expect(projectHoldReadout(sampleAt(6.5), projectStars)).toBeNull();
+    expect(projectHoldReadout(sampleAt(10.7), projectStars)).toBeNull();
+  });
+
+  it("counts from the Sun out to the first star during the long Flight, and between stars during short Flights", () => {
+    const sunKm = 147_100_000;
+    const toStars = timeline.flightById("flight-about-to-projects")!;
+    const kmAt = (t: number) =>
+      flightDistanceKm(
+        { span: toStars, t, scrollScreens: toStars.start + t * toStars.length },
+        { sunDistanceKm: sunKm, projectStars },
+      )!;
+
+    expect(kmAt(0)).toBeCloseTo(sunKm, -3);
+    expect(formatFlightDistance(kmAt(1))).toBe("4.2 light-years");
+    let previous = 0;
+    for (let t = 0; t <= 1.0001; t += 0.05) {
+      const km = kmAt(Math.min(t, 1));
+      expect(km).toBeGreaterThanOrEqual(previous);
+      previous = km;
+    }
+
+    const between = timeline.flightById("flight-projects-0-to-projects-1")!;
+    const betweenAt = (t: number) =>
+      formatFlightDistance(
+        flightDistanceKm(
+          { span: between, t, scrollScreens: between.start + t * between.length },
+          { projectStars },
+        )!,
+      );
+    expect(betweenAt(0)).toBe("4.2 light-years");
+    expect(betweenAt(0.5)).toBe("5.1 light-years");
+    expect(betweenAt(1)).toBe("5.9 light-years");
+  });
+});
+
+describe("formatFlightDistance beyond the Solar System", () => {
+  it("switches to light-hours, light-days and light-years", () => {
+    // Neptune at 30 AU.
+    expect(formatFlightDistance(30 * SUN_DISTANCE_KM)).toBe("4.2 light-hours");
+    // Half a light-year.
+    expect(formatFlightDistance(4.730365236e12)).toBe("183 light-days");
+    expect(formatFlightDistance(4.227 * 9.4607304725808e12)).toBe("4.2 light-years");
+  });
+});
+
 describe("flightCaptionAt", () => {
   const timeline = buildTimeline({ projectCount: 7, astrophotoCount: 3 });
   const orbitFlight = timeline.flightById("flight-home-to-about")!;
@@ -318,5 +432,44 @@ describe("flightCaptionAt", () => {
       title: "The Solar System",
       detail: "8.5 light-minutes to the Sun",
     });
+  });
+});
+
+describe("flightCaptionAt among the nearby stars", () => {
+  const timeline = buildTimeline({ projectCount: 2, astrophotoCount: 0 });
+  const projectStars = [
+    { name: "Proxima Centauri", distance: 4.227 },
+    { name: "Barnard's Star", distance: 5.948 },
+  ];
+  const toStars = timeline.flightById("flight-about-to-projects")!;
+  const between = timeline.flightById("flight-projects-0-to-projects-1")!;
+  const at = (span: typeof toStars, t: number, neptuneDistanceKm?: number) =>
+    flightCaptionAt(
+      { span, t, scrollScreens: span.start + t * span.length },
+      { projectStars, neptuneDistanceKm },
+    );
+
+  it("passes Neptune, leaves the Solar System and names the first star on the Flight from the Sun", () => {
+    expect(at(toStars, 0.24, 29.6 * SUN_DISTANCE_KM)).toMatchObject({
+      title: "Past Neptune",
+      detail: "4.1 light-hours",
+    });
+    expect(at(toStars, 0.5)).toMatchObject({ title: "Leaving the Solar System", detail: "" });
+    expect(at(toStars, 0.7)).toMatchObject({
+      title: "The nearby stars",
+      detail: "4.2 light-years to Proxima Centauri",
+    });
+    expect(at(toStars, 0.7)!.opacity).toBeGreaterThan(0.8);
+    // Gone before the first Project's Plate arrives.
+    expect(at(toStars, 0.85)).toBeNull();
+  });
+
+  it("names the next star halfway along a short Flight between two Projects", () => {
+    expect(at(between, 0.5)).toMatchObject({ title: "Barnard's Star", detail: "5.9 light-years" });
+    expect(at(between, 0.05)).toBeNull();
+  });
+
+  it("shows no caption at a Project Hold", () => {
+    expect(flightCaptionAt(sampleTimeline(timeline, 9.8), { projectStars })).toBeNull();
   });
 });

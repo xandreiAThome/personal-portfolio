@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { projectSlug } from "./project-hash";
+import { buildTimeline, sampleTimeline } from "./journey/timeline";
+import { projectHashTarget, projectSlug } from "./project-hash";
 
 const slugs = ["pyscribe", "cosmic-portfolio"];
 
@@ -16,5 +17,26 @@ describe("projectSlug", () => {
 
   it("is null for a malformed percent-encoded hash instead of throwing", () => {
     expect(projectSlug("#project-%E0", slugs)).toBeNull();
+  });
+});
+
+describe("projectHashTarget", () => {
+  const ordered = ["betterallen", "grain-disease-vision-model", "lscs-website"];
+  const timeline = buildTimeline({ projectCount: ordered.length, astrophotoCount: 0 });
+
+  it("scrolls to a position inside the Hold of the Project that the hash names", () => {
+    for (const viewportHeight of [900, 844, 777]) {
+      ordered.forEach((slug, index) => {
+        const target = projectHashTarget(`#project-${slug}`, ordered, timeline, viewportHeight)!;
+        expect(target).toMatchObject({ slug, index });
+        const sample = sampleTimeline(timeline, target.scrollPx / viewportHeight);
+        expect(sample.span.id).toBe(`hold-projects-${index}`);
+      });
+    }
+  });
+
+  it("is null for a hash that names no known Project", () => {
+    expect(projectHashTarget("#project-unknown", ordered, timeline, 900)).toBeNull();
+    expect(projectHashTarget("#about", ordered, timeline, 900)).toBeNull();
   });
 });

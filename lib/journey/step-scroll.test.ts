@@ -4,6 +4,7 @@ import {
   buildControlledStops,
   canScrollInDirection,
   completeFlight,
+  controlledStopFor,
   createStepScrollState,
   flightDurationSec,
   flightEasing,
@@ -17,20 +18,34 @@ import {
 describe("step-scroll stops and flight durations", () => {
   const timeline = buildTimeline({ projectCount: 7, astrophotoCount: 3 });
 
-  it("orders Hero, About, Skill Constellation, and Projects stops at their exact scroll positions", () => {
+  it("orders Hero, About, Skill Constellation, and one stop per Project Hold at their exact scroll positions", () => {
     const stops = buildControlledStops({
       timeline,
       viewportHeight: 900,
-      projectsTopPx: 7200,
-      maxScrollPx: 12_000,
+      maxScrollPx: 30_000,
     });
 
     expect(stops).toEqual([
       { id: "home", targetPx: 0 },
       { id: "about", targetPx: 2250 }, // 2.5 * 900 (hold-about.start)
       { id: "skills", targetPx: 5400 }, // 6.0 * 900 (hold-skills.start)
-      { id: "projects", targetPx: 7200 },
+      { id: "projects-0", targetPx: 8550 }, // 9.5 * 900 (hold-projects-0.start)
+      { id: "projects-1", targetPx: 9900 }, // 11.0 * 900
+      { id: "projects-2", targetPx: 11250 },
+      { id: "projects-3", targetPx: 12600 },
+      { id: "projects-4", targetPx: 13950 },
+      { id: "projects-5", targetPx: 15300 },
+      { id: "projects-6", targetPx: 16650 }, // 18.5 * 900 (last Project Hold)
     ]);
+  });
+
+  it("maps the Projects Waypoint to the first Project and leaves the lower Waypoints free", () => {
+    expect(controlledStopFor("projects")).toBe("projects-0");
+    expect(controlledStopFor("projects-3")).toBe("projects-3");
+    expect(controlledStopFor("skills")).toBe("skills");
+    expect(controlledStopFor("home")).toBe("home");
+    expect(controlledStopFor("astrophotos")).toBeNull();
+    expect(controlledStopFor("contact")).toBeNull();
   });
 
   it("uses tuned durations for adjacent stops and caps direct multi-stop jumps", () => {
@@ -38,13 +53,20 @@ describe("step-scroll stops and flight durations", () => {
     expect(flightDurationSec("about", "home")).toBeCloseTo(2.6, 2);
     expect(flightDurationSec("about", "skills")).toBeCloseTo(3.6, 2);
     expect(flightDurationSec("skills", "about")).toBeCloseTo(3.6, 2);
+    expect(flightDurationSec("skills", "projects-0")).toBeCloseTo(1.4, 2);
+    expect(flightDurationSec("projects-0", "skills")).toBeCloseTo(1.4, 2);
     expect(flightDurationSec("skills", "projects")).toBeCloseTo(1.4, 2);
-    expect(flightDurationSec("projects", "skills")).toBeCloseTo(1.4, 2);
+    // A short Flight between two neighbouring Project stars.
+    expect(flightDurationSec("projects-2", "projects-3")).toBeCloseTo(1.2, 2);
+    expect(flightDurationSec("projects-3", "projects-2")).toBeCloseTo(1.2, 2);
 
     // Direct jumps stay capped between 1.6s and 2.6s.
     for (const [from, to] of [
       ["home", "projects"],
       ["projects", "home"],
+      ["home", "projects-6"],
+      ["projects-1", "projects-5"],
+      ["projects-6", "about"],
       ["home", "skills"],
       ["about", "projects"],
       ["home", "contact"],
@@ -62,11 +84,10 @@ describe("step-scroll state machine transitions", () => {
   const stops = buildControlledStops({
     timeline,
     viewportHeight: 900,
-    projectsTopPx: 7200,
-    maxScrollPx: 12_000,
+    maxScrollPx: 30_000,
   });
 
-  it("steps cleanly forward and backward across Hero -> About -> Skill Constellation -> Projects", () => {
+  it("steps cleanly forward and backward across Hero -> About -> Skill Constellation -> first Project", () => {
     let state = createStepScrollState();
 
     // Home -> About
@@ -95,13 +116,13 @@ describe("step-scroll state machine transitions", () => {
     const step3 = handleStepGesture(state, stops, { direction: 1, scrollY: 5400, nowMs: 8200 });
     expect(step3.action).toBe("fly");
     if (step3.action !== "fly") return;
-    expect(step3.toId).toBe("projects");
-    expect(step3.targetPx).toBe(7200);
+    expect(step3.toId).toBe("projects-0");
+    expect(step3.targetPx).toBe(8550);
     expect(step3.durationSec).toBeCloseTo(1.4, 2);
 
-    // Arrive at Projects, then step UP back to Skills
+    // Arrive at the first Project, then step UP back to Skills
     state = completeFlight(step3.state, stops, 9600);
-    const back1 = handleStepGesture(state, stops, { direction: -1, scrollY: 7200, nowMs: 9700 });
+    const back1 = handleStepGesture(state, stops, { direction: -1, scrollY: 8550, nowMs: 9700 });
     expect(back1.action).toBe("fly");
     if (back1.action !== "fly") return;
     expect(back1.toId).toBe("skills");
@@ -183,7 +204,7 @@ describe("step-scroll state machine transitions", () => {
     }
   });
 
-  it("also protects against same-direction inertia right after arriving at Projects", () => {
+  it("steps from star to star through the Project Holds, absorbing inertia after each arrival", () => {
     const start = handleStepGesture(createStepScrollState(2), stops, {
       direction: 1,
       scrollY: 5400,
@@ -192,22 +213,32 @@ describe("step-scroll state machine transitions", () => {
     expect(start.action).toBe("fly");
     if (start.action !== "fly") return;
 
-    const arrivedAtProjects = completeFlight(start.state, stops, 2400);
-    // 100ms after landing at #projects, leftover trackpad momentum is absorbed.
-    const inertia = handleStepGesture(arrivedAtProjects, stops, {
+    const arrivedAtFirst = completeFlight(start.state, stops, 2400);
+    // 100ms after landing at the first Project, leftover trackpad momentum is absorbed.
+    const inertia = handleStepGesture(arrivedAtFirst, stops, {
       direction: 1,
-      scrollY: 7200,
+      scrollY: 8550,
       nowMs: 2500,
     });
     expect(inertia.action).toBe("ignore");
 
-    // Once cooldown clears, scrolling down passes through to free scroll.
-    const freeDown = handleStepGesture(arrivedAtProjects, stops, {
+    // Once cooldown clears, scrolling down flies the short Flight to the next star.
+    const next = handleStepGesture(arrivedAtFirst, stops, {
       direction: 1,
-      scrollY: 7200,
+      scrollY: 8550,
       nowMs: 2800,
     });
-    expect(freeDown.action).toBe("pass-through");
+    expect(next.action).toBe("fly");
+    if (next.action !== "fly") return;
+    expect(next.toId).toBe("projects-1");
+    expect(next.targetPx).toBe(9900);
+    expect(next.durationSec).toBeCloseTo(1.2, 2);
+
+    // At the last Project, scrolling down passes through to free scroll.
+    const atLast = createStepScrollState(stops.length - 1);
+    expect(
+      handleStepGesture(atLast, stops, { direction: 1, scrollY: 16650, nowMs: 5000 }).action,
+    ).toBe("pass-through");
   });
 
   it("reverses smoothly back to the origin stop when scrolling in the opposite direction mid-flight", () => {
@@ -259,22 +290,22 @@ describe("step-scroll state machine transitions", () => {
     if (inFlight.action !== "fly") return;
 
     const directJump = requestDirectFlight(inFlight.state, stops, {
-      targetId: "projects",
+      targetId: "projects-0",
       scrollY: 1100,
       nowMs: 1800,
     });
     expect(directJump).not.toBeNull();
-    expect(directJump!.targetPx).toBe(7200);
+    expect(directJump!.targetPx).toBe(8550);
     expect(directJump!.durationSec).toBeGreaterThanOrEqual(1.6);
     expect(directJump!.durationSec).toBeLessThanOrEqual(2.6);
     expect(directJump!.state.flight?.direct).toBe(true);
-    expect(directJump!.state.flight?.toId).toBe("projects");
+    expect(directJump!.state.flight?.toId).toBe("projects-0");
 
     // During settle cooldown after arriving at Projects, clicking Skill Constellation works immediately.
     const arrived = completeFlight(directJump!.state, stops, 4200);
     const jumpToSkills = requestDirectFlight(arrived, stops, {
       targetId: "skills",
-      scrollY: 7200,
+      scrollY: 8550,
       nowMs: 4250,
     });
     expect(jumpToSkills).not.toBeNull();
@@ -282,28 +313,28 @@ describe("step-scroll state machine transitions", () => {
     expect(jumpToSkills!.durationSec).toBeCloseTo(1.4, 2);
   });
 
-  it("releases into free scroll below Projects and intercepts upward scroll at the top of #projects", () => {
+  it("releases into free scroll below the last Project and intercepts upward scroll at its Hold", () => {
     let state = createStepScrollState(3);
-    // Scrolled into Projects (well past projectsTop + 6): both up and down pass through.
-    state = syncStopFromScroll(state, stops, 7800, 1000);
+    // Scrolled past the last Project Hold (well past its stop + 6): both up and down pass through.
+    state = syncStopFromScroll(state, stops, 17400, 1000);
     expect(
-      handleStepGesture(state, stops, { direction: 1, scrollY: 7800, nowMs: 1100 }).action,
+      handleStepGesture(state, stops, { direction: 1, scrollY: 17400, nowMs: 1100 }).action,
     ).toBe("pass-through");
     expect(
-      handleStepGesture(state, stops, { direction: -1, scrollY: 7800, nowMs: 1200 }).action,
+      handleStepGesture(state, stops, { direction: -1, scrollY: 17400, nowMs: 1200 }).action,
     ).toBe("pass-through");
 
-    // Back at the top edge of #projects (scrollY = projectsTop + 6): scrolling UP intercepts to Skill Constellation.
-    const backUp = handleStepGesture(state, stops, { direction: -1, scrollY: 7206, nowMs: 1300 });
+    // Back at the last Project Hold (stop + 6): scrolling UP flies to the Project before it.
+    const backUp = handleStepGesture(state, stops, { direction: -1, scrollY: 16656, nowMs: 1300 });
     expect(backUp.action).toBe("fly");
     if (backUp.action !== "fly") return;
-    expect(backUp.toId).toBe("skills");
-    expect(backUp.targetPx).toBe(5400);
+    expect(backUp.toId).toBe("projects-5");
+    expect(backUp.targetPx).toBe(15300);
 
-    // At projectsTop + 7 (just outside tolerance): still free scroll.
+    // At stop + 7 (just outside tolerance): still free scroll.
     const outsideEdge = handleStepGesture(state, stops, {
       direction: -1,
-      scrollY: 7207,
+      scrollY: 16657,
       nowMs: 1300,
     });
     expect(outsideEdge.action).toBe("pass-through");
@@ -462,8 +493,13 @@ describe("step-scroll pass-through guards and active stop resolution", () => {
     expect(resolveActiveStop(timeline, 5.0, "about")).toBe("skills");
     expect(resolveActiveStop(timeline, 6.0, "about")).toBe("skills");
     expect(resolveActiveStop(timeline, 7.0, "about")).toBe("skills");
-    // Once Projects / Astrophotos / Contact take over:
-    expect(resolveActiveStop(timeline, 8.5, "projects")).toBe("projects");
+    // The Project in view: the second half of the Flight from the Sun, each Hold, and the nearer star on short Flights.
+    expect(resolveActiveStop(timeline, 8.5, "projects")).toBe("projects-0");
+    expect(resolveActiveStop(timeline, 9.5, "projects")).toBe("projects-0");
+    expect(resolveActiveStop(timeline, 10.6, "projects")).toBe("projects-0");
+    expect(resolveActiveStop(timeline, 10.9, "projects")).toBe("projects-1");
+    expect(resolveActiveStop(timeline, 18.5, "projects")).toBe("projects-6");
+    // Once Astrophotos / Contact take over:
     expect(resolveActiveStop(timeline, 22.0, "astrophotos")).toBe("astrophotos");
     expect(resolveActiveStop(timeline, 28.5, "contact")).toBe("contact");
   });

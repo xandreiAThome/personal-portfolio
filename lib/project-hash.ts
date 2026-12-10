@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
+import { holdScrollPx, type JourneyTimeline } from "@/lib/journey/timeline";
 
 const PREFIX = "#project-";
 
@@ -24,6 +25,27 @@ export function projectSlug(hash: string, slugs: readonly string[]): string | nu
     return null;
   }
   return slugs.includes(slug) ? slug : null;
+}
+
+/**
+ * Where a `#project-<slug>` hash takes the visitor: the Project, its index in
+ * `order`, and the scroll position of its Hold, in CSS pixels. Null when the
+ * hash names no known Project.
+ *
+ * @param slugs The Project slugs, in `order`.
+ */
+export function projectHashTarget(
+  hash: string,
+  slugs: readonly string[],
+  timeline: JourneyTimeline,
+  viewportHeight: number,
+): { slug: string; index: number; scrollPx: number } | null {
+  const slug = projectSlug(hash, slugs);
+  if (slug === null) return null;
+  const index = slugs.indexOf(slug);
+  const hold = timeline.holdOf("projects", index);
+  if (!hold) return null;
+  return { slug, index, scrollPx: holdScrollPx(hold, viewportHeight) };
 }
 
 /**

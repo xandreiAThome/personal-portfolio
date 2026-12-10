@@ -9,6 +9,7 @@ import {
   objectCssMatrix,
   plateBasis,
   plateWorldScale,
+  projectPlateState,
 } from "./plate";
 
 describe("plateWorldScale", () => {
@@ -123,5 +124,47 @@ describe("Plate Hold and Flight motion states", () => {
       opacity: 0,
       faceWeight: 0,
     });
+  });
+});
+
+describe("Project Plate motion states", () => {
+  const timeline = buildTimeline({ projectCount: 3, astrophotoCount: 0 });
+  const toStars = timeline.flightById("flight-about-to-projects")!;
+  const between = timeline.flightById("flight-projects-0-to-projects-1")!;
+  const leaving = timeline.flightById("flight-projects-to-contact")!;
+  const at = (screens: number, index: number) => projectPlateState(sampleTimeline(timeline, screens), index);
+
+  it("faces the visitor at full opacity throughout its own Hold only", () => {
+    const hold1 = timeline.holdOf("projects", 1)!;
+    for (const t of [0, 0.5, 0.95]) {
+      expect(at(hold1.start + t, 1)).toEqual({ opacity: 1, faceWeight: 1 });
+      expect(at(hold1.start + t, 0)).toEqual({ opacity: 0, faceWeight: 0 });
+      expect(at(hold1.start + t, 2)).toEqual({ opacity: 0, faceWeight: 0 });
+    }
+  });
+
+  it("arrives at the end of the Flight from the Sun and stays hidden at the Skill Constellation", () => {
+    expect(at(6.5, 0)).toEqual({ opacity: 0, faceWeight: 0 });
+    expect(at(toStars.start + 0.3 * toStars.length, 0)).toEqual({ opacity: 0, faceWeight: 0 });
+    const arriving = at(toStars.start + 0.85 * toStars.length, 0);
+    expect(arriving.opacity).toBeGreaterThan(0);
+    expect(arriving.opacity).toBeLessThan(1);
+    expect(arriving.faceWeight).toBeLessThan(1);
+  });
+
+  it("passes the visitor on a short Flight: the old Plate tilts away while the next one turns in", () => {
+    const early = between.start + 0.15 * between.length;
+    expect(at(early, 0).opacity).toBeGreaterThan(0);
+    expect(at(early, 0).faceWeight).toBeLessThan(1);
+    expect(at(early, 1)).toEqual({ opacity: 0, faceWeight: 0 });
+
+    const late = between.start + 0.85 * between.length;
+    expect(at(late, 0)).toEqual({ opacity: 0, faceWeight: 0 });
+    expect(at(late, 1).opacity).toBeGreaterThan(0);
+  });
+
+  it("fades the last Plate out as the Journey leaves the nearby stars", () => {
+    expect(at(leaving.start + 0.05 * leaving.length, 2).opacity).toBeGreaterThan(0);
+    expect(at(leaving.start + 0.5 * leaving.length, 2)).toEqual({ opacity: 0, faceWeight: 0 });
   });
 });

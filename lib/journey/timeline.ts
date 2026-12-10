@@ -1,4 +1,5 @@
 import { AU_KM } from "@/lib/sky/layout";
+import { lightYears } from "@/lib/sky/readout";
 import type { WaypointId } from "./waypoints";
 
 /** Scroll lengths, in screen heights, from the Journey spec. */
@@ -117,7 +118,7 @@ export function buildTimeline({ projectCount, astrophotoCount }: TimelineCounts)
 
   // 2. Flight to nearby stars -> Project Holds & short Flights
   const projects = Math.max(projectCount, 1);
-  pushFlight("about", "projects", TIMELINE_LENGTHS.longFlight);
+  pushFlight("about", "projects", TIMELINE_LENGTHS.longFlight, undefined, 0);
   for (let i = 0; i < projects; i++) {
     if (i > 0) pushFlight("projects", "projects", TIMELINE_LENGTHS.shortFlight, i - 1, i);
     pushHold("projects", i);
@@ -125,14 +126,14 @@ export function buildTimeline({ projectCount, astrophotoCount }: TimelineCounts)
 
   // 3. Optional Astrophotos Holds & short Flights
   if (astrophotoCount > 0) {
-    pushFlight("projects", "astrophotos", TIMELINE_LENGTHS.longFlight);
+    pushFlight("projects", "astrophotos", TIMELINE_LENGTHS.longFlight, projects - 1);
     for (let i = 0; i < astrophotoCount; i++) {
       if (i > 0) pushFlight("astrophotos", "astrophotos", TIMELINE_LENGTHS.shortFlight, i - 1, i);
       pushHold("astrophotos", i);
     }
     pushFlight("astrophotos", "contact", TIMELINE_LENGTHS.longFlight);
   } else {
-    pushFlight("projects", "contact", TIMELINE_LENGTHS.longFlight);
+    pushFlight("projects", "contact", TIMELINE_LENGTHS.longFlight, projects - 1);
   }
 
   // 4. Contact Hold
@@ -155,6 +156,25 @@ export function buildTimeline({ projectCount, astrophotoCount }: TimelineCounts)
       ),
     flightById: (id) => spans.find((s): s is FlightSpan => s.kind === "flight" && s.id === id),
   };
+}
+
+/**
+ * The scroll position, in CSS pixels, where the camera arrives at `hold`.
+ * Rounded up, so the position is always inside the Hold and never in the
+ * Flight before it.
+ */
+export function holdScrollPx(hold: HoldSpan, viewportHeight: number): number {
+  return Math.ceil(hold.start * Math.max(viewportHeight, 1) - 1e-6);
+}
+
+/**
+ * Where the anchored stretch ends, in screen heights: the end of the last
+ * Project Hold. Past it, the Astrophotos and Contact Sections still scroll
+ * freely until they move onto the timeline too.
+ */
+export function anchoredStretchEnd(timeline: JourneyTimeline): number {
+  const projectHolds = timeline.spans.filter((s) => s.kind === "hold" && s.waypoint === "projects");
+  return projectHolds.at(-1)?.end ?? timeline.holdById("hold-skills")?.end ?? 7.0;
 }
 
 export interface TimelineSample {
@@ -197,6 +217,48 @@ export function isEarthToSunFlight(sample: TimelineSample): boolean {
   return isHomeToAboutFlight(sample) || isAboutToSkillsFlight(sample);
 }
 
+/** True when `sample` is inside the long Flight from the Sun to the first Project star (`flight-about-to-projects`). */
+export function isAboutToProjectsFlight(sample: TimelineSample): boolean {
+  return sample.span.kind === "flight" && sample.span.id === "flight-about-to-projects";
+}
+
+/** The index of the Project whose Hold holds `sample`, or `null` outside the Project Holds. */
+export function projectHoldIndex(sample: TimelineSample): number | null {
+  const { span } = sample;
+  if (span.kind !== "hold" || span.waypoint !== "projects") return null;
+  return span.itemIndex ?? 0;
+}
+
+/** True when `sample` is inside a short Flight between two Project stars. */
+export function isProjectToProjectFlight(sample: TimelineSample): boolean {
+  return sample.span.kind === "flight" && sample.span.from === "projects" && sample.span.to === "projects";
+}
+
+/** True when `sample` is inside the long Flight that leaves the last Project star. */
+export function isLeavingProjectsFlight(sample: TimelineSample): boolean {
+  return sample.span.kind === "flight" && sample.span.from === "projects" && sample.span.to !== "projects";
+}
+
+/**
+ * The index of the Project in view at `sample`: the Project of the Hold, or
+ * the nearer Project during a Flight to, between or away from the Project
+ * stars. `null` when no Project is in view.
+ */
+export function projectIndexAt(sample: TimelineSample): number | null {
+  const hold = projectHoldIndex(sample);
+  if (hold !== null) return hold;
+  const { span, t } = sample;
+  if (span.kind !== "flight") return null;
+  if (isAboutToProjectsFlight(sample)) return t >= 0.5 ? 0 : null;
+  if (isProjectToProjectFlight(sample)) {
+    return t < 0.5 ? (span.fromItemIndex ?? 0) : (span.toItemIndex ?? 0);
+  }
+  if (isLeavingProjectsFlight(sample)) {
+    return t < 0.5 ? (span.fromItemIndex ?? 0) : null;
+  }
+  return null;
+}
+
 /** Evaluates which Hold or Flight is active at a scroll position in screen heights. */
 export function sampleTimeline(timeline: JourneyTimeline, scrollScreens: number): TimelineSample {
   const clamped = Math.min(Math.max(scrollScreens, 0), timeline.totalScreens);
@@ -219,6 +281,26 @@ export const SUN_DISTANCE_KM = AU_KM;
 /** Average Earth–Moon distance in kilometers. */
 export const MEAN_MOON_DISTANCE_KM = 384_400;
 const KM_PER_LIGHT_SECOND = 299_792.458;
+/** 1 light-year (Julian year) in kilometers. */
+export const KM_PER_LIGHT_YEAR = KM_PER_LIGHT_SECOND * 86_400 * 365.25;
+/** A typical Earth–Neptune distance (30 AU), used when the live distance is unknown. */
+const MEAN_NEPTUNE_DISTANCE_KM = 30 * AU_KM;
+
+/** The star of a Project, as the readout and the Flight captions need it. */
+export interface ProjectStarDistance {
+  name: string;
+  /** The distance from Earth, in light-years. */
+  distance: number;
+}
+
+/** Live distances that the readout and the Flight captions count between. */
+export interface FlightDistanceOptions {
+  moonDistanceKm?: number;
+  sunDistanceKm?: number;
+  neptuneDistanceKm?: number;
+  /** The star of each Project, in `order`. */
+  projectStars?: readonly ProjectStarDistance[];
+}
 
 /** Linear ramp: 0 before `a`, 1 after `b`. */
 export function ramp(x: number, a: number, b: number) {
@@ -258,7 +340,7 @@ function logInterpolate(t: number, stops: readonly (readonly [number, number])[]
  */
 export function flightDistanceKm(
   sample: TimelineSample,
-  options?: { moonDistanceKm?: number; sunDistanceKm?: number },
+  options?: FlightDistanceOptions,
 ): number | null {
   const clamped = Math.min(Math.max(sample.t, 0), 1);
 
@@ -289,16 +371,66 @@ export function flightDistanceKm(
     ]);
   }
 
+  const starKm = (index: number | undefined) => {
+    const star = options?.projectStars?.[index ?? 0];
+    return star ? star.distance * KM_PER_LIGHT_YEAR : null;
+  };
+
+  if (isAboutToProjectsFlight(sample) && sample.span.kind === "flight") {
+    const sunKm = options?.sunDistanceKm ?? SUN_DISTANCE_KM;
+    const firstKm = starKm(sample.span.toItemIndex);
+    if (firstKm === null) return null;
+    if (clamped <= 0) return sunKm;
+    if (clamped >= 1) return firstKm;
+    const neptuneKm = options?.neptuneDistanceKm ?? MEAN_NEPTUNE_DISTANCE_KM;
+    return logInterpolate(clamped, [
+      [0, sunKm],
+      [0.2, Math.max(neptuneKm, sunKm)],
+      [0.55, Math.min(KM_PER_LIGHT_YEAR, firstKm)],
+      [1, firstKm],
+    ]);
+  }
+
+  if (isProjectToProjectFlight(sample) && sample.span.kind === "flight") {
+    const fromKm = starKm(sample.span.fromItemIndex);
+    const toKm = starKm(sample.span.toItemIndex);
+    if (fromKm === null || toKm === null) return null;
+    return fromKm + (toKm - fromKm) * clamped;
+  }
+
   return null;
 }
 
-/** Formats a distance in km as "0 km", "384,400 km", "1.3 light-seconds", or "8.3 light-minutes". */
+/**
+ * The readout at a Project Hold: the light-years to the Project's star, such
+ * as "4.2 light-years", and the star's name. `null` outside the Project Holds.
+ */
+export function projectHoldReadout(
+  sample: TimelineSample,
+  projectStars: readonly ProjectStarDistance[],
+): { distance: string; star: string } | null {
+  const index = projectHoldIndex(sample);
+  const star = index === null ? undefined : projectStars[index];
+  if (!star) return null;
+  return { distance: lightYears(star.distance), star: star.name };
+}
+
+/**
+ * Formats a distance in km as "0 km", "384,400 km", "1.3 light-seconds",
+ * "8.3 light-minutes", "4.2 light-hours", "183 light-days" or "4.2 light-years".
+ */
 export function formatFlightDistance(km: number): string {
   if (km < 1) return "0 km";
   if (km < 1_000_000) return `${Math.round(km).toLocaleString("en-US")} km`;
   const ls = km / KM_PER_LIGHT_SECOND;
   if (ls < 60) return `${ls.toFixed(1)} light-seconds`;
-  return `${(ls / 60).toFixed(1)} light-minutes`;
+  const minutes = ls / 60;
+  if (minutes < 60) return `${minutes.toFixed(1)} light-minutes`;
+  const hours = minutes / 60;
+  if (hours < 24) return `${hours.toFixed(1)} light-hours`;
+  const days = hours / 24;
+  if (days < 365.25) return `${Math.round(days).toLocaleString("en-US")} light-days`;
+  return lightYears(km / KM_PER_LIGHT_YEAR);
 }
 
 export interface FlightCaption {
@@ -313,7 +445,7 @@ export interface FlightCaption {
  */
 export function flightCaptionAt(
   sample: TimelineSample,
-  options?: { moonDistanceKm?: number; sunDistanceKm?: number },
+  options?: FlightDistanceOptions,
 ): FlightCaption | null {
   if (isHomeToAboutFlight(sample)) {
     const captions: readonly {
@@ -377,5 +509,40 @@ export function flightCaptionAt(
     return null;
   }
 
+  if (isAboutToProjectsFlight(sample) && sample.span.kind === "flight") {
+    const neptuneKm = options?.neptuneDistanceKm ?? MEAN_NEPTUNE_DISTANCE_KM;
+    const neptuneLightHours = (neptuneKm / KM_PER_LIGHT_SECOND / 3600).toFixed(1);
+    const firstStar = options?.projectStars?.[sample.span.toItemIndex ?? 0];
+    return firstCaption(sample.t, [
+      { range: [0.13, 0.18, 0.27, 0.33], title: "Past Neptune", detail: `${neptuneLightHours} light-hours` },
+      { range: [0.42, 0.47, 0.57, 0.62], title: "Leaving the Solar System", detail: "" },
+      {
+        range: [0.6, 0.66, 0.74, 0.8],
+        title: "The nearby stars",
+        detail: firstStar ? `${lightYears(firstStar.distance)} to ${firstStar.name}` : "",
+      },
+    ]);
+  }
+
+  if (isProjectToProjectFlight(sample) && sample.span.kind === "flight") {
+    const nextStar = options?.projectStars?.[sample.span.toItemIndex ?? 0];
+    if (!nextStar) return null;
+    return firstCaption(sample.t, [
+      { range: [0.3, 0.4, 0.6, 0.7], title: nextStar.name, detail: lightYears(nextStar.distance) },
+    ]);
+  }
+
+  return null;
+}
+
+/** The first caption whose fade window is open at `t`, with its opacity. */
+function firstCaption(
+  t: number,
+  captions: readonly { range: readonly [number, number, number, number]; title: string; detail: string }[],
+): FlightCaption | null {
+  for (const caption of captions) {
+    const opacity = window4(t, ...caption.range);
+    if (opacity > 0.005) return { title: caption.title, detail: caption.detail, opacity };
+  }
   return null;
 }

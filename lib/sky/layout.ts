@@ -31,6 +31,20 @@ export function nearbyStarDistance(lightYears: number) {
   return 600 + 60 * lightYears;
 }
 
+/** A nearby star's scene position: its true direction from Earth, at a compressed distance. */
+export function nearbyStarPosition(
+  layout: Pick<SceneLayout, "direction">,
+  star: SkyPosition & { distance: number },
+): Vec3 {
+  return scale(layout.direction(star), nearbyStarDistance(star.distance));
+}
+
+/** The real distance from Earth to a planet at the moment of `layout`, in kilometers. */
+export function planetDistanceKm(layout: Pick<SceneLayout, "planets">, name: PlanetName): number | undefined {
+  const planet = layout.planets.find((p) => p.name === name);
+  return planet ? (length(planet.position) / SCALE.au) * AU_KM : undefined;
+}
+
 /** Where an Astrophoto object with an unknown distance is drawn, in scene units. */
 const UNKNOWN_DEEP_SKY_DISTANCE = 3000;
 
