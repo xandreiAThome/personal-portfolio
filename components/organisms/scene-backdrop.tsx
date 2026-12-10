@@ -1,20 +1,104 @@
 "use client";
 
+import { Component, useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
+import Image from "next/image";
 import type { JourneySceneProps } from "@/components/organisms/journey-scene";
+import { useReducedMotion, useWebGL } from "@/lib/browser-support";
+import { sceneMode } from "@/lib/scene-mode";
+import { cn } from "@/lib/utils";
 
-// The scene needs WebGL, so it renders only in the browser.
+// The scene needs WebGL, so it renders only in the browser. Its code and the
+// sky data download only when `SceneBackdrop` first renders it.
 const JourneyScene = dynamic(() => import("@/components/organisms/journey-scene"), {
   ssr: false,
 });
 
-/** The 3D scene, fixed behind the whole page. */
+/**
+ * A picture of the live scene: the Home Sky above Manila at
+ * `?sky-time=2026-12-10T14:00:00Z`, at full quality, 1920 × 1080. To make it
+ * again, open that URL, hide everything but the canvas and its labels (also
+ * the dimming layer below), take a screenshot, and save it as WebP.
+ */
+const FALLBACK_IMAGE = "/scene-fallback.webp";
+
+/**
+ * The 3D scene, fixed behind the whole page. The HTML shows at once. The
+ * scene loads after the first paint and fades in when it is ready. Without
+ * WebGL, with reduced motion, or when the scene breaks, a static image of the
+ * scene shows instead, and the camera never flies.
+ */
 export function SceneBackdrop(props: JourneySceneProps) {
+  const webgl = useWebGL();
+  const reducedMotion = useReducedMotion();
+  const [failed, setFailed] = useState(false);
+  const [painted, setPainted] = useState(false);
+  const [ready, setReady] = useState(false);
+  const mode = sceneMode({ webgl, reducedMotion, failed });
+
+  // Wait until the browser has painted the page and is idle, so the scene
+  // does not hold back the first paint.
+  useEffect(() => {
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(() => setPainted(true), { timeout: 1500 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(() => setPainted(true), 200);
+    return () => window.clearTimeout(id);
+  }, []);
+
   return (
     <div className="fixed inset-0 z-0 pointer-events-none" aria-hidden="true">
-      <JourneyScene {...props} />
+      {mode === "static" && <StaticScene />}
+      {mode === "live" && painted && (
+        <div
+          className={cn(
+            "absolute inset-0 transition-opacity duration-1000 ease-out",
+            ready ? "opacity-100" : "opacity-0",
+          )}
+        >
+          <SceneErrorBoundary onError={() => setFailed(true)}>
+            <JourneyScene {...props} onReady={() => setReady(true)} onFail={() => setFailed(true)} />
+          </SceneErrorBoundary>
+        </div>
+      )}
       {/* Dims the scene a little, so the HTML on top stays readable. */}
       <div className="absolute inset-0 bg-background/40" />
     </div>
   );
+}
+
+function StaticScene() {
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <Image
+      src={FALLBACK_IMAGE}
+      alt=""
+      fill
+      sizes="100vw"
+      quality={70}
+      onLoad={() => setLoaded(true)}
+      className={cn(
+        "object-cover transition-opacity duration-700",
+        loaded ? "opacity-100" : "opacity-0",
+      )}
+    />
+  );
+}
+
+/** Shows nothing and reports the error when the scene throws, for example when a shader fails. */
+class SceneErrorBoundary extends Component<{ onError: () => void; children: ReactNode }> {
+  state = { broken: false };
+
+  static getDerivedStateFromError() {
+    return { broken: true };
+  }
+
+  componentDidCatch() {
+    this.props.onError();
+  }
+
+  render() {
+    return this.state.broken ? null : this.props.children;
+  }
 }

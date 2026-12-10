@@ -38,8 +38,8 @@ export const MILKY_WAY_LABELS: SceneLabel[] = [
  * direction of the galactic center (Sagittarius A*), about 26,000
  * light-years from the Sun. A marker shows where the Sun is.
  */
-export function MilkyWay({ layout }: { layout: SceneLayout }) {
-  const points = useMemo(() => galaxyPoints(), []);
+export function MilkyWay({ layout, particleShare }: { layout: SceneLayout; particleShare: number }) {
+  const points = useMemo(() => galaxyPoints(particleShare), [particleShare]);
 
   // Local frame: +x from the Sun toward the center, +y toward the north
   // galactic pole. The center is at the local origin, so the Sun is at
@@ -79,11 +79,17 @@ function gaussian(random: () => number) {
   return Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
 }
 
-function galaxyPoints() {
+/**
+ * The particles of the galaxy. At a lower quality, `share` of them, each one
+ * brighter, so the galaxy keeps its brightness.
+ */
+function galaxyPoints(share: number) {
   const random = seededRandom(7);
   const points: StarPoint[] = [];
+  const count = Math.round(POINTS * share);
+  const gain = POINTS / count;
 
-  for (let i = 0; i < POINTS; i++) {
+  for (let i = 0; i < count; i++) {
     const kind = random();
     let x: number;
     let y: number;
@@ -125,7 +131,7 @@ function galaxyPoints() {
       size = 70 + random() * 60;
     }
 
-    points.push({ position: [x, y, z], color, size });
+    points.push({ position: [x, y, z], color: [color[0] * gain, color[1] * gain, color[2] * gain], size });
   }
   return starPointData(points);
 }
