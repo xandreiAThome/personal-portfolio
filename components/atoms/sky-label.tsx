@@ -13,7 +13,7 @@ export function SkyLabel({ children, offset = 0, strong = false }: SkyLabelProps
   return (
     <span
       className={cn(
-        "data-label block whitespace-nowrap select-none pointer-events-none",
+        "data-label block whitespace-nowrap select-none pointer-events-none [text-shadow:0_1px_12px_rgb(5_6_12/0.95),0_0_6px_rgb(5_6_12/0.9)]",
         strong ? "text-foreground" : "text-[10px] text-muted-foreground",
       )}
       style={{ transform: `translateY(${offset}px)` }}

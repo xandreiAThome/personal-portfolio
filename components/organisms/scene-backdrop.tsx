@@ -1,6 +1,6 @@
 "use client";
 
-import { Component, useEffect, useState, type ReactNode } from "react";
+import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import type { JourneySceneProps } from "@/components/organisms/journey-scene";
@@ -17,15 +17,15 @@ const JourneyScene = dynamic(() => import("@/components/organisms/journey-scene"
 const FALLBACK_IMAGE = "/scene-fallback.webp";
 
 /**
- * The 3D scene, fixed behind the whole page. The HTML shows at once. The
- * scene loads after the first paint and fades in when it is ready. Without
- * WebGL, with reduced motion, or when the scene breaks, a static image of the
- * scene shows instead, and the camera never flies.
+ * The 3D scene, fixed behind the whole page. The HTML Hero shows at once. The
+ * scene loads after the first paint and fades in when it is ready. The 40%
+ * dark dim layer is removed for the anchored Hero -> About stretch and fades
+ * back in below About for Projects, Astrophotos, and Contact.
  */
 export function SceneBackdrop(props: JourneySceneProps) {
-  const { sceneMode: mode, reportSceneFailure } = useJourney();
+  const { sceneMode: mode, sceneReady, markSceneReady, reportSceneFailure, frame } = useJourney();
   const [painted, setPainted] = useState(false);
-  const [ready, setReady] = useState(false);
+  const dimRef = useRef<HTMLDivElement>(null);
 
   // Wait until the browser has painted the page and is idle, so the scene
   // does not hold back the first paint.
@@ -38,6 +38,21 @@ export function SceneBackdrop(props: JourneySceneProps) {
     return () => window.clearTimeout(id);
   }, []);
 
+  // Sync the 40% dark dim layer opacity with scroll without React re-renders:
+  // 0% from Hero through About Hold in live mode, ramping to 100% as Projects enters.
+  useEffect(() => {
+    let raf = 0;
+    const tick = () => {
+      if (dimRef.current) {
+        const opacity = mode === "live" ? frame.current.dimWeight : 1;
+        dimRef.current.style.opacity = opacity.toFixed(3);
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [mode, frame]);
+
   return (
     <div className="fixed inset-0 z-0 pointer-events-none" aria-hidden="true">
       {mode === "static" && <StaticScene />}
@@ -45,16 +60,20 @@ export function SceneBackdrop(props: JourneySceneProps) {
         <div
           className={cn(
             "absolute inset-0 transition-opacity duration-1000 ease-out",
-            ready ? "opacity-100" : "opacity-0",
+            sceneReady ? "opacity-100" : "opacity-0",
           )}
         >
           <SceneErrorBoundary onError={reportSceneFailure}>
-            <JourneyScene {...props} onReady={() => setReady(true)} onFail={reportSceneFailure} />
+            <JourneyScene {...props} onReady={markSceneReady} onFail={reportSceneFailure} />
           </SceneErrorBoundary>
         </div>
       )}
-      {/* Dims the scene a little, so the HTML on top stays readable. */}
-      <div className="absolute inset-0 bg-background/40" />
+      {/* 40% dim layer: 0% across Hero -> About in live mode; returns below About and in static fallback. */}
+      <div
+        ref={dimRef}
+        className="absolute inset-0 bg-background/40"
+        style={{ opacity: mode === "live" ? 0 : 1 }}
+      />
     </div>
   );
 }

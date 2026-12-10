@@ -4,6 +4,11 @@ import { useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Vector3 } from "three";
 import { SkyLabel } from "@/components/atoms/sky-label";
+import {
+  LABEL_PRIORITY,
+  resolveLabelOverlaps,
+  type ProjectedLabelBox,
+} from "@/lib/journey/label-overlap";
 import type { Vec3 } from "@/lib/sky/vector";
 
 /** A name next to a point of the scene. */
@@ -14,6 +19,8 @@ export interface SceneLabel {
   /** Moves the label down (positive) or up (negative) from its point, in CSS pixels. */
   offset?: number;
   strong?: boolean;
+  /** Higher priority wins when two labels overlap (planets > skills > cardinals). */
+  priority?: number;
 }
 
 type LabelElements = Map<string, HTMLElement>;
@@ -36,17 +43,20 @@ export function useLabelElements() {
 
 /**
  * The labels, as plain HTML over the canvas. `LabelProjector` moves them to
- * their points every frame. Put it next to the `<Canvas>`, not inside it.
+ * their points every frame and fades out lower-priority overlapping labels.
+ * Put it next to the `<Canvas>`, not inside it.
  */
 export function LabelLayer({
   labels,
   elements,
+  layerRef,
 }: {
   labels: readonly SceneLabel[];
   elements: RefObject<LabelElements>;
+  layerRef?: RefObject<HTMLDivElement | null>;
 }) {
   return (
-    <div className="absolute inset-0 overflow-hidden">
+    <div ref={layerRef} className="pointer-events-none absolute inset-0 overflow-hidden">
       {labels.map(({ id, text, offset, strong }) => (
         <div
           key={id}
@@ -54,7 +64,7 @@ export function LabelLayer({
             if (element) elements.current.set(id, element);
             else elements.current.delete(id);
           }}
-          className="absolute left-0 top-0 invisible"
+          className="invisible absolute left-0 top-0 transition-opacity duration-300"
         >
           <div className="-translate-x-1/2 -translate-y-1/2">
             <SkyLabel offset={offset} strong={strong}>
@@ -67,26 +77,85 @@ export function LabelLayer({
   );
 }
 
-/** Puts each label of `LabelLayer` on its point. Put it inside the `<Canvas>`. */
+/**
+ * Puts each label of `LabelLayer` on its point and resolves overlaps by
+ * priority so lower-priority labels fade out cleanly. Put inside `<Canvas>`.
+ */
 export function LabelProjector({
   labels,
   elements,
+  layerRef,
+  getLayerOpacity,
 }: {
   labels: readonly SceneLabel[];
   elements: RefObject<LabelElements>;
+  layerRef?: RefObject<HTMLDivElement | null>;
+  /** Optional `0..1` multiplier for the entire label layer (e.g. fading out during Flights). */
+  getLayerOpacity?: () => number;
 }) {
   const point = useRef(new Vector3());
+  const cachedSizes = useRef<Map<string, { width: number; height: number }>>(new Map());
 
   useFrame(({ camera, size }) => {
-    for (const { id, position } of labels) {
+    if (layerRef?.current && getLayerOpacity) {
+      const layerOpacity = Math.min(Math.max(getLayerOpacity(), 0), 1);
+      layerRef.current.style.opacity = layerOpacity.toFixed(3);
+      if (layerOpacity <= 0.005) return;
+    }
+
+    const candidates: ProjectedLabelBox[] = [];
+    const positions = new Map<string, { x: number; y: number }>();
+
+    for (const label of labels) {
+      const element = elements.current.get(label.id);
+      if (!element) continue;
+      const projected = point.current.set(...label.position).project(camera);
+      const onScreen =
+        projected.z < 1 && Math.abs(projected.x) < 1.08 && Math.abs(projected.y) < 1.08;
+      if (!onScreen) {
+        element.style.visibility = "hidden";
+        element.style.opacity = "0";
+        continue;
+      }
+
+      const { x, y } = canvasPixels(projected, size);
+      positions.set(label.id, { x, y });
+
+      let dims = cachedSizes.current.get(label.id);
+      if (!dims || dims.width === 0) {
+        // Estimate width conservatively if element hasn't laid out yet, otherwise measure once.
+        const w = element.offsetWidth || Math.max(label.text.length * 8.5 + 12, 32);
+        const h = element.offsetHeight || 16;
+        dims = { width: w, height: h };
+        cachedSizes.current.set(label.id, dims);
+      }
+
+      candidates.push({
+        id: label.id,
+        x,
+        y: y + (label.offset ?? 0),
+        width: dims.width,
+        height: dims.height,
+        priority: label.priority ?? LABEL_PRIORITY.skill,
+      });
+    }
+
+    const isNarrow = size.width < 768;
+    const safeBounds = isNarrow
+      ? { left: 12, top: 136, right: size.width - 42, bottom: size.height - 20 }
+      : { left: 16, top: 76, right: size.width - 72, bottom: size.height - 16 };
+    const avoidRects = isNarrow
+      ? [{ left: size.width - 270, top: 56, right: size.width, bottom: 142 }]
+      : [{ left: size.width - 295, top: size.height - 115, right: size.width, bottom: size.height }];
+
+    const visibleIds = resolveLabelOverlaps(candidates, 6, { safeBounds, avoidRects });
+
+    for (const [id, { x, y }] of positions) {
       const element = elements.current.get(id);
       if (!element) continue;
-      const projected = point.current.set(...position).project(camera);
-      const visible = projected.z < 1 && Math.abs(projected.x) < 1.2 && Math.abs(projected.y) < 1.2;
-      element.style.visibility = visible ? "visible" : "hidden";
-      if (!visible) continue;
-      const { x, y } = canvasPixels(projected, size);
-      element.style.transform = `translate(${x}px, ${y}px)`;
+      element.style.visibility = "visible";
+      element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      element.style.opacity = visibleIds.has(id) ? "1" : "0";
     }
   });
 

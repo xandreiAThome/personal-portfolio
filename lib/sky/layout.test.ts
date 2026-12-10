@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { SCALE, deepSkyDistance, lookFromEarth } from "./layout";
-import { angleBetween, dot, length, normalize, type Vec3 } from "./vector";
+import { SCALE, deepSkyDistance, lookFromEarth, sceneLayout } from "./layout";
+import { angleBetween, dot, length, normalize, sub, type Vec3 } from "./vector";
 
 describe("deepSkyDistance", () => {
   it("puts farther objects farther away, inside the sphere of stars", () => {
@@ -48,5 +48,26 @@ describe("lookFromEarth", () => {
 
     expect(length(up)).toBeCloseTo(1, 6);
     expect(dot(up, pole)).toBeCloseTo(0, 6);
+  });
+});
+
+describe("skillPlane", () => {
+  it("places the Skill Constellation in its own patch of sky well above the ecliptic and away from planets", () => {
+    const layout = sceneLayout(new Date("2026-12-10T14:00:00Z"));
+    const eclipticNorth = normalize(layout.poses.about.up);
+    const fromSun = sub(layout.skillPlane.center, layout.sun.position);
+    const heightAboveEcliptic = dot(fromSun, eclipticNorth);
+
+    // Well north of the ecliptic plane (planets stay near height 0).
+    expect(heightAboveEcliptic).toBeGreaterThan(50);
+
+    // And the ray from the About camera to the Skill Constellation stays above the ecliptic.
+    const ray = sub(layout.skillPlane.center, layout.poses.about.position);
+    expect(dot(ray, eclipticNorth)).toBeGreaterThan(0);
+
+    // Away from every planet in 3D space.
+    for (const planet of layout.planets) {
+      expect(length(sub(layout.skillPlane.center, planet.position))).toBeGreaterThan(60);
+    }
   });
 });

@@ -4,6 +4,7 @@ import type React from "react";
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import type { Group, Material } from "three";
+import { earthToSunVisibility } from "@/lib/journey/earth-to-sun";
 import { blendByWaypoint } from "@/lib/journey/progress";
 import type { WaypointId } from "@/lib/journey/waypoints";
 import { useJourney } from "@/components/organisms/journey-provider";
@@ -42,19 +43,24 @@ export function useCurrentWaypointId(): WaypointId | undefined {
 }
 
 /**
- * Fades its children in and out along the Journey, by the visibility of
- * `part` at each Waypoint. Each frame, it sets the opacity of every material
- * inside to the material's own opacity times the blended visibility, and
- * hides the group when it is invisible.
+ * Fades its children in and out along the Journey. Inside the anchored
+ * Hero -> About stretch it follows the timeline's Earth-to-Sun visibility;
+ * below About it blends by Waypoint so Projects, Astrophotos and Contact keep
+ * their existing behavior.
  */
 export function FadeGroup({ part, children }: { part: ScenePart; children: React.ReactNode }) {
   const group = useRef<Group>(null);
-  const { waypoints, progress } = useJourney();
+  const { waypoints, progress, timeline, frame } = useJourney();
 
   useFrame(() => {
     if (!group.current || waypoints.length === 0) return;
-    const values = waypoints.map((w) => VISIBILITY[w.sectionId][part] ?? 0);
-    const weight = blendByWaypoint(values, progress.current);
+    let weight: number;
+    if (frame.current.inAnchoredStretch) {
+      weight = earthToSunVisibility(part, timeline, frame.current.scrollScreens);
+    } else {
+      const values = waypoints.map((w) => VISIBILITY[w.sectionId][part] ?? 0);
+      weight = blendByWaypoint(values, progress.current);
+    }
     group.current.visible = weight > 0.002;
     if (!group.current.visible) return;
     group.current.traverse((object) => {

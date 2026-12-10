@@ -128,11 +128,22 @@ export function sceneLayout(date: Date): SceneLayout {
   const eclipticNorth = direction(ECLIPTIC_NORTH_POLE);
   // From the Sun toward Earth, in the plane of the ecliptic.
   const earthSide = normalize(reject(scale(sun, -1), eclipticNorth));
-  // The About and Projects cameras look down on the ecliptic from 40°, from the Earth side.
+  // The Projects camera looks down on the ecliptic from 40°, from the Earth side.
   const overEcliptic = normalize(
     add(scale(eclipticNorth, Math.sin(40 * DEG)), scale(earthSide, Math.cos(40 * DEG))),
   );
-  const aboutPosition = add(sun, scale(overEcliptic, 120));
+  // The About camera sits 22° above the ecliptic so the planets fan across the
+  // lower half while the sky north of the ecliptic opens cleanly for the Skill Constellation.
+  const aboutOverEcliptic = normalize(
+    add(scale(eclipticNorth, Math.sin(22 * DEG)), scale(earthSide, Math.cos(22 * DEG))),
+  );
+  const aboutPosition = add(sun, scale(aboutOverEcliptic, 115));
+  const placedSkillPlane = skillPlane(aboutPosition, sun, eclipticNorth);
+  // End of the About Hold frames the Skill Constellation cleanly centered in its northern patch of sky.
+  const aboutEndTarget = add(
+    sun,
+    scale(sub(placedSkillPlane.center, sun), 0.72),
+  );
 
   const towardCenter = direction(GALACTIC_CENTER);
   const galacticNorth = normalize(reject(direction(GALACTIC_NORTH_POLE), towardCenter));
@@ -154,10 +165,10 @@ export function sceneLayout(date: Date): SceneLayout {
     moonSkyDirection: refract(toScene(frame, system.moon)),
     planets,
     galaxy: { center: galacticCenter, towardCenter, north: galacticNorth },
-    skillPlane: skillPlane(aboutPosition, sun, eclipticNorth),
+    skillPlane: placedSkillPlane,
     poses: {
       home: { position: [0, 0, 0], target: homeTarget(sunSkyDirection), up: [0, 1, 0] },
-      about: { position: aboutPosition, target: sun, up: eclipticNorth },
+      about: { position: aboutPosition, target: aboutEndTarget, up: eclipticNorth },
       projects: { position: scale(overEcliptic, 2600), target: [0, 0, 0], up: eclipticNorth },
       // The camera turns toward the Astrophoto in view. See `CameraRig` in journey-scene.tsx.
       astrophotos: lookFromEarth(towardCenter, celestialNorth),
@@ -180,11 +191,21 @@ function homeTarget(sunDirection: Vec3): Vec3 {
   return horizonDirection(Math.min(Math.max(sun.altitude - 12, 26), 60), sun.azimuth);
 }
 
-/** A plane facing the About camera, above and to the right of the Sun, beyond it. */
-function skillPlane(camera: Vec3, sun: Vec3, up: Vec3) {
-  const forward = normalize(sub(sun, camera));
-  const right = normalize(cross(forward, up));
-  const screenUp = cross(right, forward);
-  const center = add(add(add(camera, scale(forward, 220)), scale(right, 60)), scale(screenUp, 25));
-  return { center, right, up: screenUp };
+/**
+ * A patch of sky well north of the ecliptic plane, to the upper-right of the
+ * Sun from the About camera, clear of every planet and planetary orbit.
+ */
+function skillPlane(camera: Vec3, sun: Vec3, eclipticNorth: Vec3) {
+  const toSun = normalize(sub(sun, camera));
+  const right = normalize(cross(toSun, eclipticNorth));
+  const screenUp = normalize(cross(right, toSun));
+  const center = add(
+    add(add(camera, scale(toSun, 225)), scale(right, 70)),
+    scale(screenUp, 106),
+  );
+  // Face the plane gently toward the About camera so its figure reads without skew.
+  const fromCamera = normalize(sub(center, camera));
+  const planeRight = normalize(cross(fromCamera, eclipticNorth));
+  const planeUp = normalize(cross(planeRight, fromCamera));
+  return { center, right: planeRight, up: planeUp };
 }
