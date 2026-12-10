@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
 import { Bloom, EffectComposer } from "@react-three/postprocessing";
@@ -9,7 +9,9 @@ import { nextQuality, qualitySettings, startingQuality, type Quality } from "@/l
 import {
   anchoredContentLayout,
   astrophotoContentLayout,
+  astrophotosIntroAnchors,
   projectContentLayout,
+  projectsIntroAnchors,
   type ItemAnchors,
 } from "@/lib/journey/anchors";
 import {
@@ -18,11 +20,16 @@ import {
   EARTH_RADIUS,
   earthToSunPath,
 } from "@/lib/journey/earth-to-sun";
-import { itemPlateState } from "@/lib/journey/plate";
-import { cameraPose } from "@/lib/journey/progress";
+import {
+  blendCameraPoses,
+  entryPlateState,
+  introPlateState,
+  sampleInspect,
+} from "@/lib/journey/entry-inspect";
+import { cameraPose, type CameraPose } from "@/lib/journey/progress";
 import { deepSkyFlightPath } from "@/lib/journey/deep-sky-flight";
 import { itemIndexIn } from "@/lib/journey/step-scroll";
-import { STAR_HOLD_DEPTH, starFlightPath } from "@/lib/journey/star-flight";
+import { PROJECTS_INTRO_DEPTH, STAR_HOLD_DEPTH, starFlightPath } from "@/lib/journey/star-flight";
 import {
   flightAt,
   isAboutHold,
@@ -34,9 +41,9 @@ import {
   sampleTimeline,
   type ItemWaypointId,
 } from "@/lib/journey/timeline";
-import { NARROW_SCREEN } from "@/lib/browser-support";
+import { NARROW_SCREEN, useIsMobile } from "@/lib/browser-support";
 import type { WaypointId } from "@/lib/journey/waypoints";
-import { sceneLayout, type SceneLayout } from "@/lib/sky/layout";
+import { deepSkyPosition, nearbyStarPosition, sceneLayout, type SceneLayout } from "@/lib/sky/layout";
 import { BACKGROUND_HEX } from "@/lib/theme";
 import type { HeadingPart } from "@/lib/content";
 import { useJourney } from "@/components/organisms/journey-provider";
@@ -69,6 +76,7 @@ import {
 import { EarthFlightObjects } from "@/components/organisms/scene/earth-flight";
 import { Heading3D, type HeadingLine } from "@/components/organisms/scene/heading-3d";
 import { PlateProjector } from "@/components/organisms/scene/plate-stage";
+import { SkyTargetPicker } from "@/components/organisms/scene/sky-picker";
 
 /** What the labels of a Waypoint are made from. */
 interface LabelSources {
@@ -76,11 +84,15 @@ interface LabelSources {
   constellation: PlacedSkillConstellation;
   hoveredSkill: number | null;
   projectStars: readonly ProjectStar[];
-  /** The index of the Project in view, or `null`. */
+  /** The index of the Project being inspected, or `null`. */
   activeProject: number | null;
+  /** The index of the Project hovered on the Intro Plate or 3D sky, or `null`. */
+  hoveredProject: number | null;
   deepSkyTargets: readonly DeepSkyTarget[];
-  /** The index of the Astrophoto in view, or `null`. */
+  /** The index of the Astrophoto being inspected, or `null`. */
   activeAstrophoto: number | null;
+  /** The index of the Astrophoto hovered on the Intro Plate or 3D sky, or `null`. */
+  hoveredAstrophoto: number | null;
 }
 
 /**
@@ -93,10 +105,10 @@ const LABELS: Record<WaypointId, (sources: LabelSources) => SceneLabel[]> = {
     ...solarSystemLabels(layout),
     ...skillLabels(constellation, hoveredSkill),
   ],
-  projects: ({ layout, projectStars, activeProject }) =>
-    nearbyStarLabels(layout, projectStars, activeProject),
-  astrophotos: ({ layout, deepSkyTargets, activeAstrophoto }) =>
-    deepSkyLabels(layout, deepSkyTargets, activeAstrophoto),
+  projects: ({ layout, projectStars, activeProject, hoveredProject }) =>
+    nearbyStarLabels(layout, projectStars, activeProject, hoveredProject),
+  astrophotos: ({ layout, deepSkyTargets, activeAstrophoto, hoveredAstrophoto }) =>
+    deepSkyLabels(layout, deepSkyTargets, activeAstrophoto, hoveredAstrophoto),
   contact: () => MILKY_WAY_LABELS,
 };
 
@@ -105,6 +117,10 @@ export interface JourneySceneProps {
   heroHeadingParts: readonly HeadingPart[];
   /** About Section heading (for the 3D About title beside the Sun). */
   aboutHeading: string;
+  /** Projects Section heading (for the 3D Projects Intro title). */
+  projectsHeading: string;
+  /** Astrophotos Section heading (for the 3D Astrophotos Intro title). */
+  astrophotosHeading: string;
   /** Each Project, its title and its star, in `order`, for the Projects Waypoint. */
   projectStars: readonly ProjectStar[];
   /** The skills of the About Section, for the Skill Constellation. */
@@ -135,23 +151,42 @@ function buildHeroLines(parts: readonly HeadingPart[]): HeadingLine[] {
 
 /**
  * The 3D scene behind the page: the real sky for the moment of the visit. The
- * camera flies between the Waypoints as the visitor scrolls. This module
- * touches WebGL, so load it only in the browser.
+ * camera flies between the Waypoints as the visitor scrolls, and flies into
+ * individual Project stars and deep-sky objects on demand. This module touches
+ * WebGL, so load it only in the browser.
  */
 export default function JourneyScene({
   heroHeadingParts,
   aboutHeading,
+  projectsHeading,
+  astrophotosHeading,
   projectStars,
   skills,
   deepSkyTargets,
   onReady,
   onFail,
 }: JourneySceneProps & JourneySceneEvents) {
-  const { skyTime, layout: sharedLayout, activeAstrophoto, activeStop, timeline, frame } = useJourney();
+  const {
+    skyTime,
+    layout: sharedLayout,
+    activeAstrophoto,
+    activeStop,
+    inspectedEntry,
+    hoveredEntry,
+    setHoveredEntry,
+    enterEntry,
+    timeline,
+    frame,
+    inspectRef,
+  } = useJourney();
   const current = useCurrentWaypointId();
+  const isNarrow = useIsMobile();
   const layout = useMemo(() => sharedLayout ?? sceneLayout(skyTime), [sharedLayout, skyTime]);
   const anchors = useMemo(() => anchoredContentLayout(layout), [layout]);
-  const constellation = useMemo(() => placeSkillConstellation(layout, skills), [layout, skills]);
+  const constellation = useMemo(
+    () => placeSkillConstellation(layout, skills, isNarrow),
+    [layout, skills, isNarrow],
+  );
   const heroLines = useMemo(() => buildHeroLines(heroHeadingParts), [heroHeadingParts]);
   const aboutLines = useMemo<HeadingLine[]>(
     () => [{ runs: [{ text: aboutHeading, italic: false }] }],
@@ -161,6 +196,19 @@ export default function JourneyScene({
     () => [{ runs: [{ text: "Skill Constellation", italic: false }] }],
     [],
   );
+  const projectsIntroAnchor = useMemo(() => projectsIntroAnchors(layout), [layout]);
+  const projectsIntroLines = useMemo<HeadingLine[]>(
+    () => [{ runs: [{ text: projectsHeading, italic: false }] }],
+    [projectsHeading],
+  );
+  const astrophotosIntroAnchor = useMemo(
+    () => (deepSkyTargets.length > 0 ? astrophotosIntroAnchors(layout, deepSkyTargets) : null),
+    [layout, deepSkyTargets],
+  );
+  const astrophotosIntroLines = useMemo<HeadingLine[]>(
+    () => [{ runs: [{ text: astrophotosHeading, italic: false }] }],
+    [astrophotosHeading],
+  );
   const projectAnchors = useMemo(
     () => projectContentLayout(layout, projectStars.map(({ star }) => star)),
     [layout, projectStars],
@@ -168,6 +216,10 @@ export default function JourneyScene({
   const projectLines = useMemo(
     () => projectStars.map(({ title }): HeadingLine[] => [{ runs: [{ text: title, italic: false }] }]),
     [projectStars],
+  );
+  const projectStarPositions = useMemo(
+    () => projectStars.map(({ star }) => nearbyStarPosition(layout, star)),
+    [layout, projectStars],
   );
   const astrophotoAnchors = useMemo(
     () => astrophotoContentLayout(layout, deepSkyTargets),
@@ -177,9 +229,50 @@ export default function JourneyScene({
     () => deepSkyTargets.map(({ name }): HeadingLine[] => [{ runs: [{ text: name, italic: false }] }]),
     [deepSkyTargets],
   );
+  const deepSkyTargetPositions = useMemo(
+    () => deepSkyTargets.map((target) => deepSkyPosition(layout, target)),
+    [layout, deepSkyTargets],
+  );
   const activeProject = itemIndexIn(activeStop, "projects");
+  const hoveredProject = hoveredEntry?.section === "projects" ? hoveredEntry.index : null;
+  const hoveredAstrophoto = hoveredEntry?.section === "astrophotos" ? hoveredEntry.index : null;
   const [hoveredSkill, setHoveredSkill] = useState<number | null>(null);
   const labelLayerRef = useRef<HTMLDivElement>(null);
+
+  const canPickSection = (section: ItemWaypointId) => {
+    if (frame.current.isFlightActive || !frame.current.inAnchoredStretch) return false;
+    const sample = sampleTimeline(timeline, frame.current.scrollScreens);
+    if (!isHoldAt(sample, section)) return false;
+    const inspect = sampleInspect(inspectRef.current, performance.now());
+    return inspect.section === null && inspect.transition === null;
+  };
+  const handleProjectSkyHover = useCallback(
+    (index: number | null) => {
+      setHoveredEntry(index === null ? null : { section: "projects", index });
+    },
+    [setHoveredEntry],
+  );
+
+  const handleProjectSkySelect = useCallback(
+    (index: number) => {
+      enterEntry("projects", index);
+    },
+    [enterEntry],
+  );
+
+  const handleAstrophotoSkyHover = useCallback(
+    (index: number | null) => {
+      setHoveredEntry(index === null ? null : { section: "astrophotos", index });
+    },
+    [setHoveredEntry],
+  );
+
+  const handleAstrophotoSkySelect = useCallback(
+    (index: number) => {
+      enterEntry("astrophotos", index);
+    },
+    [enterEntry],
+  );
 
   const labels = useMemo((): SceneLabel[] => {
     if (!current) return [];
@@ -191,19 +284,23 @@ export default function JourneyScene({
       hoveredSkill,
       projectStars,
       activeProject,
+      hoveredProject,
       deepSkyTargets,
       activeAstrophoto,
+      hoveredAstrophoto,
     });
   }, [
     current,
     activeStop,
     activeProject,
+    hoveredProject,
     layout,
     constellation,
     hoveredSkill,
     projectStars,
     deepSkyTargets,
     activeAstrophoto,
+    hoveredAstrophoto,
   ]);
   const labelElements = useLabelElements();
 
@@ -218,13 +315,16 @@ export default function JourneyScene({
   const getLabelLayerOpacity = () => {
     const { inAnchoredStretch, scrollScreens } = frame.current;
     if (!inAnchoredStretch) return 1;
+    const inspect = sampleInspect(inspectRef.current, performance.now());
+    if (inspect.transition && inspect.transition.kind !== "depart") {
+      return 1 - 0.55 * Math.sin(Math.PI * inspect.transition.rawT);
+    }
     const sample = sampleTimeline(timeline, scrollScreens);
     if (isHoldAt(sample, "home")) return 1;
     if (isHomeToAboutFlight(sample)) return 1 - ramp(sample.t, 0.02, 0.16);
     if (isAboutHold(sample)) return 0;
     if (isAboutToSkillsFlight(sample)) return ramp(sample.t, 0.88, 0.99);
     if (isSkillsHold(sample)) return 1;
-    // On each long Flight the old names leave with the place, and the new names arrive with the next.
     const flight = flightAt(sample);
     const t = flight?.t ?? 0;
     switch (flight?.kind) {
@@ -233,9 +333,6 @@ export default function JourneyScene({
         return t < 0.5 ? 1 - ramp(t, 0.02, 0.2) : ramp(t, 0.72, 0.92);
       case "projects-to-contact":
         return t < 0.5 ? 1 - ramp(t, 0.02, 0.2) : ramp(t, 0.82, 0.98);
-      case "project-to-project":
-      case "astrophoto-to-astrophoto":
-        return 1 - 0.6 * Math.sin(Math.PI * t);
       default:
         return 1;
     }
@@ -269,16 +366,43 @@ export default function JourneyScene({
           aboutLines={aboutLines}
           skillsLines={skillsLines}
         />
+        <SectionIntroHeading
+          waypoint="projects"
+          anchor={projectsIntroAnchor}
+          lines={projectsIntroLines}
+        />
+        {astrophotosIntroAnchor && (
+          <SectionIntroHeading
+            waypoint="astrophotos"
+            anchor={astrophotosIntroAnchor}
+            lines={astrophotosIntroLines}
+          />
+        )}
         <ItemHeadings waypoint="projects" anchors={projectAnchors} lines={projectLines} maxWideFraction={0.34} />
         <ItemHeadings waypoint="astrophotos" anchors={astrophotoAnchors} lines={astrophotoLines} maxWideFraction={0.5} />
         <SolarSystem layout={layout} />
         <SkillConstellation
           constellation={constellation}
+          hovered={hoveredSkill}
           hoverable={activeStop === "skills"}
           onHover={setHoveredSkill}
         />
         <NearbyStars layout={layout} projectStars={projectStars} />
+        <SkyTargetPicker
+          positions={projectStarPositions}
+          enabled={activeStop === "projects" && inspectedEntry === null}
+          canPick={() => canPickSection("projects")}
+          onHover={handleProjectSkyHover}
+          onSelect={handleProjectSkySelect}
+        />
         <DeepSky layout={layout} targets={deepSkyTargets} />
+        <SkyTargetPicker
+          positions={deepSkyTargetPositions}
+          enabled={activeStop === "astrophotos" && inspectedEntry === null}
+          canPick={() => canPickSection("astrophotos")}
+          onHover={handleAstrophotoSkyHover}
+          onSelect={handleAstrophotoSkySelect}
+        />
         <MilkyWay layout={layout} particleShare={particleShare} />
         <LabelProjector
           labels={labels}
@@ -383,7 +507,11 @@ function AnchoredHeadings({
       />
       <Heading3D
         lines={skillsLines}
-        position={anchors.skills.headingPosition}
+        position={
+          isNarrow
+            ? anchors.skills.headingMobilePosition
+            : anchors.skills.headingDesktopPosition
+        }
         faceCamera
         size={isNarrow ? 11.5 : 13.5}
         maxViewportWidthFraction={isNarrow ? 0.84 : 0.44}
@@ -393,10 +521,39 @@ function AnchoredHeadings({
   );
 }
 
+/** 3D heading for a Section Intro Hold (Projects or Astrophotos), synced with its Intro Plate. */
+function SectionIntroHeading({
+  waypoint,
+  anchor,
+  lines,
+}: {
+  waypoint: ItemWaypointId;
+  anchor: ItemAnchors;
+  lines: readonly HeadingLine[];
+}) {
+  const { timeline, frame, inspectRef, sceneMode } = useJourney();
+  const { size } = useThree();
+  const isNarrow = size.width < NARROW_SCREEN;
+  return (
+    <Heading3D
+      lines={lines}
+      position={isNarrow ? anchor.headingMobilePosition : anchor.headingDesktopPosition}
+      faceCamera
+      size={isNarrow ? anchor.headingMobileSize : anchor.headingDesktopSize}
+      maxViewportWidthFraction={isNarrow ? 0.84 : 0.38}
+      getOpacity={() => {
+        if (sceneMode !== "live") return 0;
+        const sample = sampleTimeline(timeline, frame.current.scrollScreens);
+        const inspect = sampleInspect(inspectRef.current, performance.now());
+        return introPlateState(sample, inspect, waypoint).opacity;
+      }}
+    />
+  );
+}
+
 /**
- * The 3D heading of each item, facing the camera: each Project's title beside
- * its star, or each Astrophoto's object name above its Plate. It shows with
- * the item's Plate.
+ * The 3D heading of each opt-in item, facing the camera: each Project's title
+ * beside its star, or each Astrophoto's object name above its Plate.
  */
 function ItemHeadings({
   waypoint,
@@ -410,7 +567,7 @@ function ItemHeadings({
   /** How much of a wide screen's width a heading may take. */
   maxWideFraction: number;
 }) {
-  const { timeline, frame, sceneMode } = useJourney();
+  const { inspectRef, sceneMode } = useJourney();
   const { size } = useThree();
   const isNarrow = size.width < NARROW_SCREEN;
   return (
@@ -425,7 +582,7 @@ function ItemHeadings({
           maxViewportWidthFraction={isNarrow ? 0.84 : maxWideFraction}
           getOpacity={() =>
             sceneMode === "live"
-              ? itemPlateState(sampleTimeline(timeline, frame.current.scrollScreens), waypoint, index).opacity
+              ? entryPlateState(sampleInspect(inspectRef.current, performance.now()), waypoint, index).opacity
               : 0
           }
         />
@@ -435,13 +592,9 @@ function ItemHeadings({
 }
 
 /**
- * Moves the camera every frame. Through the anchored stretch it follows the
- * pure Journey timeline: `earthToSunPath` from Manila to the Solar System
- * (adjusting the near plane near Earth's surface), `starFlightPath` among the
- * nearby stars, then `deepSkyFlightPath` out to the deep-sky objects (or
- * straight to the Milky Way). Past it, the Waypoint camera path takes over
- * for Contact. While parked on a Hold, applies a subtle ambient breathing
- * drift that fades cleanly to 0 during Flights or scroll motion.
+ * Moves the camera every frame across both the vertical Journey timeline and
+ * opt-in cross-axis entry inspection, recording the live pose for seamless
+ * transitions and applying subtle ambient drift while resting.
  */
 function CameraRig({
   layout,
@@ -452,7 +605,7 @@ function CameraRig({
   deepSkyTargets: readonly DeepSkyTarget[];
   projectStars: readonly ProjectStar[];
 }) {
-  const { waypoints, progress, timeline, frame } = useJourney();
+  const { waypoints, progress, timeline, frame, inspectRef, cameraPoseRef } = useJourney();
   const path = useMemo(() => earthToSunPath(layout), [layout]);
   const stars = useMemo(() => projectStars.map(({ star }) => star), [projectStars]);
   const widePath = useMemo(() => starFlightPath(layout, stars, { narrow: false }), [layout, stars]);
@@ -476,12 +629,16 @@ function CameraRig({
     const cam = camera as PerspectiveCamera;
     const { inAnchoredStretch, scrollScreens, speedScreensPerSec, isFlightActive } = frame.current;
     const dt = Math.min(delta, 0.05);
+    const nowMs = performance.now();
+    const inspect = sampleInspect(inspectRef.current, nowMs);
+    const isInspectMoving = inspect.transition !== null;
 
     const onAnchoredHold = inAnchoredStretch
       ? sampleTimeline(timeline, scrollScreens).span.kind === "hold"
       : scrollScreens <= skillsHoldEnd + 0.02;
-    const isMoving = isFlightActive || Math.abs(speedScreensPerSec) > 0.015;
-    const targetDrift = onAnchoredHold && !isMoving ? 1 : 0;
+    const isSettledEntry = inspect.section !== null && inspect.settledIndex !== null;
+    const isMoving = isFlightActive || isInspectMoving || Math.abs(speedScreensPerSec) > 0.015;
+    const targetDrift = (onAnchoredHold || isSettledEntry) && !isMoving ? 1 : 0;
     const driftRate = targetDrift > driftWeight.current ? 1.5 : 8;
     driftWeight.current += (targetDrift - driftWeight.current) * Math.min(dt * driftRate, 1);
     if (driftWeight.current < 1e-4 && targetDrift === 0) driftWeight.current = 0;
@@ -489,80 +646,95 @@ function CameraRig({
     const starPath = size.width < NARROW_SCREEN ? narrowPath : widePath;
     const deepSkyPath = size.width < NARROW_SCREEN ? narrowDeepSky : wideDeepSky;
 
-    const applyAmbientDrift = () => {
+    const applyAmbientDrift = (scaleDepth?: number) => {
       const w = driftWeight.current;
       if (w <= 0) return;
       const t = clock.getElapsedTime();
       camera.rotateY(Math.sin(t * 0.41) * 0.0042 * w);
       camera.rotateX(Math.sin(t * 0.31 + 1.2) * 0.0026 * w);
-      if (scrollScreens >= skillsHoldEnd) {
-        // Nearby-star scale (the star is ~60 units ahead).
-        camera.translateX(Math.sin(t * 0.27 + 0.5) * 0.004 * STAR_HOLD_DEPTH * w);
-        camera.translateY(Math.cos(t * 0.23) * 0.0027 * STAR_HOLD_DEPTH * w);
+      if (scaleDepth !== undefined) {
+        camera.translateX(Math.sin(t * 0.27 + 0.5) * 0.004 * scaleDepth * w);
+        camera.translateY(Math.cos(t * 0.23) * 0.0027 * scaleDepth * w);
+      } else if (scrollScreens >= skillsHoldEnd) {
+        camera.translateX(Math.sin(t * 0.27 + 0.5) * 0.004 * PROJECTS_INTRO_DEPTH * w);
+        camera.translateY(Math.cos(t * 0.23) * 0.0027 * PROJECTS_INTRO_DEPTH * w);
       } else if (scrollScreens >= skillsHoldStart - 0.05) {
-        // Solar System / Skill Constellation scale (~115 units)
         camera.translateX(Math.sin(t * 0.27 + 0.5) * 0.45 * w);
         camera.translateY(Math.cos(t * 0.23) * 0.3 * w);
       } else if (scrollScreens >= aboutHoldStart - 0.05) {
-        // Earth orbit scale (~3.6 units)
         camera.translateX(Math.sin(t * 0.27 + 0.5) * 0.012 * w);
         camera.translateY(Math.cos(t * 0.23) * 0.008 * w);
       }
     };
 
-    if (inAnchoredStretch) {
-      const sample = sampleTimeline(timeline, scrollScreens);
-      const starPose = starPath.poseAt(sample) ?? deepSkyPath.poseAt(sample);
-      if (starPose) {
-        camera.position.set(...starPose.position);
-        camera.up.set(...starPose.up);
-        camera.lookAt(...starPose.target);
-        applyAmbientDrift();
-        if (cam.near !== 0.5) {
-          cam.near = 0.5;
-          cam.updateProjectionMatrix();
-        }
-        return;
-      }
-      const rawPose = path.poseAt(timeline, scrollScreens);
-      const { position, target, up } = applyAboutViewportFraming(
-        rawPose,
-        aboutFramingWeight(sample),
-        size.width < NARROW_SCREEN,
-      );
-      camera.position.set(...position);
-      camera.up.set(...up);
-      camera.lookAt(...target);
-      applyAmbientDrift();
-      // Near the Earth surface the camera sits ~0.009 units above the globe: pull near plane in.
-      const altitude = Math.hypot(...position) - EARTH_RADIUS;
-      const near = Math.min(Math.max(altitude * 0.4, 0.001), 0.5);
-      if (Math.abs(cam.near - near) > 1e-5) {
-        cam.near = near;
+    // 1. Cross-axis entry inspection (settled or entering/switching/exiting).
+    const activeInspectPose = starPath.inspectPose(inspect) ?? deepSkyPath.inspectPose(inspect);
+    if (activeInspectPose) {
+      cameraPoseRef.current = activeInspectPose;
+      camera.position.set(...activeInspectPose.position);
+      camera.up.set(...activeInspectPose.up);
+      camera.lookAt(...activeInspectPose.target);
+      applyAmbientDrift(inspect.section === "projects" ? STAR_HOLD_DEPTH : 360);
+      if (cam.near !== 0.5) {
+        cam.near = 0.5;
         cam.updateProjectionMatrix();
       }
       return;
     }
 
-    if (cam.near !== 0.5) {
+    // 2. Vertical timeline / Waypoint camera pose (optionally blended from a departing entry pose).
+    let basePose: CameraPose | null = null;
+    let useEarthNear = false;
+
+    if (inAnchoredStretch) {
+      const sample = sampleTimeline(timeline, scrollScreens);
+      const regionalPose = starPath.poseAt(sample) ?? deepSkyPath.poseAt(sample);
+      if (regionalPose) {
+        basePose = regionalPose;
+      } else {
+        const rawPose = path.poseAt(timeline, scrollScreens);
+        basePose = applyAboutViewportFraming(
+          rawPose,
+          aboutFramingWeight(sample),
+          size.width < NARROW_SCREEN,
+        );
+        useEarthNear = true;
+      }
+    } else if (waypoints.length > 0) {
+      const poses = waypoints.map(({ sectionId }) =>
+        sectionId === "astrophotos"
+          ? deepSkyPath.exitPose
+          : sectionId === "projects"
+            ? starPath.exitPose
+            : layout.poses[sectionId],
+      );
+      basePose = cameraPose(poses, progress.current);
+    }
+
+    if (!basePose) return;
+
+    const finalPose =
+      inspect.transition?.kind === "depart" && inspect.transition.fromPose
+        ? blendCameraPoses(inspect.transition.fromPose, basePose, inspect.transition.t)
+        : basePose;
+
+    cameraPoseRef.current = finalPose;
+    camera.position.set(...finalPose.position);
+    camera.up.set(...finalPose.up);
+    camera.lookAt(...finalPose.target);
+    applyAmbientDrift();
+
+    if (useEarthNear && inspect.transition?.kind !== "depart") {
+      const altitude = Math.hypot(...finalPose.position) - EARTH_RADIUS;
+      const near = Math.min(Math.max(altitude * 0.4, 0.001), 0.5);
+      if (Math.abs(cam.near - near) > 1e-5) {
+        cam.near = near;
+        cam.updateProjectionMatrix();
+      }
+    } else if (cam.near !== 0.5) {
       cam.near = 0.5;
       cam.updateProjectionMatrix();
     }
-    if (waypoints.length === 0) return;
-
-    // Past the anchored stretch, Contact takes over from where the last Hold ends.
-    const poses = waypoints.map(({ sectionId }) =>
-      sectionId === "astrophotos"
-        ? deepSkyPath.exitPose
-        : sectionId === "projects"
-          ? starPath.exitPose
-          : layout.poses[sectionId],
-    );
-    const { position, target, up } = cameraPose(poses, progress.current);
-    camera.position.set(...position);
-    camera.up.set(...up);
-    camera.lookAt(...target);
-    applyAmbientDrift();
   });
   return null;
 }

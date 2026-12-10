@@ -1,0 +1,77 @@
+"use client";
+
+import { FrameCorners } from "@/components/atoms/frame";
+import { useJourney } from "@/components/organisms/journey-provider";
+
+/**
+ * Fixed Star-chart bottom HUD bar shown while inspecting an opt-in Project or
+ * Astrophoto entry. Keeps Overview, Prev, item counter, and Next anchored in
+ * place so rapid horizontal browsing never shifts under the cursor.
+ */
+export function EntryHud() {
+  const { sceneMode, inspectedEntry, entryCounts, stepEntry, exitEntry } = useJourney();
+
+  if (sceneMode !== "live" || !inspectedEntry) return null;
+
+  const { section, index } = inspectedEntry;
+  const total = section === "projects" ? entryCounts.projects : entryCounts.astrophotos;
+  if (total <= 0) return null;
+
+  const isProjects = section === "projects";
+  const sectionName = isProjects ? "Projects" : "Astrophotos";
+  const singular = isProjects ? "project" : "astrophoto";
+  const counter = `${String(index + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
+
+  return (
+    <nav
+      aria-label={`${sectionName} navigation`}
+      className="fixed inset-x-3 bottom-3 z-40 md:inset-x-auto md:bottom-6 md:left-1/2 md:-translate-x-1/2"
+    >
+      <div className="relative flex items-center justify-between gap-2 border border-hairline bg-background/80 px-3 py-2 backdrop-blur-[2px] md:gap-4 md:px-4">
+        <FrameCorners />
+        <button
+          type="button"
+          onClick={exitEntry}
+          aria-label={`Back to ${sectionName} overview`}
+          className="data-label flex cursor-pointer items-center gap-1.5 text-[10px] text-muted-foreground transition-colors hover:text-accent focus-visible:text-accent focus-visible:outline-none"
+        >
+          <span aria-hidden="true" className="font-mono text-xs leading-none">
+            ↑
+          </span>
+          <span>{sectionName}</span>
+        </button>
+
+        <span aria-hidden="true" className="h-3.5 w-px bg-hairline" />
+
+        <div className="flex items-center gap-2 md:gap-3">
+          <button
+            type="button"
+            onClick={() => stepEntry(-1)}
+            disabled={total <= 1}
+            aria-label={`Previous ${singular}`}
+            className="flex h-6 w-6 cursor-pointer items-center justify-center border border-hairline/80 font-mono text-xs text-foreground transition-colors hover:border-accent hover:text-accent focus-visible:border-accent focus-visible:text-accent focus-visible:outline-none disabled:cursor-default disabled:opacity-40"
+          >
+            ←
+          </button>
+
+          <span
+            aria-live="polite"
+            className="min-w-[4.5ch] text-center font-mono text-[11px] tabular-nums text-accent"
+          >
+            {counter}
+          </span>
+
+          <button
+            type="button"
+            onClick={() => stepEntry(1)}
+            disabled={total <= 1}
+            aria-label={`Next ${singular}`}
+            className="flex h-6 w-6 cursor-pointer items-center justify-center border border-hairline/80 font-mono text-xs text-foreground transition-colors hover:border-accent hover:text-accent focus-visible:border-accent focus-visible:text-accent focus-visible:outline-none disabled:cursor-default disabled:opacity-40"
+          >
+            →
+          </button>
+        </div>
+      </div>
+    </nav>
+  );
+}

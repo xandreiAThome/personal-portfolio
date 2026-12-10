@@ -19,23 +19,25 @@ export interface ProjectStar {
 
 /**
  * The names of the nearby stars and the Sun. The Project stars win over the
- * other stars when two labels overlap, and the star of the Project in view
- * (`activeProject`) is drawn strong.
+ * other stars when two labels overlap, and the star of the active or hovered
+ * Project is drawn strong.
  */
 export function nearbyStarLabels(
   layout: SceneLayout,
   projectStars: readonly ProjectStar[],
   activeProject: number | null = null,
+  hoveredProject: number | null = null,
 ): SceneLabel[] {
   const projectNames = new Set(projectStars.map(({ star }) => star.name));
+  const highlighted = activeProject ?? hoveredProject;
   return [
     ...projectStars.map(({ slug, star }, index) => ({
       id: `project-${slug}`,
       position: nearbyStarPosition(layout, star),
       text: star.name,
       offset: 18,
-      strong: index === activeProject,
-      priority: index === activeProject ? LABEL_PRIORITY.activeProjectStar : LABEL_PRIORITY.projectStar,
+      strong: index === highlighted,
+      priority: index === highlighted ? LABEL_PRIORITY.activeProjectStar : LABEL_PRIORITY.projectStar,
     })),
     ...NEARBY_STARS.filter((star) => !projectNames.has(star.name)).map((star) => ({
       id: `nearby-${star.name}`,

@@ -1,6 +1,6 @@
 import { AU_KM, GALACTIC_CENTER_LIGHT_YEARS, planetDistanceKm, type SceneLayout } from "@/lib/sky/layout";
-import { deepSkyLightYears, lightYears } from "@/lib/sky/readout";
-import { flightAt, itemHoldIndex, itemIndexAt, piecewiseStops, window4, type TimelineSample } from "./timeline";
+import { deepSkyLightYears, lightYearRange, lightYears } from "@/lib/sky/readout";
+import { flightAt, piecewiseStops, window4, type TimelineSample } from "./timeline";
 
 /** High Earth orbit altitude for the About Hold, in kilometers. */
 export const EARTH_ORBIT_DISTANCE_KM = 36_000;
@@ -73,17 +73,47 @@ function logInterpolate(t: number, stops: readonly (readonly [number, number])[]
   return 10 ** logKm;
 }
 
+function nearestStarKm(options?: FlightDistanceOptions): number | null {
+  const stars = options?.projectStars;
+  if (!stars || stars.length === 0) return null;
+  const minLy = Math.min(...stars.map((s) => s.distance));
+  return minLy * KM_PER_LIGHT_YEAR;
+}
+
+function furthestStarKm(options?: FlightDistanceOptions): number | null {
+  const stars = options?.projectStars;
+  if (!stars || stars.length === 0) return null;
+  const maxLy = Math.max(...stars.map((s) => s.distance));
+  return maxLy * KM_PER_LIGHT_YEAR;
+}
+
+function nearestDeepSkyKm(options?: FlightDistanceOptions): number | null {
+  const targets = options?.astrophotoTargets ?? [];
+  const known = targets.flatMap((t) => (t.distance !== undefined ? [t.distance] : []));
+  if (known.length === 0) return null;
+  return Math.min(...known) * KM_PER_LIGHT_YEAR;
+}
+
+/** Formats the range of known deep-sky distances, such as "444 – 2.56 million light-years". */
+export function deepSkyDistanceRange(targets?: readonly AstrophotoTargetDistance[]): string | null {
+  const known = (targets ?? []).flatMap((t) => (t.distance !== undefined ? [t.distance] : []));
+  if (known.length === 0) return null;
+  const min = Math.min(...known);
+  const max = Math.max(...known);
+  if (min === max) return deepSkyLightYears(min);
+  const minText = deepSkyLightYears(min).replace(" light-years", "");
+  return `${minText} – ${deepSkyLightYears(max)}`;
+}
+
 /**
- * The real distance from Earth in km during a Flight, counting live:
+ * The real distance from Earth in km during a vertical Flight, counting live:
  * - `home-to-about`: `0 km -> 36,000 km` (through the 120 km edge of the atmosphere).
  * - `about-to-skills`: `36,000 km -> the live Moon -> the live Sun`.
- * - `about-to-projects`: the Sun, past Neptune, out to the first Project star.
- * - `project-to-project`: from one Project star to the next.
- * - `projects-to-astrophotos`: the last Project star out to the first object.
- * - `astrophoto-to-astrophoto`: from one object to the next.
- * - `projects-to-contact`: the last Project star out to the galactic center.
+ * - `about-to-projects`: the Sun, past Neptune, out to the nearby stars.
+ * - `projects-to-astrophotos`: the nearby stars out to the deep sky.
+ * - `projects-to-contact`: the nearby stars out to the galactic center.
  *
- * `null` during Holds, and on a Flight to or from an unknown distance.
+ * `null` during Holds, and when no deep-sky distance is known.
  */
 export function flightDistanceKm(
   sample: TimelineSample,
@@ -91,17 +121,8 @@ export function flightDistanceKm(
 ): number | null {
   const flight = flightAt(sample);
   if (!flight) return null;
-  const { span } = flight;
   const t = Math.min(Math.max(flight.t, 0), 1);
   const sunKm = options?.sunDistanceKm ?? SUN_DISTANCE_KM;
-  const starKm = (index: number | undefined) => {
-    const star = options?.projectStars?.[index ?? 0];
-    return star ? star.distance * KM_PER_LIGHT_YEAR : null;
-  };
-  const objectKm = (index: number | undefined) => {
-    const distance = options?.astrophotoTargets?.[index ?? 0]?.distance;
-    return distance === undefined ? null : distance * KM_PER_LIGHT_YEAR;
-  };
 
   switch (flight.kind) {
     case "home-to-about":
@@ -128,27 +149,21 @@ export function flightDistanceKm(
       ]);
     }
     case "about-to-projects": {
-      const firstKm = starKm(span.toItemIndex);
-      if (firstKm === null) return null;
+      const toKm = nearestStarKm(options);
+      if (toKm === null) return null;
       if (t <= 0) return sunKm;
-      if (t >= 1) return firstKm;
+      if (t >= 1) return toKm;
       const neptuneKm = options?.neptuneDistanceKm ?? MEAN_NEPTUNE_DISTANCE_KM;
       return logInterpolate(t, [
         [0, sunKm],
         [0.2, Math.max(neptuneKm, sunKm)],
-        [0.55, Math.min(KM_PER_LIGHT_YEAR, firstKm)],
-        [1, firstKm],
+        [0.55, Math.min(KM_PER_LIGHT_YEAR, toKm)],
+        [1, toKm],
       ]);
     }
-    case "project-to-project": {
-      const fromKm = starKm(span.fromItemIndex);
-      const toKm = starKm(span.toItemIndex);
-      if (fromKm === null || toKm === null) return null;
-      return fromKm + (toKm - fromKm) * t;
-    }
     case "projects-to-astrophotos": {
-      const fromKm = starKm(span.fromItemIndex);
-      const toKm = objectKm(span.toItemIndex);
+      const fromKm = furthestStarKm(options);
+      const toKm = nearestDeepSkyKm(options);
       if (fromKm === null || toKm === null) return null;
       return logInterpolate(t, [
         [0, fromKm],
@@ -156,17 +171,8 @@ export function flightDistanceKm(
         [1, toKm],
       ]);
     }
-    case "astrophoto-to-astrophoto": {
-      const fromKm = objectKm(span.fromItemIndex);
-      const toKm = objectKm(span.toItemIndex);
-      if (fromKm === null || toKm === null) return null;
-      return logInterpolate(t, [
-        [0, fromKm],
-        [1, toKm],
-      ]);
-    }
     case "projects-to-contact": {
-      const fromKm = starKm(span.fromItemIndex);
+      const fromKm = furthestStarKm(options);
       if (fromKm === null) return null;
       return logInterpolate(t, [
         [0, fromKm],
@@ -186,38 +192,19 @@ export interface ReadoutText {
 }
 
 /**
- * The live readout at `sample`, or `null` where the page decides it (the
- * Home Sky, Earth orbit and the Skill Constellation Holds):
- *
- * - During a Flight whose distance is known, the distance, counting live.
- * - At a Project Hold, the light-years to its star, with the star's name beneath.
- * - At an Astrophoto Hold, the light-years to the object, with its name
- *   beneath, or only its name when the distance is unknown.
- * - During a Flight to or from an object whose distance is unknown, the name
- *   of the object in view, or of the object the Flight flies to.
+ * The live readout for a vertical timeline sample, or `null` during Holds
+ * (where `DistanceReadout` shows the Waypoint's regional readout, unless an
+ * opt-in entry is being inspected).
  */
 export function liveReadout(sample: TimelineSample, distances: FlightDistanceOptions): ReadoutText | null {
   const km = flightDistanceKm(sample, distances);
   if (km !== null) return { value: formatFlightDistance(km), detail: null };
 
-  const projectHold = itemHoldIndex(sample, "projects");
-  const star = projectHold === null ? undefined : distances.projectStars?.[projectHold];
-  if (star) return { value: lightYears(star.distance), detail: star.name };
-
-  const targets = distances.astrophotoTargets ?? [];
-  const astrophotoHold = itemHoldIndex(sample, "astrophotos");
-  const target = astrophotoHold === null ? undefined : targets[astrophotoHold];
-  if (target) {
-    return target.distance === undefined
-      ? { value: target.objectName, detail: null }
-      : { value: deepSkyLightYears(target.distance), detail: target.objectName };
-  }
-
   const flight = flightAt(sample);
-  if (!flight) return null;
-  const inView = itemIndexAt(sample, "astrophotos") ?? (flight.span.to === "astrophotos" ? flight.span.toItemIndex ?? 0 : null);
-  const named = inView === null ? undefined : targets[inView];
-  return named ? { value: named.objectName, detail: null } : null;
+  if (flight?.kind === "projects-to-astrophotos") {
+    return { value: "Deep sky", detail: null };
+  }
+  return null;
 }
 
 /**
@@ -255,7 +242,7 @@ export function flightCaptionAt(
 ): FlightCaption | null {
   const flight = flightAt(sample);
   if (!flight) return null;
-  const { span, t } = flight;
+  const { t } = flight;
 
   switch (flight.kind) {
     case "home-to-about":
@@ -281,46 +268,27 @@ export function flightCaptionAt(
     case "about-to-projects": {
       const neptuneKm = options?.neptuneDistanceKm ?? MEAN_NEPTUNE_DISTANCE_KM;
       const neptuneLightHours = (neptuneKm / KM_PER_LIGHT_SECOND / 3600).toFixed(1);
-      const firstStar = options?.projectStars?.[span.toItemIndex ?? 0];
+      const starRange = options?.projectStars?.length
+        ? lightYearRange(options.projectStars.map((s) => s.distance))
+        : "";
       return firstCaption(t, [
         { range: [0.13, 0.18, 0.27, 0.33], title: "Past Neptune", detail: `${neptuneLightHours} light-hours` },
         { range: [0.42, 0.47, 0.57, 0.62], title: "Leaving the Solar System", detail: "" },
         {
           range: [0.6, 0.66, 0.74, 0.8],
           title: "The nearby stars",
-          detail: firstStar ? `${lightYears(firstStar.distance)} to ${firstStar.name}` : "",
+          detail: starRange,
         },
       ]);
     }
-    case "project-to-project": {
-      const nextStar = options?.projectStars?.[span.toItemIndex ?? 0];
-      if (!nextStar) return null;
-      return firstCaption(t, [
-        { range: [0.3, 0.4, 0.6, 0.7], title: nextStar.name, detail: lightYears(nextStar.distance) },
-      ]);
-    }
     case "projects-to-astrophotos": {
-      const first = options?.astrophotoTargets?.[span.toItemIndex ?? 0];
+      const range = deepSkyDistanceRange(options?.astrophotoTargets) ?? "";
       return firstCaption(t, [
         { range: [0.1, 0.16, 0.3, 0.36], title: "Leaving the nearby stars", detail: "" },
         {
           range: [0.52, 0.58, 0.72, 0.78],
           title: "The deep sky",
-          detail:
-            first?.distance !== undefined
-              ? `${deepSkyLightYears(first.distance)} to ${first.objectName}`
-              : (first?.objectName ?? ""),
-        },
-      ]);
-    }
-    case "astrophoto-to-astrophoto": {
-      const next = options?.astrophotoTargets?.[span.toItemIndex ?? 0];
-      if (!next) return null;
-      return firstCaption(t, [
-        {
-          range: [0.3, 0.4, 0.6, 0.7],
-          title: next.objectName,
-          detail: next.distance === undefined ? "" : deepSkyLightYears(next.distance),
+          detail: range,
         },
       ]);
     }

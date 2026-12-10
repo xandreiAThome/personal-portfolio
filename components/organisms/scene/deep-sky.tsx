@@ -23,12 +23,14 @@ export interface DeepSkyTarget extends SkyPosition {
 
 /**
  * The names of the Astrophoto objects. The object in view has its Plate and
- * its 3D name, so its label steps aside.
+ * its 3D name, so its label steps aside. At the Astrophotos Intro, hovering an
+ * object highlights its label.
  */
 export function deepSkyLabels(
   layout: SceneLayout,
   targets: readonly DeepSkyTarget[],
   active: number | null,
+  hovered: number | null = null,
 ): SceneLabel[] {
   return targets.flatMap((target, index) =>
     index === active
@@ -37,8 +39,9 @@ export function deepSkyLabels(
           {
             id: `astrophoto-${target.slug}`,
             position: deepSkyPosition(layout, target),
-            text: target.label,
+            text: hovered === index ? target.name : target.label,
             offset: 20,
+            strong: hovered === index,
           },
         ],
   );

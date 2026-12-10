@@ -7,17 +7,21 @@ import {
   type PreparedKeys,
   type ScenePart,
 } from "./earth-to-sun";
-import { flightAt, itemHoldIndex, piecewiseStops, type TimelineSample } from "./timeline";
+import { blendCameraPoses, type InspectSample } from "./entry-inspect";
+import { flightAt, isHoldAt, piecewiseStops, type TimelineSample } from "./timeline";
 import { nearbyStarPosition, type SceneLayout } from "@/lib/sky/layout";
 import type { SkyPosition } from "@/lib/sky/coordinates";
 import { add, length, normalize, scale, sub } from "@/lib/sky/vector";
-import { holdFrame, holdPose, type HoldFrame } from "./hold-frame";
+import { holdFrame, holdPose, orientedHoldFrame, type HoldFrame } from "./hold-frame";
 
 /** A Project's star: a sky position and its distance from Earth in light-years. */
 export type ProjectStarPosition = SkyPosition & { distance: number };
 
 /** How far in front of the camera a Project star sits at its Hold, in scene units. */
 export const STAR_HOLD_DEPTH = 60;
+
+/** How far from the Sun the Projects Intro overview camera sits, in scene units. */
+export const PROJECTS_INTRO_DEPTH = 2600;
 
 /**
  * Where the Project star sits on the screen at its Hold, as tangent offsets
@@ -30,8 +34,28 @@ const STAR_ON_SCREEN = {
   narrow: { right: 0, up: 0.1 },
 } as const;
 
+/** Where the Sun / nearby-stars center sits on screen at the Projects Intro overview. */
+const INTRO_CENTER_ON_SCREEN = {
+  wide: { right: 0.24, up: 0.02 },
+  narrow: { right: 0, up: 0.14 },
+} as const;
+
 /** How far the camera drifts toward and past the star during a Hold, per unit of depth. */
 const HOLD_DRIFT = { forward: 0.04, right: 0.02 } as const;
+const INTRO_DRIFT = { forward: 0.02, right: 0.01 } as const;
+
+/**
+ * The wide overview camera frame at the Projects Intro Hold: looks down on the
+ * ecliptic from `PROJECTS_INTRO_DEPTH`, placing the Sun and surrounding shell
+ * of nearby stars right of center on desktop (beside the Intro Plate) and in
+ * the upper middle on phones.
+ */
+export function projectsIntroFrame(layout: SceneLayout, narrow: boolean): HoldFrame {
+  const eclipticNorth = normalize(layout.poses.about.up);
+  const toward = normalize(sub(layout.poses.projects.target, layout.poses.projects.position));
+  const offset = narrow ? INTRO_CENTER_ON_SCREEN.narrow : INTRO_CENTER_ON_SCREEN.wide;
+  return orientedHoldFrame([0, 0, 0], toward, offset, eclipticNorth, PROJECTS_INTRO_DEPTH);
+}
 
 /**
  * The camera frame at a Project star's Hold. The camera sits on the line
@@ -48,94 +72,159 @@ function holdPoseOf(frame: HoldFrame, t: number): CameraPose {
   return holdPose(frame, t, HOLD_DRIFT);
 }
 
+function introPoseOf(frame: HoldFrame, t: number): CameraPose {
+  return holdPose(frame, t, INTRO_DRIFT);
+}
+
 function poseKey(t: number, pose: CameraPose): PoseKey {
   return { t, position: pose.position, target: pose.target, up: pose.up };
 }
 
+/**
+ * Builds an arced flight between two stars (or from any pose to a star) that
+ * bends back toward the Sun so the camera never brushes past a star along the way.
+ */
+function arcedStarFlight(
+  from: CameraPose,
+  toFrame: HoldFrame,
+  eclipticNorth: readonly [number, number, number],
+): PreparedKeys {
+  const to = holdPoseOf(toFrame, 0);
+  const middle = scale(add(from.position, to.position), 0.5);
+  const separation = length(sub(to.position, from.position));
+  const midLen = length(middle);
+  const inward = midLen > 1e-3 ? scale(middle, 1 / midLen) : eclipticNorth;
+  const arced = sub(middle, scale(inward, 0.2 * separation + 15));
+  return prepareKeys([
+    poseKey(0, from),
+    { t: 0.5, position: arced, target: toFrame.object, up: eclipticNorth },
+    poseKey(1, to),
+  ]);
+}
+
 export interface StarFlightPath {
   /**
-   * The camera pose for a sample on the Flight from the Sun, at a Project
-   * Hold or on a short Flight between Project stars. `null` elsewhere.
+   * The vertical camera pose for a sample on the Flight from the Sun or at the
+   * Projects Intro Hold. `null` elsewhere.
    */
   poseAt: (sample: TimelineSample) => CameraPose | null;
-  /** The pose at the end of the last Project Hold, where the next Waypoint takes over. */
+  /**
+   * The cross-axis camera pose while entering, inspecting, switching, or
+   * exiting a Project entry. `null` when not inspecting Projects.
+   */
+  inspectPose: (inspect: InspectSample) => CameraPose | null;
+  /** The camera pose at Project `index` (`t` in `[0, 1]`). */
+  entryPose: (index: number, t?: number) => CameraPose | null;
+  /** The pose at the end of the Projects Intro Hold, where the next Waypoint takes over. */
   exitPose: CameraPose;
 }
 
 /**
- * The camera path among the nearby stars: the long Flight out of the Solar
- * System to the first Project star, a Hold at each Project star in `order`,
- * and a short Flight from each star to the next.
+ * The camera path among the nearby stars:
+ * - Vertical Journey: the long Flight out of the Solar System to the wide
+ *   Projects Intro overview, and the Projects Intro Hold.
+ * - Cross-axis opt-in inspection: smooth flights from the overview into any
+ *   Project star, arced flights between Project stars, and back to the overview.
  */
 export function starFlightPath(
   layout: SceneLayout,
   stars: readonly ProjectStarPosition[],
   { narrow }: { narrow: boolean },
 ): StarFlightPath {
+  const intro = projectsIntroFrame(layout, narrow);
   const frames = stars.map((star) => starHoldFrame(layout, star, narrow));
   const departure = earthToSunPath(layout).skillsHoldPose(1);
   const eclipticNorth = normalize(layout.poses.about.up);
 
-  const longFlight: PreparedKeys | null = frames.length
-    ? (() => {
-        const arrival = holdPoseOf(frames[0], 0);
-        const outward = sub(arrival.position, departure.position);
-        const firstStar = frames[0].object;
-        return prepareKeys([
-          poseKey(0, departure),
-          {
-            t: 0.22,
-            position: add(departure.position, scale(outward, 0.04)),
-            target: firstStar,
-            up: eclipticNorth,
-          },
-          {
-            t: 0.62,
-            position: add(departure.position, scale(outward, 0.62)),
-            target: firstStar,
-            up: eclipticNorth,
-          },
-          poseKey(1, arrival),
-        ]);
-      })()
-    : null;
+  const introArrival = introPoseOf(intro, 0);
+  const outward = sub(introArrival.position, departure.position);
+  const longFlight: PreparedKeys = prepareKeys([
+    poseKey(0, departure),
+    {
+      t: 0.24,
+      position: add(departure.position, scale(outward, 0.06)),
+      target: [0, 0, 0],
+      up: eclipticNorth,
+    },
+    {
+      t: 0.65,
+      position: add(departure.position, scale(outward, 0.64)),
+      target: [0, 0, 0],
+      up: eclipticNorth,
+    },
+    poseKey(1, introArrival),
+  ]);
 
-  const shortFlights: PreparedKeys[] = frames.slice(1).map((next, i) => {
-    const from = holdPoseOf(frames[i], 1);
-    const to = holdPoseOf(next, 0);
-    // Arc back toward the Sun, away from the shell of stars, so the camera
-    // never brushes past a star on the way, even between close neighbours.
-    const middle = scale(add(from.position, to.position), 0.5);
-    const separation = length(sub(next.object, frames[i].object));
-    const arced = sub(middle, scale(normalize(middle), 0.2 * separation + 15));
+  const enterFlights: PreparedKeys[] = frames.map((targetFrame) => {
+    const arrival = holdPoseOf(targetFrame, 0);
+    const travel = sub(arrival.position, introArrival.position);
     return prepareKeys([
-      poseKey(0, from),
-      { t: 0.5, position: arced, target: next.object, up: eclipticNorth },
-      poseKey(1, to),
+      poseKey(0, introArrival),
+      {
+        t: 0.35,
+        position: add(introArrival.position, scale(travel, 0.3)),
+        target: targetFrame.object,
+        up: eclipticNorth,
+      },
+      {
+        t: 0.72,
+        position: add(introArrival.position, scale(travel, 0.78)),
+        target: targetFrame.object,
+        up: eclipticNorth,
+      },
+      poseKey(1, arrival),
     ]);
   });
 
-  const exitPose = frames.length ? holdPoseOf(frames[frames.length - 1], 1) : departure;
+  const exitPose = introPoseOf(intro, 1);
 
   const poseAt = (sample: TimelineSample): CameraPose | null => {
-    const hold = itemHoldIndex(sample, "projects");
-    if (hold !== null) return frames[hold] ? holdPoseOf(frames[hold], sample.t) : null;
+    if (isHoldAt(sample, "projects")) return introPoseOf(intro, sample.t);
     const flight = flightAt(sample);
-    if (flight?.kind === "about-to-projects") return longFlight ? interpolateKeys(longFlight, flight.t) : null;
-    if (flight?.kind === "project-to-project") {
-      const keys = shortFlights[flight.span.fromItemIndex ?? 0];
-      return keys ? interpolateKeys(keys, flight.t) : null;
-    }
+    if (flight?.kind === "about-to-projects") return interpolateKeys(longFlight, flight.t);
     return null;
   };
 
-  return { poseAt, exitPose };
+  const entryPose = (index: number, t = 0): CameraPose | null =>
+    frames[index] ? holdPoseOf(frames[index], t) : null;
+
+  const inspectPose = (inspect: InspectSample): CameraPose | null => {
+    if (inspect.section !== "projects") return null;
+    if (!inspect.transition) {
+      return inspect.settledIndex !== null ? entryPose(inspect.settledIndex, 0) : null;
+    }
+
+    const { kind, fromIndex, toIndex, t, fromPose } = inspect.transition;
+    if (kind === "depart") return null;
+
+    if (kind === "enter" && toIndex !== null && frames[toIndex]) {
+      if (fromPose) {
+        return interpolateKeys(arcedStarFlight(fromPose, frames[toIndex], eclipticNorth), t);
+      }
+      return interpolateKeys(enterFlights[toIndex], t);
+    }
+
+    if (kind === "switch" && toIndex !== null && frames[toIndex]) {
+      const startPose =
+        fromPose ?? (fromIndex !== null && frames[fromIndex] ? holdPoseOf(frames[fromIndex], 0) : introArrival);
+      return interpolateKeys(arcedStarFlight(startPose, frames[toIndex], eclipticNorth), t);
+    }
+
+    if (kind === "exit") {
+      const startPose =
+        fromPose ?? (fromIndex !== null && frames[fromIndex] ? holdPoseOf(frames[fromIndex], 0) : introArrival);
+      return blendCameraPoses(startPose, introArrival, t);
+    }
+
+    return null;
+  };
+
+  return { poseAt, inspectPose, entryPose, exitPose };
 }
 
 /**
  * How visible each part of the scene is among the nearby stars, from 0 to 1,
- * or `null` outside the Projects. During a Project Hold it matches
- * `VISIBILITY.projects` in `fade.tsx`, where the next Waypoint takes over.
+ * or `null` outside the Projects.
  */
 export function starFlightVisibility(part: ScenePart, sample: TimelineSample): number | null {
   const flight = flightAt(sample);
@@ -154,13 +243,13 @@ export function starFlightVisibility(part: ScenePart, sample: TimelineSample): n
         return 0;
     }
   }
-  if (itemHoldIndex(sample, "projects") !== null || flight?.kind === "project-to-project") {
+  if (isHoldAt(sample, "projects")) {
     return PROJECTS_VISIBILITY[part] ?? 0;
   }
   return null;
 }
 
-/** How visible each part of the scene is at the Project Holds. */
+/** How visible each part of the scene is at the Projects Intro Hold and Project entries. */
 export const PROJECTS_VISIBILITY: Partial<Record<ScenePart, number>> = {
   stars: 0.8,
   solarSystem: 0.25,

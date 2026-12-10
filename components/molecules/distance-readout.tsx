@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { FrameCorners } from "@/components/atoms/frame";
 import { useJourney } from "@/components/organisms/journey-provider";
+import { inspectReadout, sampleInspect } from "@/lib/journey/entry-inspect";
 import { EARTH_ORBIT_DISTANCE_KM, formatFlightDistance, liveReadout } from "@/lib/journey/readout-text";
 import { isAboutHold, isHoldAt, isSkillsHold, sampleTimeline } from "@/lib/journey/timeline";
 import { WAYPOINTS, type WaypointId } from "@/lib/journey/waypoints";
@@ -13,7 +14,7 @@ const WAYPOINT_READOUT = Object.fromEntries(
 ) as Record<WaypointId, string>;
 
 interface DistanceReadoutProps {
-  /** Readout text that depends on the content, such as the range of the Project stars. */
+  /** Readout text that depends on the content, such as the range of the Project stars or deep-sky targets. */
   readouts?: Partial<Record<WaypointId, string>>;
   /** One readout for each Astrophoto, in `order`, such as "Great Orion Nebula · 1,350 light-years". */
   astrophotoReadouts?: readonly string[];
@@ -21,12 +22,23 @@ interface DistanceReadoutProps {
 
 /**
  * Shows the real distance from Earth for the current Waypoint and counts live
- * during Flights. At the Home Sky it shows Manila local time; in Earth orbit
- * it shows "Earth orbit" beneath "36,000 km"; among the Projects and the
- * Astrophotos it follows `liveReadout`.
+ * during vertical Flights and cross-axis entry inspection. At the Home Sky it
+ * shows Manila local time; in Earth orbit it shows "Earth orbit" beneath
+ * "36,000 km"; at Projects/Astrophotos Intro it shows the regional range; while
+ * inspecting an entry it shows that star or deep-sky object.
  */
 export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadoutProps) {
-  const { waypoints, current, skyTime, activeAstrophoto, timeline, frame, sceneMode, distances } = useJourney();
+  const {
+    waypoints,
+    current,
+    skyTime,
+    activeAstrophoto,
+    timeline,
+    frame,
+    inspectRef,
+    sceneMode,
+    distances,
+  } = useJourney();
   const valueRef = useRef<HTMLDivElement>(null);
   const subtextRef = useRef<HTMLDivElement>(null);
 
@@ -58,12 +70,24 @@ export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadou
     let raf = 0;
     const tick = () => {
       if (frame.current.inAnchoredStretch) {
-        const sample = sampleTimeline(timeline, frame.current.scrollScreens);
-        const live = liveReadout(sample, distances);
-        if (live) show(live.value, live.detail);
-        else if (isHoldAt(sample, "home")) show(readouts?.home ?? WAYPOINT_READOUT.home, manilaLabel);
-        else if (isAboutHold(sample)) show(orbitText, "Earth orbit");
-        else if (isSkillsHold(sample)) show(readouts?.about ?? WAYPOINT_READOUT.about, null);
+        const inspect = sampleInspect(inspectRef.current, performance.now());
+        const entryLive = inspectReadout(inspect, distances);
+        if (entryLive) {
+          show(entryLive.value, entryLive.detail);
+        } else {
+          const sample = sampleTimeline(timeline, frame.current.scrollScreens);
+          const live = liveReadout(sample, distances);
+          if (live) show(live.value, live.detail);
+          else if (isHoldAt(sample, "home")) show(readouts?.home ?? WAYPOINT_READOUT.home, manilaLabel);
+          else if (isAboutHold(sample)) show(orbitText, "Earth orbit");
+          else if (isSkillsHold(sample)) show(readouts?.about ?? WAYPOINT_READOUT.about, null);
+          else if (isHoldAt(sample, "projects")) {
+            show(readouts?.projects ?? WAYPOINT_READOUT.projects, "Nearby stars");
+          } else if (isHoldAt(sample, "astrophotos")) {
+            const value = readouts?.astrophotos ?? WAYPOINT_READOUT.astrophotos;
+            show(value, value === WAYPOINT_READOUT.astrophotos ? null : "Deep sky");
+          }
+        }
       } else {
         show(staticText, waypoint?.sectionId === "home" ? manilaLabel : null);
       }
@@ -71,7 +95,7 @@ export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadou
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [sceneMode, timeline, frame, distances, readouts, staticText, manilaLabel, waypoint?.sectionId]);
+  }, [sceneMode, timeline, frame, inspectRef, distances, readouts, staticText, manilaLabel, waypoint?.sectionId]);
 
   if (!waypoint) return null;
 

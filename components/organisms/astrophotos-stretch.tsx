@@ -1,6 +1,5 @@
 "use client";
 
-import type React from "react";
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { useLenis } from "lenis/react";
@@ -11,9 +10,14 @@ import { SectionHeading } from "@/components/molecules/section-heading";
 import { AstrophotoViewer } from "@/components/organisms/astrophoto-viewer";
 import { ItemHold } from "@/components/organisms/item-hold";
 import { useJourney } from "@/components/organisms/journey-provider";
+import { SectionIntroHold } from "@/components/organisms/section-intro-hold";
 import { useIsMobile } from "@/lib/browser-support";
 import type { Astrophoto, Section } from "@/lib/content";
-import { astrophotoContentLayout, type ItemAnchors } from "@/lib/journey/anchors";
+import {
+  astrophotoContentLayout,
+  astrophotosIntroAnchors,
+  type ItemAnchors,
+} from "@/lib/journey/anchors";
 import { plateNumber } from "@/lib/plate-number";
 import { catalogNames, deepSkyReadout } from "@/lib/sky/readout";
 
@@ -26,37 +30,48 @@ interface AstrophotosStretchProps {
 /**
  * The owner's Astrophotos, hung in the sky.
  *
- * - Live scene: one Hold per Astrophoto, in `order`. The camera flies out
- *   along the line from Earth to each object. On wide screens each photograph hangs on
- *   a framed Plate over its glowing object, in the object's true direction;
- *   on phones (`< 768px`) the details show in the fixed bottom caption area,
- *   joined to the object by a leader line. The 3D object names live in the
- *   scene (`ItemHeadings` in journey-scene.tsx); the same names stay
- *   here as visually hidden headings, in reading order.
+ * - Live scene: a single vertical Intro Hold aimed toward the average direction
+ *   of the deep-sky targets, with a framed Intro Plate (copy, Explore CTA, and
+ *   clickable index with linked 3D sky hover). Entering an Astrophoto flies
+ *   cross-axis out to that object in its true direction from Earth.
  * - Static fallback (no WebGL or accessible mode): the Astrophotos stacked in
  *   reading order over the static image.
  *
  * A click on an Astrophoto opens the full-size image in the zoom viewer.
  */
 export function AstrophotosStretch({ section, astrophotos }: AstrophotosStretchProps) {
-  const { sceneMode, sceneReady, timeline, layout, anchoredEnd } = useJourney();
+  const { sceneMode, sceneReady, timeline, layout, anchoredEnd, enterEntry } = useJourney();
   const lenis = useLenis();
   const isMobile = useIsMobile();
   const [open, setOpen] = useState<Astrophoto | null>(null);
 
-  const anchors = useMemo(
+  const targetPositions = useMemo(
     () =>
-      layout
-        ? astrophotoContentLayout(
-            layout,
-            astrophotos.map(({ target }) => ({
-              ra: target.ra,
-              dec: target.dec,
-              distance: target.distance?.lightYears,
-            })),
-          )
-        : null,
-    [layout, astrophotos],
+      astrophotos.map(({ target }) => ({
+        ra: target.ra,
+        dec: target.dec,
+        distance: target.distance?.lightYears,
+      })),
+    [astrophotos],
+  );
+
+  const introAnchor = useMemo(
+    () => (layout ? astrophotosIntroAnchors(layout, targetPositions) : null),
+    [layout, targetPositions],
+  );
+  const anchors = useMemo(
+    () => (layout ? astrophotoContentLayout(layout, targetPositions) : null),
+    [layout, targetPositions],
+  );
+  const indexItems = useMemo(
+    () =>
+      astrophotos.map((astrophoto, index) => ({
+        key: astrophoto.slug,
+        number: String(index + 1).padStart(2, "0"),
+        title: astrophoto.target.commonName ?? astrophoto.target.label,
+        meta: astrophoto.target.label,
+      })),
+    [astrophotos],
   );
 
   // Hold the page still while the viewer is open.
@@ -100,29 +115,39 @@ export function AstrophotosStretch({ section, astrophotos }: AstrophotosStretchP
     );
   }
 
-  // The Flight out to the deep sky starts where the last Project Hold ends.
-  const lastProjectEnd = timeline.flightBetween("projects", "astrophotos")!.start;
-  const firstHold = timeline.holdOf("astrophotos", 0)!;
+  // The Flight out to the deep sky starts where the Projects Intro Hold ends.
+  const projectsEnd = timeline.flightBetween("projects", "astrophotos")!.start;
+  const astrophotosHold = timeline.holdOf("astrophotos")!;
 
   return (
     <div
       className="relative pointer-events-none"
-      // From the last Project Hold to the last Astrophoto Hold, plus one screen so Contact scrolls in.
-      style={{ height: `${(anchoredEnd + 1 - lastProjectEnd) * 100}dvh` }}
+      // From the Projects Intro Hold to the Astrophotos Intro Hold, plus one screen so Contact scrolls in.
+      style={{ height: `${(anchoredEnd + 1 - projectsEnd) * 100}dvh` }}
     >
       <section
         id="astrophotos"
         aria-labelledby="astrophotos-heading"
         className="pointer-events-none absolute inset-x-0"
         style={{
-          top: `${(firstHold.start - lastProjectEnd) * 100}dvh`,
-          height: `${(anchoredEnd - firstHold.start) * 100}dvh`,
+          top: `${(astrophotosHold.start - projectsEnd) * 100}dvh`,
+          height: `${(astrophotosHold.end - astrophotosHold.start) * 100}dvh`,
         }}
       >
         <h2 id="astrophotos-heading" className="sr-only">
           {section.heading}
         </h2>
-        <Markdown html={section.body} className="sr-only" />
+        <SectionIntroHold
+          waypoint="astrophotos"
+          eyebrow="Deep sky"
+          countLabel={`${String(astrophotos.length).padStart(2, "0")} ${astrophotos.length === 1 ? "Astrophoto" : "Astrophotos"}`}
+          body={section.body}
+          ctaLabel="Explore astrophotos"
+          items={indexItems}
+          anchors={sceneReady ? introAnchor : null}
+          isMobile={isMobile}
+          onEnter={(index) => enterEntry("astrophotos", index)}
+        />
         <ol>
           {astrophotos.map((astrophoto, index) => (
             <AstrophotoHold

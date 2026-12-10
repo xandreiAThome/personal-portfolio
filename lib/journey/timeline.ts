@@ -2,22 +2,18 @@ import type { WaypointId } from "./waypoints";
 
 /** Scroll lengths, in screen heights, from the Journey spec. */
 export const TIMELINE_LENGTHS = {
-  /** A Hold at a Waypoint or item: about 1 screen. */
+  /** A Hold at a Waypoint: about 1 screen. */
   hold: 1,
   /** The initial climb from Manila ground into Earth orbit. */
   orbitFlight: 1.5,
   /** Each long Flight between major regions (Earth orbit -> Solar System, Sun -> stars, etc.). */
   longFlight: 2.5,
-  /** A short Flight between two Projects or two Astrophotos: about 0.5 screens. */
-  shortFlight: 0.5,
 } as const;
 
 export interface HoldSpan {
   kind: "hold";
   id: string;
   waypoint: WaypointId;
-  /** Index of the Project or Astrophoto when the Waypoint has one Hold per item. */
-  itemIndex?: number;
   start: number;
   end: number;
   length: number;
@@ -28,8 +24,6 @@ export interface FlightSpan {
   id: string;
   from: WaypointId;
   to: WaypointId;
-  fromItemIndex?: number;
-  toItemIndex?: number;
   start: number;
   end: number;
   length: number;
@@ -41,8 +35,8 @@ export interface JourneyTimeline {
   spans: readonly TimelineSpan[];
   /** Total scroll travel in screen heights. Page height is `totalScreens + 1` screens. */
   totalScreens: number;
-  /** Finds the primary Hold span for a Waypoint (and optional item index). */
-  holdOf: (waypoint: WaypointId, itemIndex?: number) => HoldSpan | undefined;
+  /** Finds the primary Hold span for a Waypoint. */
+  holdOf: (waypoint: WaypointId) => HoldSpan | undefined;
   /** Finds a Hold span by its explicit id (such as `"hold-skills"`). */
   holdById: (id: string) => HoldSpan | undefined;
   /** Finds a Flight span leaving a Waypoint to another Waypoint. */
@@ -57,22 +51,23 @@ export interface TimelineCounts {
 }
 
 /**
- * Builds the full scroll timeline of alternating Holds and Flights, in screen
- * heights, for the current number of Projects and Astrophotos.
+ * Builds the vertical scroll timeline of section-level Holds and Flights, in
+ * screen heights. Individual Projects and Astrophotos are explored opt-in from
+ * their section Intro Holds, so vertical scroll stays compact regardless of how
+ * many entries exist.
  */
-export function buildTimeline({ projectCount, astrophotoCount }: TimelineCounts): JourneyTimeline {
+export function buildTimeline({ astrophotoCount }: TimelineCounts): JourneyTimeline {
   const spans: TimelineSpan[] = [];
   let cursor = 0;
 
-  const pushHold = (waypoint: WaypointId, itemIndex?: number, explicitId?: string) => {
+  const pushHold = (waypoint: WaypointId, explicitId?: string) => {
     const start = cursor;
     const length = TIMELINE_LENGTHS.hold;
     cursor += length;
     spans.push({
       kind: "hold",
-      id: explicitId ?? (itemIndex === undefined ? `hold-${waypoint}` : `hold-${waypoint}-${itemIndex}`),
+      id: explicitId ?? `hold-${waypoint}`,
       waypoint,
-      ...(itemIndex === undefined ? {} : { itemIndex }),
       start,
       end: cursor,
       length,
@@ -83,23 +78,15 @@ export function buildTimeline({ projectCount, astrophotoCount }: TimelineCounts)
     from: WaypointId,
     to: WaypointId,
     length: number,
-    fromItemIndex?: number,
-    toItemIndex?: number,
     explicitId?: string,
   ) => {
     const start = cursor;
     cursor += length;
-    const suffix =
-      fromItemIndex !== undefined && toItemIndex !== undefined
-        ? `${from}-${fromItemIndex}-to-${to}-${toItemIndex}`
-        : `${from}-to-${to}`;
     spans.push({
       kind: "flight",
-      id: explicitId ?? `flight-${suffix}`,
+      id: explicitId ?? `flight-${from}-to-${to}`,
       from,
       to,
-      ...(fromItemIndex === undefined ? {} : { fromItemIndex }),
-      ...(toItemIndex === undefined ? {} : { toItemIndex }),
       start,
       end: cursor,
       length,
@@ -111,27 +98,20 @@ export function buildTimeline({ projectCount, astrophotoCount }: TimelineCounts)
   pushHold("home");
   pushFlight("home", "about", TIMELINE_LENGTHS.orbitFlight);
   pushHold("about");
-  pushFlight("about", "about", TIMELINE_LENGTHS.longFlight, undefined, undefined, "flight-about-to-skills");
-  pushHold("about", undefined, "hold-skills");
+  pushFlight("about", "about", TIMELINE_LENGTHS.longFlight, "flight-about-to-skills");
+  pushHold("about", "hold-skills");
 
-  // 2. Flight to nearby stars -> Project Holds & short Flights
-  const projects = Math.max(projectCount, 1);
-  pushFlight("about", "projects", TIMELINE_LENGTHS.longFlight, undefined, 0);
-  for (let i = 0; i < projects; i++) {
-    if (i > 0) pushFlight("projects", "projects", TIMELINE_LENGTHS.shortFlight, i - 1, i);
-    pushHold("projects", i);
-  }
+  // 2. Flight to nearby stars -> Projects Intro Hold
+  pushFlight("about", "projects", TIMELINE_LENGTHS.longFlight);
+  pushHold("projects");
 
-  // 3. Optional Astrophotos Holds & short Flights
+  // 3. Optional Astrophotos Intro Hold
   if (astrophotoCount > 0) {
-    pushFlight("projects", "astrophotos", TIMELINE_LENGTHS.longFlight, projects - 1);
-    for (let i = 0; i < astrophotoCount; i++) {
-      if (i > 0) pushFlight("astrophotos", "astrophotos", TIMELINE_LENGTHS.shortFlight, i - 1, i);
-      pushHold("astrophotos", i);
-    }
-    pushFlight("astrophotos", "contact", TIMELINE_LENGTHS.longFlight, astrophotoCount - 1);
+    pushFlight("projects", "astrophotos", TIMELINE_LENGTHS.longFlight);
+    pushHold("astrophotos");
+    pushFlight("astrophotos", "contact", TIMELINE_LENGTHS.longFlight);
   } else {
-    pushFlight("projects", "contact", TIMELINE_LENGTHS.longFlight, projects - 1);
+    pushFlight("projects", "contact", TIMELINE_LENGTHS.longFlight);
   }
 
   // 4. Contact Hold
@@ -140,12 +120,12 @@ export function buildTimeline({ projectCount, astrophotoCount }: TimelineCounts)
   return {
     spans,
     totalScreens: cursor,
-    holdOf: (waypoint, itemIndex) =>
+    holdOf: (waypoint) =>
       spans.find(
         (s): s is HoldSpan =>
           s.kind === "hold" &&
           s.waypoint === waypoint &&
-          (itemIndex === undefined ? s.itemIndex === undefined || s.itemIndex === 0 : s.itemIndex === itemIndex),
+          (waypoint !== "about" || s.id === "hold-about"),
       ),
     holdById: (id) => spans.find((s): s is HoldSpan => s.kind === "hold" && s.id === id),
     flightBetween: (from, to) =>
@@ -166,17 +146,14 @@ export function holdScrollPx(hold: HoldSpan, viewportHeight: number): number {
 }
 
 /**
- * Where the anchored stretch ends, in screen heights: the end of the last
- * Astrophoto Hold. Without Astrophotos, the Flight from the nearby stars
- * straight to the Milky Way is anchored too, so the stretch ends where
- * Contact begins. Past it, Contact still scrolls freely until it moves onto
- * the timeline too.
+ * Where the anchored stretch ends, in screen heights: the end of the
+ * Astrophotos Intro Hold. Without Astrophotos, the Flight from the nearby
+ * stars straight to the Milky Way is anchored too, so the stretch ends where
+ * Contact begins. Past it, Contact scrolls freely.
  */
 export function anchoredStretchEnd(timeline: JourneyTimeline): number {
-  const lastAstrophotoHold = timeline.spans.findLast(
-    (s) => s.kind === "hold" && s.waypoint === "astrophotos",
-  );
-  if (lastAstrophotoHold) return lastAstrophotoHold.end;
+  const astrophotosHold = timeline.holdOf("astrophotos");
+  if (astrophotosHold) return astrophotosHold.end;
   const toContact = timeline.flightBetween("projects", "contact");
   return toContact?.end ?? timeline.holdById("hold-skills")?.end ?? 7.0;
 }
@@ -221,29 +198,25 @@ export function isEarthToSunFlight(sample: TimelineSample): boolean {
   return isHomeToAboutFlight(sample) || isAboutToSkillsFlight(sample);
 }
 
-/** A Waypoint with one Hold for each of its items: each Project or each Astrophoto. */
+/** A Waypoint whose entries are explored opt-in from its Intro Hold: Projects or Astrophotos. */
 export type ItemWaypointId = "projects" | "astrophotos";
 
 /**
- * Which Flight a Flight span is, for the camera, the readout and the Flight
- * captions:
+ * Which vertical Flight a Flight span is, for the camera, the readout and the
+ * Flight captions:
  *
  * - `home-to-about`: Manila to Earth orbit.
  * - `about-to-skills`: Earth orbit past the Moon to the Solar System.
- * - `about-to-projects`: the Sun to the first Project star.
- * - `project-to-project`: a short Flight between two Project stars.
- * - `projects-to-astrophotos`: the last Project star out to the first deep-sky object.
- * - `astrophoto-to-astrophoto`: a short Flight between two deep-sky objects.
- * - `projects-to-contact`: the last Project star straight to the Milky Way, without Astrophotos.
- * - `astrophotos-to-contact`: the last deep-sky object to the Milky Way.
+ * - `about-to-projects`: the Sun out to the nearby stars overview.
+ * - `projects-to-astrophotos`: the nearby stars out to the deep sky overview.
+ * - `projects-to-contact`: the nearby stars straight to the Milky Way, without Astrophotos.
+ * - `astrophotos-to-contact`: the deep sky out to the Milky Way.
  */
 export type FlightKind =
   | "home-to-about"
   | "about-to-skills"
   | "about-to-projects"
-  | "project-to-project"
   | "projects-to-astrophotos"
-  | "astrophoto-to-astrophoto"
   | "projects-to-contact"
   | "astrophotos-to-contact";
 
@@ -257,9 +230,7 @@ export interface FlightAt {
 const FLIGHT_KINDS: Record<string, FlightKind> = {
   "home->about": "home-to-about",
   "about->projects": "about-to-projects",
-  "projects->projects": "project-to-project",
   "projects->astrophotos": "projects-to-astrophotos",
-  "astrophotos->astrophotos": "astrophoto-to-astrophoto",
   "projects->contact": "projects-to-contact",
   "astrophotos->contact": "astrophotos-to-contact",
 };
@@ -270,25 +241,6 @@ export function flightAt(sample: TimelineSample): FlightAt | null {
   if (span.kind !== "flight") return null;
   const kind = span.id === "flight-about-to-skills" ? "about-to-skills" : FLIGHT_KINDS[`${span.from}->${span.to}`];
   return kind ? { kind, span, t } : null;
-}
-
-/** The index of the item (Project or Astrophoto) whose Hold holds `sample`, or `null` outside that Waypoint's Holds. */
-export function itemHoldIndex(sample: TimelineSample, waypoint: ItemWaypointId): number | null {
-  const { span } = sample;
-  if (span.kind !== "hold" || span.waypoint !== waypoint) return null;
-  return span.itemIndex ?? 0;
-}
-
-/**
- * The index of the item (Project or Astrophoto) in view at `sample`: the
- * item of the Hold, or the nearer item during a Flight to, between or away
- * from that Waypoint's items. `null` when none of them is in view.
- */
-export function itemIndexAt(sample: TimelineSample, waypoint: ItemWaypointId): number | null {
-  const { span, t } = sample;
-  if (span.kind === "hold") return itemHoldIndex(sample, waypoint);
-  if (t < 0.5) return span.from === waypoint ? (span.fromItemIndex ?? 0) : null;
-  return span.to === waypoint ? (span.toItemIndex ?? 0) : null;
 }
 
 /** Evaluates which Hold or Flight is active at a scroll position in screen heights. */

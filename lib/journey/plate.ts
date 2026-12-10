@@ -6,9 +6,7 @@ import {
   isAboutToSkillsFlight,
   isHoldAt,
   isHomeToAboutFlight,
-  itemHoldIndex,
   ramp,
-  type ItemWaypointId,
   type TimelineSample,
 } from "./timeline";
 
@@ -124,35 +122,5 @@ export function aboutPlateState(sample: TimelineSample): PlateMotionState {
       faceWeight: 1 - ramp(sample.t, 0, 0.12),
     };
   }
-  return { opacity: 0, faceWeight: 0 };
-}
-
-/**
- * Live opacity and face-camera weight for the Plate of the item (Project or
- * Astrophoto) with `index` in `order`: it turns in at the end of the Flight
- * that arrives at its star or object, faces the visitor throughout its Hold,
- * and tilts away at the start of the Flight that leaves it.
- */
-export function itemPlateState(sample: TimelineSample, waypoint: ItemWaypointId, index: number): PlateMotionState {
-  if (itemHoldIndex(sample, waypoint) === index) {
-    return { opacity: 1, faceWeight: 1 };
-  }
-  const { span, t } = sample;
-  if (span.kind !== "flight") return { opacity: 0, faceWeight: 0 };
-
-  const arriving = span.to === waypoint && (span.toItemIndex ?? 0) === index;
-  if (arriving) {
-    // A long Flight takes 2.5 screens, a short Flight only 0.5. Each Plate (and
-    // each phone caption) waits until the long Flight's caption has gone.
-    const [fadeFrom, turnFrom] = span.from === waypoint ? [0.7, 0.72] : [0.82, 0.84];
-    return { opacity: ramp(t, fadeFrom, 0.96), faceWeight: ramp(t, turnFrom, 1) };
-  }
-
-  const leaving = span.from === waypoint && span.fromItemIndex === index;
-  if (leaving) {
-    const fadeTo = 0.3;
-    return { opacity: 1 - ramp(t, 0.02, fadeTo), faceWeight: 1 - ramp(t, 0, fadeTo * 0.8) };
-  }
-
   return { opacity: 0, faceWeight: 0 };
 }

@@ -63,7 +63,7 @@ function setHash(hash: string) {
 
 /**
  * The slug of the Project that the URL hash opens, or null. `open` sets the
- * hash to `#project-<slug>`, and `close` clears it.
+ * hash to `#project-<slug>`, and `close` returns it to `#projects`.
  */
 export function useProjectHash(slugs: readonly string[]) {
   const hash = useSyncExternalStore(
@@ -72,7 +72,7 @@ export function useProjectHash(slugs: readonly string[]) {
     () => "",
   );
   const open = useCallback((next: string) => setHash(`#${projectId(next)}`), []);
-  const close = useCallback(() => setHash(""), []);
+  const close = useCallback(() => setHash("#projects"), []);
   return {
     openSlug: projectSlug(hash, slugs),
     open,

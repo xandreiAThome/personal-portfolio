@@ -6,9 +6,8 @@ import { FrameCorners } from "@/components/atoms/frame";
 import { useJourney } from "@/components/organisms/journey-provider";
 import { Plate, usePlateStage } from "@/components/organisms/scene/plate-stage";
 import type { ItemAnchors } from "@/lib/journey/anchors";
-import { itemPlateState } from "@/lib/journey/plate";
-import { itemHoldId } from "@/lib/journey/step-scroll";
-import { sampleTimeline, type ItemWaypointId } from "@/lib/journey/timeline";
+import { entryPlateState, sampleInspect } from "@/lib/journey/entry-inspect";
+import type { ItemWaypointId } from "@/lib/journey/timeline";
 
 interface ItemHoldProps {
   /** The Waypoint of the item: a Project or an Astrophoto. */
@@ -33,11 +32,11 @@ interface ItemHoldProps {
 }
 
 /**
- * One Project at its star or one Astrophoto at its object, at its Hold: a
- * framed Plate on wide screens, or the fixed bottom caption on phones,
- * joined to the star or object by a leader line. Both fade and turn with
- * the item's Plate state. A keyboard visitor who tabs into the Plate flies
- * to its Hold, so the Plate is in view.
+ * One Project at its star or one Astrophoto at its object while being
+ * inspected: a framed Plate on wide screens, or the fixed bottom caption on
+ * phones (positioned cleanly above the EntryHud bar), joined to the star or
+ * object by a leader line. Both fade and turn with cross-axis entry inspection.
+ * A keyboard visitor who tabs into the Plate enters that entry automatically.
  */
 export function ItemHold({
   waypoint,
@@ -51,22 +50,27 @@ export function ItemHold({
   plate,
   caption,
 }: ItemHoldProps) {
-  const { timeline, frame, sceneMode, flyToStop } = useJourney();
+  const { inspectRef, inspectedEntry, sceneMode, sceneReady } = useJourney();
   const stage = usePlateStage();
   const captionRef = useRef<HTMLDivElement>(null);
   const lineRef = useRef<SVGLineElement>(null);
   const dotRef = useRef<SVGCircleElement>(null);
+  const isEntryActive =
+    sceneMode === "live" &&
+    sceneReady &&
+    inspectedEntry?.section === waypoint &&
+    inspectedEntry.index === index;
 
   const getState = () => {
     if (sceneMode !== "live") return { opacity: 0, faceWeight: 0 };
-    return itemPlateState(sampleTimeline(timeline, frame.current.scrollScreens), waypoint, index);
+    return entryPlateState(sampleInspect(inspectRef.current, performance.now()), waypoint, index);
   };
   const latestState = useRef(getState);
   useLayoutEffect(() => {
     latestState.current = getState;
   });
 
-  // Phones: the bottom caption fades with the Plate state.
+  // Phones: the bottom caption fades with the entry Plate state.
   useEffect(() => {
     if (!isMobile || !anchors) return;
     let raf = 0;
@@ -93,16 +97,10 @@ export function ItemHold({
       getOpacity: () => latestState.current().opacity,
       getOrigin: (size) => {
         const rect = captionRef.current?.getBoundingClientRect();
-        return { x: size.width / 2, y: rect ? rect.top : size.height - 220 };
+        return { x: size.width / 2, y: rect ? rect.top : size.height - 260 };
       },
     });
   }, [isMobile, anchors, stage, id]);
-
-  const handleFocus = (event: React.FocusEvent<HTMLDivElement>) => {
-    if (sceneMode === "live" && event.target.matches(":focus-visible")) {
-      flyToStop(itemHoldId(waypoint, index));
-    }
-  };
 
   return (
     <li>
@@ -122,16 +120,20 @@ export function ItemHold({
               : null
           }
           backing="framed"
+          ariaHidden={!isEntryActive}
+          inert={!isEntryActive}
           className={plateClassName}
           getState={() => latestState.current()}
         >
-          <div onFocus={handleFocus}>{plate}</div>
+          {plate}
         </Plate>
       ) : (
         <div
           ref={captionRef}
           data-lenis-prevent
-          className="pointer-events-none fixed inset-x-3 bottom-3 z-30 max-h-[42dvh] overflow-y-auto border border-hairline bg-background/70 px-3.5 py-3 opacity-0 backdrop-blur-[2px]"
+          aria-hidden={!isEntryActive || undefined}
+          inert={!isEntryActive || undefined}
+          className="pointer-events-none fixed inset-x-3 bottom-[60px] z-30 max-h-[36dvh] overflow-y-auto border border-hairline bg-background/75 px-3.5 py-3 opacity-0 backdrop-blur-[2px]"
         >
           <FrameCorners />
           {caption}

@@ -282,4 +282,60 @@ describe("earthToSunPath", () => {
     checkFlight(fullMoonPath.orbitFlightPose, [0.3, 0.65]);
     checkFlight(fullMoonPath.moonToSunFlightPose, [0.16, 0.28, 0.38, 0.48, 0.68]);
   });
+
+  it("keeps cumulative gaze turning and camera roll modest across lunar phases during flight-about-to-skills", () => {
+    const dates = [
+      "2026-12-10T14:00:00Z", // New Moon
+      "2026-12-17T14:00:00Z", // First Quarter
+      "2026-12-24T14:00:00Z", // Full Moon
+      "2026-12-31T14:00:00Z", // Last Quarter
+      "2026-03-21T02:00:00Z", // Vernal equinox
+      "2026-06-21T18:00:00Z", // Summer solstice
+      "2026-09-22T09:00:00Z", // Autumnal equinox
+    ];
+
+    const angleDeg = (a: Vec3, b: Vec3) =>
+      (Math.acos(Math.min(Math.max(dot(normalize(a), normalize(b)), -1), 1)) * 180) / Math.PI;
+
+    for (const iso of dates) {
+      const dateLayout = sceneLayout(new Date(iso));
+      const datePath = earthToSunPath(dateLayout);
+      const moon = moonPosition(dateLayout);
+      let totalTurnDeg = 0;
+      let totalRollDeg = 0;
+      let prevDir: Vec3 | null = null;
+      let prevUp: Vec3 | null = null;
+
+      for (let i = 0; i <= 120; i++) {
+        const pose = datePath.moonToSunFlightPose(i / 120);
+        const dir = normalize(sub(pose.target, pose.position));
+        if (prevDir && prevUp) {
+          totalTurnDeg += angleDeg(prevDir, dir);
+          totalRollDeg += angleDeg(prevUp, pose.up);
+        }
+        prevDir = dir;
+        prevUp = pose.up;
+      }
+
+      const startPose = datePath.moonToSunFlightPose(0);
+      const endPose = datePath.moonToSunFlightPose(1);
+      const netDeg = angleDeg(
+        sub(startPose.target, startPose.position),
+        sub(endPose.target, endPose.position),
+      );
+      // Total turning stays close to the direct geodesic angle (no 300°+ Moon-tracking whips)
+      // and camera roll stays level with the ecliptic.
+      expect(totalTurnDeg).toBeLessThan(netDeg + 45);
+      expect(totalTurnDeg).toBeLessThan(205);
+      expect(totalRollDeg).toBeLessThan(50);
+
+      // Moon stays clearly framed on screen during closest approach (t = 0.38).
+      const moonPx = projectToPixels(moon, datePath.moonToSunFlightPose(0.38), 1440, 900);
+      expect(moonPx.z).toBeLessThan(1);
+      expect(moonPx.x).toBeGreaterThan(250);
+      expect(moonPx.x).toBeLessThan(1190);
+      expect(moonPx.y).toBeGreaterThan(150);
+      expect(moonPx.y).toBeLessThan(750);
+    }
+  });
 });

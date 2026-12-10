@@ -13,9 +13,13 @@ import { SectionHeading } from "@/components/molecules/section-heading";
 import { ItemHold } from "@/components/organisms/item-hold";
 import { useJourney } from "@/components/organisms/journey-provider";
 import { ProjectPanel } from "@/components/organisms/project-panel";
+import { SectionIntroHold } from "@/components/organisms/section-intro-hold";
 import type { Project, Section } from "@/lib/content";
-import { projectContentLayout, type ItemAnchors } from "@/lib/journey/anchors";
-import { itemHoldId } from "@/lib/journey/step-scroll";
+import {
+  projectContentLayout,
+  projectsIntroAnchors,
+  type ItemAnchors,
+} from "@/lib/journey/anchors";
 import { plateNumber } from "@/lib/plate-number";
 import {
   PROJECT_CARD_SCROLL_MARGIN,
@@ -36,12 +40,11 @@ interface ProjectsStretchProps {
 /**
  * The Projects among the nearby stars.
  *
- * - Live scene: one Hold per Project at its real star, in `order`. On wide
- *   screens each Project's image, tags and summary sit on a Plate beside its
- *   star; on phones (`< 768px`) they show in the fixed bottom caption area,
- *   joined to the star by a leader line. The 3D titles live in the scene
- *   (`ItemHeadings` in journey-scene.tsx); the same titles stay here as
- *   visually hidden headings, in reading order.
+ * - Live scene: a single vertical Intro Hold overlooking the nearby-stars shell
+ *   with a framed Intro Plate (copy, Explore CTA, and clickable index with
+ *   linked 3D sky hover). Entering a Project flies cross-axis to its real star,
+ *   showing its Plate on desktop or bottom caption on phones. All Projects stay
+ *   in the HTML DOM in reading order.
  * - Static fallback (no WebGL or accessible mode): the Projects stacked in
  *   reading order over the static image.
  *
@@ -49,14 +52,13 @@ interface ProjectsStretchProps {
  * that starts at `#project-<slug>` flies to that star first, then opens the panel.
  */
 export function ProjectsStretch({ section, projects }: ProjectsStretchProps) {
-  const { sceneMode, sceneReady, timeline, layout, anchoredEnd, flyToStop } = useJourney();
+  const { sceneMode, sceneReady, timeline, layout, anchoredEnd, enterEntry } = useJourney();
   const lenis = useLenis();
   const slugs = useMemo(() => projects.map((p) => p.slug), [projects]);
   const { openSlug, open, close } = useProjectHash(slugs);
   const isMobile = useIsMobile();
   // The Project of a visit that starts at `#project-<slug>`. Its panel stays shut
-  // until the camera has flown to its star. Read from the browser on the first
-  // client render: during hydration `openSlug` still holds the server value.
+  // until the camera has flown to its star.
   const [arrivingSlug, setArrivingSlug] = useState(() =>
     typeof window === "undefined" ? null : projectSlug(window.location.hash, slugs),
   );
@@ -65,9 +67,20 @@ export function ProjectsStretch({ section, projects }: ProjectsStretchProps) {
       ? (projects.find((p) => p.slug === openSlug) ?? null)
       : null;
 
+  const introAnchor = useMemo(() => (layout ? projectsIntroAnchors(layout) : null), [layout]);
   const anchors = useMemo(
     () => (layout ? projectContentLayout(layout, projects.map((p) => p.star)) : null),
     [layout, projects],
+  );
+  const indexItems = useMemo(
+    () =>
+      projects.map((project, index) => ({
+        key: project.slug,
+        number: String(index + 1).padStart(2, "0"),
+        title: project.title,
+        meta: project.star.name,
+      })),
+    [projects],
   );
 
   // A visit that starts at `#project-<slug>`: fly to that Project's star, then open its panel.
@@ -88,8 +101,13 @@ export function ProjectsStretch({ section, projects }: ProjectsStretchProps) {
       requestAnimationFrame(arrive);
       return;
     }
-    flyToStop(itemHoldId("projects", target.index), { onArrive: arrive });
-  }, [lenis, sceneMode, sceneReady, slugs, flyToStop, open]);
+    enterEntry("projects", target.index, { onArrive: arrive });
+  }, [lenis, sceneMode, sceneReady, slugs, enterEntry, open]);
+
+  const openProjectPanel = (slug: string) => {
+    setArrivingSlug(null);
+    open(slug);
+  };
 
   // Hold the page still while the panel is open.
   useEffect(() => {
@@ -122,7 +140,7 @@ export function ProjectsStretch({ section, projects }: ProjectsStretchProps) {
                     tags={project.tags}
                     isPrivate={project.private}
                     star={`${project.star.name} · ${lightYears(project.star.distance)}`}
-                    onOpen={() => open(project.slug)}
+                    onOpen={() => openProjectPanel(project.slug)}
                   />
                 </li>
               ))}
@@ -135,11 +153,10 @@ export function ProjectsStretch({ section, projects }: ProjectsStretchProps) {
   }
 
   const skillsEnd = timeline.holdById("hold-skills")!.end;
-  const firstHold = timeline.holdOf("projects", 0)!;
-  const lastHoldEnd = timeline.holdOf("projects", projects.length - 1)?.end ?? firstHold.end;
-  // Up to the end of the last Project Hold, where `AstrophotosStretch` takes over. Without
+  const projectsHold = timeline.holdOf("projects")!;
+  // Up to the end of the Projects Intro Hold, where `AstrophotosStretch` takes over. Without
   // Astrophotos, on through the Flight to the Milky Way, plus one screen so Contact scrolls in.
-  const stretchEnd = timeline.holdOf("astrophotos") ? lastHoldEnd : anchoredEnd + 1;
+  const stretchEnd = timeline.holdOf("astrophotos") ? projectsHold.end : anchoredEnd + 1;
 
   return (
     <div
@@ -151,14 +168,24 @@ export function ProjectsStretch({ section, projects }: ProjectsStretchProps) {
         aria-labelledby="projects-heading"
         className="pointer-events-none absolute inset-x-0"
         style={{
-          top: `${(firstHold.start - skillsEnd) * 100}dvh`,
-          height: `${(lastHoldEnd - firstHold.start) * 100}dvh`,
+          top: `${(projectsHold.start - skillsEnd) * 100}dvh`,
+          height: `${(projectsHold.end - projectsHold.start) * 100}dvh`,
         }}
       >
         <h2 id="projects-heading" className="sr-only">
           {section.heading}
         </h2>
-        <Markdown html={section.body} className="sr-only" />
+        <SectionIntroHold
+          waypoint="projects"
+          eyebrow="Showcase"
+          countLabel={`${String(projects.length).padStart(2, "0")} ${projects.length === 1 ? "Project" : "Projects"}`}
+          body={section.body}
+          ctaLabel="Explore projects"
+          items={indexItems}
+          anchors={sceneReady ? introAnchor : null}
+          isMobile={isMobile}
+          onEnter={(index) => enterEntry("projects", index)}
+        />
         <ol>
           {projects.map((project, index) => (
             <ProjectHold
@@ -168,7 +195,7 @@ export function ProjectsStretch({ section, projects }: ProjectsStretchProps) {
               total={projects.length}
               anchors={sceneReady && anchors ? anchors[index] : null}
               isMobile={isMobile}
-              onOpen={() => open(project.slug)}
+              onOpen={() => openProjectPanel(project.slug)}
             />
           ))}
         </ol>

@@ -1,4 +1,5 @@
 import { seededRandom } from "@/lib/random";
+import { add, length, scale, sub, type Vec3 } from "./vector";
 
 export interface SkillStar {
   name: string;
@@ -17,7 +18,8 @@ export interface SkillConstellation {
 }
 
 const SEED = 20_041;
-const MIN_SPACING = 0.22;
+const MIN_SPACING = 0.3;
+const PLACEMENT_ATTEMPTS = 80;
 
 /**
  * The Skill Constellation: a made-up constellation with one star for each
@@ -29,17 +31,44 @@ export function skillConstellation(skills: readonly string[]): SkillConstellatio
   const random = seededRandom(SEED);
   const stars: SkillStar[] = [];
   for (const name of skills) {
-    let x = 0;
-    let y = 0;
-    // Keep the stars apart when there is room. Give up after a few tries.
-    for (let attempt = 0; attempt < 30; attempt++) {
-      x = random() * 2 - 1;
-      y = (random() * 2 - 1) * 0.6;
-      if (stars.every((s) => Math.hypot(s.x - x, s.y - y) >= MIN_SPACING)) break;
+    let bestX = 0;
+    let bestY = 0;
+    let bestClearance = -1;
+    // Keep the logo stars well spaced when there is room, choosing the clearest candidate.
+    for (let attempt = 0; attempt < PLACEMENT_ATTEMPTS; attempt++) {
+      const x = random() * 2 - 1;
+      const y = (random() * 2 - 1) * 0.6;
+      const clearance =
+        stars.length === 0
+          ? Number.POSITIVE_INFINITY
+          : Math.min(...stars.map((s) => Math.hypot(s.x - x, s.y - y)));
+      if (clearance > bestClearance) {
+        bestClearance = clearance;
+        bestX = x;
+        bestY = y;
+      }
+      if (clearance >= MIN_SPACING) break;
     }
-    stars.push({ name, x, y, brightness: 0.5 + random() * 0.5 });
+    stars.push({ name, x: bestX, y: bestY, brightness: 0.5 + random() * 0.5 });
   }
   return { stars, lines: spanningTree(stars) };
+}
+
+/**
+ * Trims `gap` scene units off both ends of a constellation line segment so the
+ * line meets each skill logo star's aura cleanly without slashing through the glyph.
+ * Returns `null` if the two points are too close to leave a visible segment.
+ */
+export function trimmedConstellationSegment(
+  a: Vec3,
+  b: Vec3,
+  gap: number,
+): [Vec3, Vec3] | null {
+  const delta = sub(b, a);
+  const dist = length(delta);
+  if (dist <= gap * 2 + 1e-4) return null;
+  const step = scale(delta, gap / dist);
+  return [add(a, step), sub(b, step)];
 }
 
 /** Prim's algorithm: the shortest set of lines that joins all the stars. */

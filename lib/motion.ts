@@ -22,10 +22,24 @@ export const CLICK_SCROLL = {
  * uses Lenis when it is ready, or else the browser's smooth scroll. In
  * accessible mode, it jumps immediately.
  */
-export function clickScrollTo(lenis: Lenis | undefined, target: number | HTMLElement) {
+export function clickScrollTo(
+  lenis: Lenis | undefined,
+  target: number | HTMLElement,
+  options?: { onComplete?: () => void },
+) {
   const reduced = isAccessibleMode();
   const behavior = reduced ? "instant" : "smooth";
-  if (lenis) lenis.scrollTo(target, reduced ? { immediate: true } : CLICK_SCROLL);
-  else if (typeof target === "number") window.scrollTo({ top: target, behavior });
-  else target.scrollIntoView({ behavior });
+  const onComplete = options?.onComplete;
+  if (lenis) {
+    lenis.scrollTo(
+      target,
+      reduced ? { immediate: true, onComplete } : { ...CLICK_SCROLL, onComplete },
+    );
+  } else if (typeof target === "number") {
+    window.scrollTo({ top: target, behavior });
+    onComplete?.();
+  } else {
+    target.scrollIntoView({ behavior });
+    onComplete?.();
+  }
 }

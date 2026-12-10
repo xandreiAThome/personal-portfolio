@@ -2,27 +2,27 @@
 
 import { cn } from "@/lib/utils";
 import { useJourney } from "@/components/organisms/journey-provider";
-import { itemHoldId, itemIndexIn } from "@/lib/journey/step-scroll";
 
 interface WaypointRailProps {
-  /** The title of each Project, in `order`: one small tick under Projects for each. */
+  /** The title of each Project, in `order`: shown as contextual sub-ticks while inspecting Projects. */
   projectTitles?: readonly string[];
-  /** The object name of each Astrophoto, in `order`: one small tick under Astrophotos for each. */
+  /** The object name of each Astrophoto, in `order`: shown as contextual sub-ticks while inspecting Astrophotos. */
   astrophotoNames?: readonly string[];
 }
 
 /**
  * A thin rail on the side of the screen with one tick for each Waypoint,
  * like the scale on the edge of a star chart. The current Waypoint has a
- * longer amber tick. The Holds inside a Waypoint (Skill Constellation under
- * About, each Project under Projects and each Astrophoto under Astrophotos)
- * appear as shorter clickable sub-ticks that highlight in dim amber.
+ * longer amber tick. Skill Constellation sits under About; Project and
+ * Astrophoto sub-ticks expand contextually while inspecting entries inside
+ * that section (and clicking the main tick returns to the section Intro).
  */
 export function WaypointRail({ projectTitles = [], astrophotoNames = [] }: WaypointRailProps) {
-  const { waypoints, current, activeStop, flyToStop, sceneMode } = useJourney();
+  const { waypoints, current, activeStop, inspectedEntry, flyToStop, enterEntry, sceneMode } = useJourney();
   if (waypoints.length === 0) return null;
-  const activeProject = itemIndexIn(activeStop, "projects");
-  const activeAstrophoto = itemIndexIn(activeStop, "astrophotos");
+
+  const activeProject = inspectedEntry?.section === "projects" ? inspectedEntry.index : null;
+  const activeAstrophoto = inspectedEntry?.section === "astrophotos" ? inspectedEntry.index : null;
 
   return (
     <nav
@@ -32,8 +32,16 @@ export function WaypointRail({ projectTitles = [], astrophotoNames = [] }: Waypo
       <ol className="relative flex flex-col gap-6 before:absolute before:inset-y-1 before:right-[11px] before:w-px before:bg-hairline">
         {waypoints.map((waypoint, index) => {
           const isSkillsActive = waypoint.sectionId === "about" && activeStop === "skills";
-          const active = index === current && !isSkillsActive;
+          const isInspectingThis =
+            (waypoint.sectionId === "projects" && activeProject !== null) ||
+            (waypoint.sectionId === "astrophotos" && activeAstrophoto !== null);
+          const subActive = isSkillsActive || isInspectingThis;
+          const active = index === current && !subActive;
           const showSkillsSubTick = waypoint.sectionId === "about" && sceneMode === "live";
+          const showProjectSubTicks =
+            waypoint.sectionId === "projects" && sceneMode === "live" && activeProject !== null;
+          const showAstrophotoSubTicks =
+            waypoint.sectionId === "astrophotos" && sceneMode === "live" && activeAstrophoto !== null;
 
           return (
             <li
@@ -54,7 +62,7 @@ export function WaypointRail({ projectTitles = [], astrophotoNames = [] }: Waypo
                     "block h-px transition-all duration-500",
                     active
                       ? "w-6 bg-accent"
-                      : isSkillsActive
+                      : subActive
                         ? "w-3.5 bg-accent/45 group-hover:w-5 group-hover:bg-foreground group-focus-visible:bg-foreground"
                         : "w-3 bg-tick group-hover:w-5 group-hover:bg-foreground group-focus-visible:bg-foreground",
                   )}
@@ -79,7 +87,7 @@ export function WaypointRail({ projectTitles = [], astrophotoNames = [] }: Waypo
                 />
               )}
 
-              {waypoint.sectionId === "projects" && sceneMode === "live" && (
+              {showProjectSubTicks && (
                 <ol aria-label="Projects" className="flex flex-col items-end">
                   {projectTitles.map((title, i) => (
                     <li key={title}>
@@ -87,14 +95,14 @@ export function WaypointRail({ projectTitles = [], astrophotoNames = [] }: Waypo
                         label={title}
                         active={activeProject === i}
                         compact
-                        onSelect={() => flyToStop(itemHoldId("projects", i))}
+                        onSelect={() => enterEntry("projects", i)}
                       />
                     </li>
                   ))}
                 </ol>
               )}
 
-              {waypoint.sectionId === "astrophotos" && sceneMode === "live" && (
+              {showAstrophotoSubTicks && (
                 <ol aria-label="Astrophotos" className="flex flex-col items-end">
                   {astrophotoNames.map((name, i) => (
                     <li key={`${name}-${i}`}>
@@ -102,7 +110,7 @@ export function WaypointRail({ projectTitles = [], astrophotoNames = [] }: Waypo
                         label={name}
                         active={activeAstrophoto === i}
                         compact
-                        onSelect={() => flyToStop(itemHoldId("astrophotos", i))}
+                        onSelect={() => enterEntry("astrophotos", i)}
                       />
                     </li>
                   ))}
@@ -116,7 +124,7 @@ export function WaypointRail({ projectTitles = [], astrophotoNames = [] }: Waypo
   );
 }
 
-/** A short clickable tick under a Waypoint, for a Hold inside it. */
+/** A short clickable tick under a Waypoint, for a sub-stop or inspected entry inside it. */
 function SubTick({
   label,
   active,
@@ -125,7 +133,7 @@ function SubTick({
 }: {
   label: string;
   active: boolean;
-  /** A tighter tick, for a run of many Holds such as the Projects. */
+  /** A tighter tick, for a run of many entries such as the Projects. */
   compact?: boolean;
   onSelect: () => void;
 }) {

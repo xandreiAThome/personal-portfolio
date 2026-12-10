@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { skillConstellation } from "./skill-constellation";
+import { skillConstellation, trimmedConstellationSegment } from "./skill-constellation";
 
 const skills = ["React", "Python", "Docker", "C", "Java", "PyTorch"];
 
@@ -23,5 +23,14 @@ describe("skillConstellation", () => {
       }
     }
     expect(reached.size).toBe(stars.length);
+  });
+
+  it("trims constellation lines symmetrically around each logo star and omits segments shorter than 2*gap", () => {
+    const segment = trimmedConstellationSegment([0, 0, 0], [10, 0, 0], 2);
+    expect(segment).not.toBeNull();
+    expect(segment![0][0]).toBeCloseTo(2, 6);
+    expect(segment![1][0]).toBeCloseTo(8, 6);
+
+    expect(trimmedConstellationSegment([0, 0, 0], [3.5, 0, 0], 2)).toBeNull();
   });
 });

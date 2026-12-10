@@ -227,6 +227,8 @@ export interface PlateProps {
   ariaHidden?: boolean;
   /** Prevents keyboard focus when another representation is active (e.g. pre-WebGL Hero). */
   inert?: boolean;
+  /** Marks the outer framed box (including its padding) as an intro plate so 3D sky picking ignores it. */
+  isIntroPlate?: boolean;
   className?: string;
   children: React.ReactNode;
 }
@@ -243,6 +245,7 @@ export function Plate({
   backing,
   ariaHidden = false,
   inert = false,
+  isIntroPlate = false,
   className,
   children,
 }: PlateProps) {
@@ -302,6 +305,7 @@ export function Plate({
           style={{ backfaceVisibility: "hidden" }}
         >
           <div
+            data-intro-plate={isIntroPlate ? "true" : undefined}
             className={cn(
               backing === "framed"
                 ? "relative border border-hairline bg-background/55 px-6 py-5 backdrop-blur-[2px]"

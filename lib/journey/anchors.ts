@@ -5,8 +5,9 @@ import {
   earthToSunPath,
 } from "./earth-to-sun";
 import { pointInFrame, type HoldFrame } from "./hold-frame";
-import { starHoldFrame, type ProjectStarPosition } from "./star-flight";
+import { projectsIntroFrame, starHoldFrame, type ProjectStarPosition } from "./star-flight";
 import {
+  astrophotosIntroFrame,
   deepSkyHoldFrame,
   type DeepSkyObjectPosition,
 } from "./deep-sky-flight";
@@ -42,7 +43,8 @@ export interface AnchoredContentLayout {
     mobileLeaderAnchor: Vec3;
   };
   skills: {
-    headingPosition: Vec3;
+    headingDesktopPosition: Vec3;
+    headingMobilePosition: Vec3;
   };
 }
 
@@ -110,8 +112,10 @@ export function anchoredContentLayout(layout: SceneLayout): AnchoredContentLayou
     scale(mUp, orbitDepth * 0.315),
   );
 
-  // Skill Constellation 3D heading floats cleanly above the Skill Constellation stars.
-  const skillsHeadingPos = add(layout.skillPlane.center, scale(layout.skillPlane.up, 38));
+  // Skill Constellation 3D heading floats cleanly above the Skill Constellation logo stars.
+  // Mobile sits slightly lower so it clears the top-right DistanceReadout box with room to spare.
+  const skillsHeadingDesktop = add(layout.skillPlane.center, scale(layout.skillPlane.up, 52));
+  const skillsHeadingMobile = add(layout.skillPlane.center, scale(layout.skillPlane.up, 39));
 
   return {
     hero: {
@@ -131,16 +135,17 @@ export function anchoredContentLayout(layout: SceneLayout): AnchoredContentLayou
       mobileLeaderAnchor: [0, 0, 0],
     },
     skills: {
-      headingPosition: skillsHeadingPos,
+      headingDesktopPosition: skillsHeadingDesktop,
+      headingMobilePosition: skillsHeadingMobile,
     },
   };
 }
 
-/** The 3D anchors of one Project at its star, or one Astrophoto at its object. */
+/** The 3D anchors of one Section Intro, one Project at its star, or one Astrophoto at its object. */
 export interface ItemAnchors {
-  /** The 3D title or object name on a wide screen: above the Plate. */
+  /** The 3D title or section heading on a wide screen: above the Plate. */
   headingDesktopPosition: Vec3;
-  /** The 3D title or object name on a phone: above the star or object. */
+  /** The 3D title or section heading on a phone: above the star, object, or overview center. */
   headingMobilePosition: Vec3;
   /** Cap height of the 3D heading in scene units, on a wide screen and on a phone. */
   headingDesktopSize: number;
@@ -148,11 +153,11 @@ export interface ItemAnchors {
   plateAnchor: Vec3;
   plateRestQuaternion: Quaternion;
   plateHoldDistance: number;
-  /** The star or object, where the phone caption's leader line points. */
+  /** The star, object, or focal point where the phone caption's leader line points. */
   mobileLeaderAnchor: Vec3;
 }
 
-/** Where an item's content sits at its Hold, as tangent offsets (x right, y up) per unit of depth. */
+/** Where content sits at its Hold, as tangent offsets (x right, y up) per unit of depth. */
 interface ItemPlacement {
   /** The Plate's center on a wide screen, or right over the star or object. */
   plate: { x: number; y: number } | "over-object";
@@ -163,8 +168,8 @@ interface ItemPlacement {
 }
 
 /**
- * The anchors of one item, placed in the camera frames of its Hold on a wide
- * screen and on a phone, so its content reads cleanly when the camera arrives.
+ * The anchors of one Hold, placed in the camera frames on a wide screen and on
+ * a phone, so its content reads cleanly when the camera arrives.
  */
 function itemAnchors(wide: HoldFrame, narrow: HoldFrame, placement: ItemPlacement): ItemAnchors {
   const { plate } = placement;
@@ -183,6 +188,13 @@ function itemAnchors(wide: HoldFrame, narrow: HoldFrame, placement: ItemPlacemen
   };
 }
 
+/** A Section Intro Plate sits left of the regional sky overview on desktop, with its 3D heading above. */
+const SECTION_INTRO_PLACEMENT: ItemPlacement = {
+  plate: { x: -0.44, y: -0.05 },
+  heading: { wide: { x: -0.44, y: 0.34 }, narrow: { x: 0, y: 0.31 } },
+  headingSize: { wide: 0.062, narrow: 0.048 },
+};
+
 /** A Project's Plate sits left of its star on a wide screen, with the 3D title above it. */
 const PROJECT_PLACEMENT: ItemPlacement = {
   plate: { x: -0.4, y: -0.06 },
@@ -196,6 +208,27 @@ const ASTROPHOTO_PLACEMENT: ItemPlacement = {
   heading: { wide: { x: 0, y: 0.3 }, narrow: { x: 0, y: 0.32 } },
   headingSize: { wide: 0.055, narrow: 0.042 },
 };
+
+/** The 3D anchors for the Projects Intro Hold (heading + Intro Plate beside the nearby-stars shell). */
+export function projectsIntroAnchors(layout: SceneLayout): ItemAnchors {
+  return itemAnchors(
+    projectsIntroFrame(layout, false),
+    projectsIntroFrame(layout, true),
+    SECTION_INTRO_PLACEMENT,
+  );
+}
+
+/** The 3D anchors for the Astrophotos Intro Hold (heading + Intro Plate beside the deep-sky cluster). */
+export function astrophotosIntroAnchors(
+  layout: SceneLayout,
+  targets: readonly DeepSkyObjectPosition[],
+): ItemAnchors {
+  return itemAnchors(
+    astrophotosIntroFrame(layout, targets, false),
+    astrophotosIntroFrame(layout, targets, true),
+    SECTION_INTRO_PLACEMENT,
+  );
+}
 
 /** The 3D anchors of each Project, in `order`: its title and its Plate beside its star. */
 export function projectContentLayout(layout: SceneLayout, stars: readonly ProjectStarPosition[]): ItemAnchors[] {

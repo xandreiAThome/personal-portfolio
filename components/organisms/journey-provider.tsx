@@ -17,6 +17,7 @@ import {
   currentWaypoint,
   journeyProgress,
   sectionHoldRanges,
+  type CameraPose,
   type HoldRange,
   type JourneyProgress,
 } from "@/lib/journey/progress";
@@ -24,6 +25,7 @@ import {
   anchoredStretchEnd,
   buildTimeline,
   sampleTimeline,
+  type ItemWaypointId,
   type JourneyTimeline,
 } from "@/lib/journey/timeline";
 import {
@@ -33,27 +35,40 @@ import {
   type ProjectStarDistance,
 } from "@/lib/journey/readout-text";
 import {
-  itemIndexIn,
   buildControlledStops,
   canScrollInDirection,
   completeFlight,
-  flightTargetOf,
   createStepScrollState,
   flightDurationSec,
-  flightEasing,
-  handleStepGesture,
+  flightTargetOf,
   HANDOFF_TOLERANCE_PX,
+  handleStepGesture,
+  itemHoldId,
+  itemIndexIn,
   parseItemHoldId,
   requestDirectFlight,
   resolveActiveStop,
   SETTLE_COOLDOWN_MS,
   shouldBypassStepScroll,
   syncStopFromScroll,
+  timelineFlightEasing,
   type ControlledStop,
+  type ControlledStopId,
   type JourneyStopId,
   type ScrollDirection,
   type StepScrollState,
 } from "@/lib/journey/step-scroll";
+import {
+  createIdleInspect,
+  INSPECT_DURATIONS_MS,
+  settleInspectIfElapsed,
+  startDepartInspect,
+  startEnterInspect,
+  startExitInspect,
+  startSwitchInspect,
+  wrapEntryIndex,
+  type EntryInspectState,
+} from "@/lib/journey/entry-inspect";
 import { WAYPOINTS, type Waypoint, type WaypointId } from "@/lib/journey/waypoints";
 import { useAccessibleMode, useReducedMotion, useWebGL } from "@/lib/browser-support";
 import {
@@ -63,7 +78,18 @@ import {
   type SceneMode,
 } from "@/lib/scene-mode";
 import { sceneLayout, type SceneLayout } from "@/lib/sky/layout";
+import {
+  nextSectionHash,
+  replaceUrlHash,
+  sectionIdFromHash,
+  stopSectionId,
+} from "@/lib/section-hash";
 import { PlateStageProvider } from "@/components/organisms/scene/plate-stage";
+
+export interface EntryRef {
+  readonly section: ItemWaypointId;
+  readonly index: number;
+}
 
 export interface JourneyFrameState {
   /** Current vertical scroll in viewport screen heights (`scrollY / innerHeight`). */
@@ -74,18 +100,18 @@ export interface JourneyFrameState {
   dimWeight: number;
   /**
    * True while the timeline owns the camera, in live mode: from the Hero Hold
-   * to the end of the last Astrophoto Hold, or, without Astrophotos, to where
+   * to the end of the Astrophotos Intro Hold, or, without Astrophotos, to where
    * Contact begins.
    */
   inAnchoredStretch: boolean;
-  /** True while a controlled step-scroll Flight is actively animating. */
+  /** True while a controlled vertical step-scroll Flight is actively animating. */
   isFlightActive: boolean;
 }
 
 interface Journey {
   /** The Waypoints whose Section is on the page, in Journey order. */
   waypoints: readonly Waypoint[];
-  /** Full timeline of alternating Holds and Flights in screen heights. */
+  /** Full vertical timeline of section-level Holds and Flights in screen heights. */
   timeline: JourneyTimeline;
   /**
    * The Journey progress for the current scroll position. It changes on every
@@ -94,13 +120,31 @@ interface Journey {
   progress: RefObject<JourneyProgress>;
   /** Frame-by-frame scroll/timeline metrics read in `useFrame` and `rAF` without re-renders. */
   frame: RefObject<JourneyFrameState>;
+  /** Mutable 60fps cross-axis entry inspection state read in `useFrame` and `rAF`. */
+  inspectRef: RefObject<EntryInspectState>;
+  /** Latest live camera pose (before ambient drift), updated each frame by `CameraRig`. */
+  cameraPoseRef: RefObject<CameraPose | null>;
   /** The index in `waypoints` of the Waypoint the visitor is at. */
   current: number;
   /**
-   * Active Journey stop id, including the Skill Constellation sub-stop
-   * (`skills`), each Project (`projects-<i>`) and each Astrophoto (`astrophotos-<i>`).
+   * Active Journey stop id: `home`, `about`, `skills`, `projects`,
+   * `projects-<i>`, `astrophotos`, `astrophotos-<i>`, or `contact`.
    */
   activeStop: JourneyStopId;
+  /** The currently inspected Project or Astrophoto entry, or `null` at section overviews. */
+  inspectedEntry: EntryRef | null;
+  /** Linked hover state between an Intro Plate index row and its 3D sky star/object. */
+  hoveredEntry: EntryRef | null;
+  /** Updates linked hover state for an Intro Plate / 3D sky target. */
+  setHoveredEntry: (entry: EntryRef | null) => void;
+  /** Enters (or switches to) a specific Project or Astrophoto entry, flying to its section first if needed. */
+  enterEntry: (section: ItemWaypointId, index: number, options?: { onArrive?: () => void }) => void;
+  /** Cycles to the next (+1) or previous (-1) entry in the currently inspected section (wrapping). */
+  stepEntry: (delta: 1 | -1) => void;
+  /** Flies smoothly back from the currently inspected entry to its section's Intro overview. */
+  exitEntry: () => void;
+  /** Total count of Projects and visible Astrophotos. */
+  entryCounts: { projects: number; astrophotos: number };
   /** The live distances, the Project stars and the Astrophoto objects that the readout and the Flight captions count between. */
   distances: FlightDistanceOptions;
   /** Where the anchored stretch hands off to free scrolling, in screen heights. See `anchoredStretchEnd`. */
@@ -136,7 +180,7 @@ interface Journey {
   markSceneReady: () => void;
   /** Tells that the live scene broke, so the static image shows instead. */
   reportSceneFailure: () => void;
-  /** The index, in `order`, of the Astrophoto in view, or `null` away from the Astrophotos. */
+  /** The index, in `order`, of the Astrophoto being inspected, or `null` away from an Astrophoto entry. */
   activeAstrophoto: number | null;
 }
 
@@ -149,25 +193,27 @@ export function useJourney() {
 }
 
 interface JourneyProviderProps {
-  /** The star of each Project, in `order`. One Project Hold for each. */
+  /** The star of each Project, in `order`. */
   projectStars?: readonly ProjectStarDistance[];
-  /** The object of each Astrophoto that is not a draft, in `order`. One Astrophoto Hold for each. */
+  /** Known Project slugs, so active `#project-<slug>` hashes are preserved during section sync. */
+  projectSlugs?: readonly string[];
+  /** The object of each Astrophoto that is not a draft, in `order`. */
   astrophotoTargets?: readonly AstrophotoTargetDistance[];
   children: React.ReactNode;
 }
 
 const NO_PROJECT_STARS: readonly ProjectStarDistance[] = [];
+const NO_PROJECT_SLUGS: readonly string[] = [];
 const NO_ASTROPHOTO_TARGETS: readonly AstrophotoTargetDistance[] = [];
 
 /**
- * Turns the Lenis scroll position into Journey progress and timeline state.
- * Through the anchored stretch (the Hero to the last Astrophoto Hold, or to
- * where Contact begins without Astrophotos), the pure Journey timeline in
- * screen heights drives everything; Contact below keeps its DOM-measured
- * hold range until ticket 10 replaces it.
+ * Turns the Lenis scroll position into Journey progress and vertical timeline
+ * state, and coordinates cross-axis opt-in entry inspection for Projects and
+ * Astrophotos.
  */
 export function JourneyProvider({
   projectStars = NO_PROJECT_STARS,
+  projectSlugs = NO_PROJECT_SLUGS,
   astrophotoTargets = NO_ASTROPHOTO_TARGETS,
   children,
 }: JourneyProviderProps) {
@@ -175,7 +221,9 @@ export function JourneyProvider({
   const astrophotoCount = astrophotoTargets.length;
   const [waypoints, setWaypoints] = useState<readonly Waypoint[]>([]);
   const [current, setCurrent] = useState(0);
-  const [activeStop, setActiveStop] = useState<JourneyStopId>("home");
+  const [verticalStop, setVerticalStop] = useState<ControlledStopId>("home");
+  const [inspectedEntry, setInspectedEntry] = useState<EntryRef | null>(null);
+  const [hoveredEntry, setHoveredEntry] = useState<EntryRef | null>(null);
   const [visitTime] = useState(readVisitTime);
   const webgl = useWebGL();
   const reducedMotion = useReducedMotion();
@@ -189,15 +237,6 @@ export function JourneyProvider({
     failed: sceneFailed,
   });
   const skyTime = homeSkyTime(mode, visitTime);
-  const reportSceneFailure = useCallback(() => setSceneFailed(true), []);
-  const markSceneReady = useCallback(() => setSceneReady(true), []);
-  const setAccessibleMode = useCallback(
-    (enabled: boolean) => {
-      if (enabled) setSceneReady(false);
-      updateAccessibleMode(enabled);
-    },
-    [updateAccessibleMode],
-  );
   const effectiveSceneReady = mode === "live" && sceneReady;
 
   const timeline = useMemo(
@@ -218,7 +257,14 @@ export function JourneyProvider({
   const controlledStopsRef = useRef<readonly ControlledStop[]>([]);
   const stepStateRef = useRef<StepScrollState>(createStepScrollState(0));
   const flightTokenRef = useRef(0);
-  const activeStopRef = useRef<JourneyStopId>("home");
+  const verticalStopRef = useRef<ControlledStopId>("home");
+  const currentSectionRef = useRef<WaypointId | null>(null);
+  const prevSectionIdRef = useRef<WaypointId | null>(null);
+  const directTargetRef = useRef<WaypointId | null>(null);
+  const inspectRef = useRef<EntryInspectState>(createIdleInspect());
+  const inspectTokenRef = useRef(0);
+  const inspectTimerRef = useRef<number | null>(null);
+  const cameraPoseRef = useRef<CameraPose | null>(null);
   const progress = useRef<JourneyProgress>({ from: 0, to: 0, t: 0 });
   const frame = useRef<JourneyFrameState>({
     scrollScreens: 0,
@@ -229,6 +275,94 @@ export function JourneyProvider({
   });
 
   const anchoredEnd = anchoredStretchEnd(timeline);
+  const currentSectionId: WaypointId | null = waypoints[current]?.sectionId ?? null;
+
+  const syncSectionHash = useCallback(
+    (sectionId: WaypointId) => {
+      if (typeof window === "undefined") return;
+      const next = nextSectionHash({
+        currentHash: window.location.hash,
+        sectionId,
+        projectSlugs,
+      });
+      if (next !== null) {
+        replaceUrlHash(next);
+      }
+    },
+    [projectSlugs],
+  );
+
+  const releaseDirectTarget = useCallback(() => {
+    if (directTargetRef.current === null) return;
+    directTargetRef.current = null;
+    if (currentSectionRef.current !== null) {
+      syncSectionHash(currentSectionRef.current);
+    }
+  }, [syncSectionHash]);
+
+  const clearInspectTimer = useCallback(() => {
+    if (inspectTimerRef.current !== null) {
+      window.clearTimeout(inspectTimerRef.current);
+      inspectTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => clearInspectTimer, [clearInspectTimer]);
+
+  const clearInspect = useCallback(() => {
+    clearInspectTimer();
+    inspectTokenRef.current += 1;
+    inspectRef.current = createIdleInspect();
+    setInspectedEntry(null);
+    setHoveredEntry(null);
+  }, [clearInspectTimer]);
+
+  const reportSceneFailure = useCallback(() => {
+    setSceneFailed(true);
+    clearInspect();
+  }, [clearInspect]);
+  const markSceneReady = useCallback(() => setSceneReady(true), []);
+  const setAccessibleMode = useCallback(
+    (enabled: boolean) => {
+      if (enabled) {
+        setSceneReady(false);
+        clearInspect();
+      }
+      updateAccessibleMode(enabled);
+    },
+    [updateAccessibleMode, clearInspect],
+  );
+
+  // Keep inspectRef clean if WebGL/mode leaves live mode outside explicit toggles.
+  useEffect(() => {
+    if (mode !== "live") {
+      clearInspectTimer();
+      inspectTokenRef.current += 1;
+      inspectRef.current = createIdleInspect();
+    }
+  }, [mode, clearInspectTimer]);
+
+  const departFromEntry = useCallback(
+    (nowMs = performance.now(), durationMs?: number) => {
+      const settled = settleInspectIfElapsed(inspectRef.current, nowMs);
+      inspectRef.current = settled;
+      const isInspecting = settled.section !== null && settled.index !== null;
+      const isExiting = settled.transition?.kind === "exit";
+      if (!isInspecting && !isExiting) return false;
+      const fromSection = settled.section ?? settled.transition!.section;
+      const fromIndex = settled.index ?? settled.transition!.fromIndex ?? 0;
+      clearInspectTimer();
+      inspectTokenRef.current += 1;
+      const livePose = cameraPoseRef.current;
+      inspectRef.current = livePose
+        ? startDepartInspect(fromSection, fromIndex, nowMs, livePose, durationMs)
+        : createIdleInspect();
+      setInspectedEntry(null);
+      setHoveredEntry(null);
+      return true;
+    },
+    [clearInspectTimer],
+  );
 
   const updateScroll = useCallback(
     (scrollPx: number) => {
@@ -271,30 +405,76 @@ export function JourneyProvider({
       setCurrent(nextIdx);
 
       const nextWpId: WaypointId = waypointsRef.current[nextIdx]?.sectionId ?? "home";
-      const nextStop: JourneyStopId = liveAnchored
+      if (waypointsRef.current.length > 0) {
+        currentSectionRef.current = nextWpId;
+      }
+      const nextStop: ControlledStopId = liveAnchored
         ? resolveActiveStop(timeline, scrollScreens, nextWpId)
         : nextWpId;
-      activeStopRef.current = nextStop;
-      setActiveStop(nextStop);
+      verticalStopRef.current = nextStop;
+      setVerticalStop(nextStop);
+
+      // If the visitor scrolled outside the inspected section's Hold (e.g. native scrollbar drag), release inspection.
+      const activeInspect = settleInspectIfElapsed(inspectRef.current, performance.now());
+      inspectRef.current = activeInspect;
+      const inspectSection =
+        activeInspect.section ??
+        (activeInspect.transition && activeInspect.transition.kind !== "depart"
+          ? activeInspect.transition.section
+          : null);
+      if (inspectSection !== null) {
+        const hold = timeline.holdOf(inspectSection);
+        const outsideHold =
+          !hold || scrollScreens < hold.start - 0.15 || scrollScreens > hold.end + 0.15;
+        if (outsideHold) {
+          clearInspect();
+        }
+      }
     },
-    [mode, timeline, anchoredEnd],
+    [mode, timeline, anchoredEnd, clearInspect],
   );
 
-  const lenis = useLenis((instance) => updateScroll(instance.scroll), [updateScroll]);
+  const lenis = useLenis(
+    (instance) => {
+      updateScroll(instance.scroll);
+      if (instance.isScrolling === "native") {
+        releaseDirectTarget();
+      }
+    },
+    [updateScroll, releaseDirectTarget],
+  );
   const lenisRef = useRef(lenis);
   useEffect(() => {
     lenisRef.current = lenis;
   }, [lenis]);
 
   const executeFlight = useCallback(
-    (targetPx: number, durationSec: number, isControlled: boolean, onArrive?: () => void) => {
+    (
+      targetPx: number,
+      durationSec: number,
+      isControlled: boolean,
+      onArrive?: () => void,
+      directSectionTarget?: WaypointId,
+    ) => {
       const token = ++flightTokenRef.current;
+      if (directSectionTarget) {
+        directTargetRef.current = directSectionTarget;
+        syncSectionHash(directSectionTarget);
+      } else {
+        releaseDirectTarget();
+      }
       frame.current.isFlightActive = true;
       const instance = lenisRef.current;
       if (instance) {
+        const vh = Math.max(window.innerHeight, 1);
+        const easing = timelineFlightEasing(
+          timeline,
+          instance.scroll / vh,
+          targetPx / vh,
+        );
         instance.scrollTo(targetPx, {
           duration: durationSec,
-          easing: flightEasing,
+          easing,
           force: true,
           onComplete: () => {
             if (flightTokenRef.current !== token) return;
@@ -306,6 +486,7 @@ export function JourneyProvider({
               );
             }
             frame.current.isFlightActive = false;
+            releaseDirectTarget();
             onArrive?.();
           },
         });
@@ -319,10 +500,241 @@ export function JourneyProvider({
           );
         }
         frame.current.isFlightActive = false;
+        releaseDirectTarget();
         onArrive?.();
       }
     },
-    [],
+    [timeline, syncSectionHash, releaseDirectTarget],
+  );
+
+  const launchInspect = useCallback(
+    (section: ItemWaypointId, index: number, onArrive?: () => void) => {
+      const count = section === "projects" ? projectCount : astrophotoCount;
+      if (count <= 0) {
+        onArrive?.();
+        return;
+      }
+      const clamped = Math.min(Math.max(index, 0), count - 1);
+      const nowMs = performance.now();
+      const settled = settleInspectIfElapsed(inspectRef.current, nowMs);
+      inspectRef.current = settled;
+
+      // Short-circuit if already settled on (or already flying into) this exact entry.
+      if (settled.section === section && settled.index === clamped) {
+        setInspectedEntry({ section, index: clamped });
+        if (!settled.transition) {
+          onArrive?.();
+          return;
+        }
+        if (onArrive) {
+          clearInspectTimer();
+          const token = ++inspectTokenRef.current;
+          const remaining = Math.max(
+            settled.transition.startedAtMs + settled.transition.durationMs - nowMs,
+            0,
+          );
+          inspectTimerRef.current = window.setTimeout(() => {
+            if (inspectTokenRef.current !== token) return;
+            inspectTimerRef.current = null;
+            inspectRef.current = settleInspectIfElapsed(inspectRef.current, performance.now());
+            onArrive();
+          }, remaining);
+        }
+        return;
+      }
+
+      clearInspectTimer();
+      // Clear any leftover vertical arrival cooldown so intentional downward scroll exits cleanly.
+      stepStateRef.current = {
+        ...stepStateRef.current,
+        lastArrivalAtMs: null,
+        lastDirection: null,
+      };
+      const token = ++inspectTokenRef.current;
+      const livePose = cameraPoseRef.current ?? undefined;
+      const fromIndex =
+        settled.section === section
+          ? (settled.index ?? settled.transition?.toIndex ?? settled.transition?.fromIndex ?? null)
+          : null;
+
+      const next =
+        fromIndex !== null
+          ? startSwitchInspect(section, fromIndex, clamped, nowMs, livePose)
+          : startEnterInspect(section, clamped, nowMs, livePose);
+
+      inspectRef.current = next;
+      setInspectedEntry({ section, index: clamped });
+      setHoveredEntry(null);
+
+      const durationMs = next.transition?.durationMs ?? 0;
+      inspectTimerRef.current = window.setTimeout(() => {
+        if (inspectTokenRef.current !== token) return;
+        inspectTimerRef.current = null;
+        inspectRef.current = settleInspectIfElapsed(inspectRef.current, performance.now());
+        onArrive?.();
+      }, durationMs);
+    },
+    [projectCount, astrophotoCount, clearInspectTimer],
+  );
+
+  const exitEntry = useCallback(() => {
+    const nowMs = performance.now();
+    const settled = settleInspectIfElapsed(inspectRef.current, nowMs);
+    inspectRef.current = settled;
+    const fromSection = settled.section ?? settled.transition?.section ?? null;
+    const fromIndex = settled.index ?? settled.transition?.toIndex ?? settled.transition?.fromIndex ?? null;
+    if (fromSection === null || fromIndex === null) return;
+    if (settled.transition?.kind === "exit") return;
+
+    clearInspectTimer();
+    const token = ++inspectTokenRef.current;
+    const livePose = cameraPoseRef.current ?? undefined;
+    const next = startExitInspect(fromSection, fromIndex, nowMs, livePose);
+    inspectRef.current = next;
+    setInspectedEntry(null);
+    setHoveredEntry(null);
+
+    // Prevent leftover upward trackpad momentum from immediately stepping to the previous section.
+    stepStateRef.current = {
+      ...stepStateRef.current,
+      lastArrivalAtMs: nowMs + INSPECT_DURATIONS_MS.exit,
+      lastDirection: -1,
+    };
+
+    inspectTimerRef.current = window.setTimeout(() => {
+      if (inspectTokenRef.current !== token) return;
+      inspectTimerRef.current = null;
+      inspectRef.current = settleInspectIfElapsed(inspectRef.current, performance.now());
+    }, INSPECT_DURATIONS_MS.exit);
+  }, [clearInspectTimer]);
+
+  const flyToStop = useCallback(
+    (stopId: JourneyStopId, options?: { onArrive?: () => void }) => {
+      const onArrive = options?.onArrive;
+      const itemTarget = parseItemHoldId(stopId);
+      const sectionId = stopSectionId(stopId);
+
+      if (mode !== "live") {
+        const token = ++flightTokenRef.current;
+        syncSectionHash(sectionId);
+        if (lenisRef.current?.isStopped) {
+          directTargetRef.current = null;
+          onArrive?.();
+          return;
+        }
+        directTargetRef.current = lenisRef.current ? sectionId : null;
+        const finishStatic = () => {
+          if (flightTokenRef.current !== token) return;
+          releaseDirectTarget();
+          onArrive?.();
+        };
+        const idx = waypointsRef.current.findIndex((w) => w.sectionId === sectionId);
+        const holdRange = idx >= 0 ? holdRanges.current[idx] : undefined;
+        if (holdRange) {
+          clickScrollTo(lenisRef.current, holdRange.start, { onComplete: finishStatic });
+        } else {
+          const el = document.getElementById(sectionId);
+          if (el) clickScrollTo(lenisRef.current, el, { onComplete: finishStatic });
+          else finishStatic();
+        }
+        return;
+      }
+
+      const nowMs = performance.now();
+      const target = flightTargetOf(stopId);
+
+      // Clicking "Projects" or "Astrophotos" while inspecting an entry inside that section returns smoothly to its Intro.
+      if (!itemTarget && (target === "projects" || target === "astrophotos")) {
+        const settled = settleInspectIfElapsed(inspectRef.current, nowMs);
+        inspectRef.current = settled;
+        if (settled.section === target && settled.index !== null) {
+          syncSectionHash(sectionId);
+          exitEntry();
+          onArrive?.();
+          return;
+        }
+      }
+
+      // Entering or switching an entry inside the section we are already settled on.
+      if (itemTarget && verticalStopRef.current === itemTarget.waypoint && !frame.current.isFlightActive) {
+        const sectionStop = controlledStopsRef.current.find((s) => s.id === itemTarget.waypoint);
+        if (sectionStop && Math.abs(window.scrollY - sectionStop.targetPx) <= 24) {
+          syncSectionHash(sectionId);
+          launchInspect(itemTarget.waypoint, itemTarget.index, onArrive);
+          return;
+        }
+      }
+
+      // Leaving any currently inspected entry (or active exit flight) into a vertical Flight.
+      departFromEntry(nowMs, target === "contact" ? 1500 : undefined);
+
+      const finish = itemTarget
+        ? () => launchInspect(itemTarget.waypoint, itemTarget.index, onArrive)
+        : onArrive;
+
+      if (controlledStopsRef.current.some((stop) => stop.id === target)) {
+        const plan = requestDirectFlight(stepStateRef.current, controlledStopsRef.current, {
+          targetId: target,
+          scrollY: window.scrollY,
+          nowMs,
+        });
+        if (!plan) {
+          syncSectionHash(sectionId);
+          finish?.();
+          return;
+        }
+        stepStateRef.current = plan.state;
+        executeFlight(plan.targetPx, plan.durationSec, true, finish, sectionId);
+        return;
+      }
+
+      // The free-scroll Contact Section: interrupt any active flight and fly directly.
+      const stops = controlledStopsRef.current;
+      stepStateRef.current = createStepScrollState(Math.max(stops.length - 1, 0));
+      const idx = waypointsRef.current.findIndex((w) => w.sectionId === target);
+      const holdRange = idx >= 0 ? holdRanges.current[idx] : undefined;
+      const targetPx =
+        holdRange?.start ??
+        (() => {
+          const el = document.getElementById(target);
+          return el ? el.getBoundingClientRect().top + window.scrollY : null;
+        })();
+      if (targetPx === null || Math.abs(window.scrollY - targetPx) <= 2) {
+        syncSectionHash(sectionId);
+        finish?.();
+        return;
+      }
+      const durationSec = Math.max(flightDurationSec(verticalStopRef.current, target), 1.6);
+      executeFlight(targetPx, durationSec, false, finish, sectionId);
+    },
+    [
+      mode,
+      executeFlight,
+      exitEntry,
+      launchInspect,
+      departFromEntry,
+      syncSectionHash,
+      releaseDirectTarget,
+    ],
+  );
+
+  const enterEntry = useCallback(
+    (section: ItemWaypointId, index: number, options?: { onArrive?: () => void }) => {
+      flyToStop(itemHoldId(section, index), options);
+    },
+    [flyToStop],
+  );
+
+  const stepEntry = useCallback(
+    (delta: 1 | -1) => {
+      const settled = settleInspectIfElapsed(inspectRef.current, performance.now());
+      inspectRef.current = settled;
+      if (settled.section === null || settled.index === null) return;
+      const count = settled.section === "projects" ? projectCount : astrophotoCount;
+      if (count <= 1) return;
+      launchInspect(settled.section, wrapEntryIndex(settled.index, delta, count));
+    },
+    [projectCount, astrophotoCount, launchInspect],
   );
 
   // Smoothly measure scroll velocity and decay it cleanly to 0 when the visitor stops scrolling.
@@ -362,9 +774,8 @@ export function JourneyProvider({
         const homeHold = timeline.holdOf("home")!;
         const aboutHold = timeline.holdOf("about")!;
         const skillsHold = timeline.holdById("hold-skills")!;
-        const firstProjectHold = timeline.holdOf("projects", 0)!;
-        const lastProjectHold = timeline.holdOf("projects", projectCount - 1) ?? firstProjectHold;
-        const firstAstrophotoHold = timeline.holdOf("astrophotos", 0);
+        const projectsHold = timeline.holdOf("projects")!;
+        const astrophotosHold = timeline.holdOf("astrophotos");
         const contactHold = timeline.holdOf("contact")!;
         holdRanges.current = present.map(({ waypoint, element }) => {
           if (waypoint.sectionId === "home") {
@@ -381,19 +792,18 @@ export function JourneyProvider({
           }
           if (waypoint.sectionId === "projects") {
             return {
-              start: Math.min(firstProjectHold.start * viewportHeight, maxScroll),
-              end: Math.min(lastProjectHold.end * viewportHeight, maxScroll),
+              start: Math.min(projectsHold.start * viewportHeight, maxScroll),
+              end: Math.min(projectsHold.end * viewportHeight, maxScroll),
             };
           }
-          if (waypoint.sectionId === "astrophotos" && firstAstrophotoHold) {
+          if (waypoint.sectionId === "astrophotos" && astrophotosHold) {
             return {
-              start: Math.min(firstAstrophotoHold.start * viewportHeight, maxScroll),
-              end: Math.min(anchoredEnd * viewportHeight, maxScroll),
+              start: Math.min(astrophotosHold.start * viewportHeight, maxScroll),
+              end: Math.min(astrophotosHold.end * viewportHeight, maxScroll),
             };
           }
           const rect = element.getBoundingClientRect();
           const top = rect.top + window.scrollY;
-          // Without Astrophotos the anchored Flight arrives at the Milky Way, so Contact starts there.
           const contactFromTimeline =
             waypoint.sectionId === "contact" && anchoredEnd >= contactHold.start
               ? anchoredEnd * viewportHeight
@@ -436,9 +846,9 @@ export function JourneyProvider({
       observer.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [mode, timeline, anchoredEnd, projectCount, updateScroll]);
+  }, [mode, timeline, anchoredEnd, updateScroll]);
 
-  // Attach controlled step-scroll listeners (wheel, touch swipe, keyboard) in live 3D mode.
+  // Attach controlled vertical step-scroll & cross-axis entry gesture listeners in live 3D mode.
   useEffect(() => {
     if (mode !== "live") return;
 
@@ -476,6 +886,16 @@ export function JourneyProvider({
       return false;
     };
 
+    const isInspectActive = (nowMs: number) => {
+      const settled = settleInspectIfElapsed(inspectRef.current, nowMs);
+      inspectRef.current = settled;
+      return {
+        settled,
+        inspecting: settled.section !== null && settled.index !== null,
+        exiting: settled.transition?.kind === "exit",
+      };
+    };
+
     const onWheel = (event: WheelEvent) => {
       if (Math.abs(event.deltaY) < 1 || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
       const direction: ScrollDirection = event.deltaY > 0 ? 1 : -1;
@@ -491,11 +911,40 @@ export function JourneyProvider({
         return;
       }
 
+      const nowMs = performance.now();
+      const { inspecting, exiting } = isInspectActive(nowMs);
+
+      if (exiting && direction === -1) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+
+      if (inspecting && direction === -1) {
+        event.preventDefault();
+        event.stopPropagation();
+        exitEntry();
+        return;
+      }
+
       const transition = handleStepGesture(stepStateRef.current, controlledStopsRef.current, {
         direction,
         scrollY: window.scrollY,
-        nowMs: performance.now(),
+        nowMs,
       });
+      if (transition.action === "ignore") {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      if (inspecting || exiting) {
+        departFromEntry(
+          nowMs,
+          transition.action === "pass-through"
+            ? 1100
+            : Math.min(Math.round(transition.durationSec * 1000 * 0.55), 1100),
+        );
+      }
       stepStateRef.current = transition.state;
       if (transition.action === "pass-through") return;
 
@@ -525,6 +974,27 @@ export function JourneyProvider({
       const touch = event.touches[0];
       const dx = touchStart.x - touch.clientX;
       const dy = touchStart.y - touch.clientY;
+      const nowMs = performance.now();
+
+      // Horizontal swipe cycles entries while inspecting Projects or Astrophotos.
+      if (Math.abs(dx) >= 10 && Math.abs(dx) > Math.abs(dy)) {
+        const settled = settleInspectIfElapsed(inspectRef.current, nowMs);
+        inspectRef.current = settled;
+        if (
+          settled.section !== null &&
+          settled.index !== null &&
+          !hasOpenDialog() &&
+          !isInOpenMenu(touchStart.target)
+        ) {
+          event.preventDefault();
+          if (!touchStart.handled && Math.abs(dx) >= TOUCH_SWIPE_THRESHOLD_PX) {
+            touchStart.handled = true;
+            stepEntry(dx > 0 ? 1 : -1);
+          }
+        }
+        return;
+      }
+
       if (Math.abs(dy) < 6 || Math.abs(dx) > Math.abs(dy)) return;
 
       const direction: ScrollDirection = dy > 0 ? 1 : -1;
@@ -540,9 +1010,37 @@ export function JourneyProvider({
         return;
       }
 
+      const { inspecting, exiting } = isInspectActive(nowMs);
+      if (inspecting || (exiting && direction === -1)) {
+        event.preventDefault();
+        if (!touchStart.handled && Math.abs(dy) >= TOUCH_SWIPE_THRESHOLD_PX) {
+          touchStart.handled = true;
+          if (direction === -1) {
+            if (inspecting) exitEntry();
+          } else {
+            const transition = handleStepGesture(stepStateRef.current, controlledStopsRef.current, {
+              direction,
+              scrollY: window.scrollY,
+              nowMs,
+            });
+            if (transition.action === "ignore") return;
+            if (transition.action === "fly") {
+              departFromEntry(
+                nowMs,
+                Math.min(Math.round(transition.durationSec * 1000 * 0.55), 1100),
+              );
+              stepStateRef.current = transition.state;
+              executeFlight(transition.targetPx, transition.durationSec, true);
+            } else if (transition.action === "pass-through") {
+              flyToStop("contact");
+            }
+          }
+        }
+        return;
+      }
+
       const stops = controlledStopsRef.current;
       const boundaryStop = stops[stops.length - 1];
-      const nowMs = performance.now();
       const scrollY = window.scrollY;
       if (!stepStateRef.current.flight && boundaryStop) {
         if (scrollY > boundaryStop.targetPx + HANDOFF_TOLERANCE_PX) return;
@@ -576,21 +1074,14 @@ export function JourneyProvider({
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
-      let direction: ScrollDirection | null = null;
-      if (event.key === "ArrowDown" || event.key === "PageDown") direction = 1;
-      else if (event.key === "ArrowUp" || event.key === "PageUp") direction = -1;
-      else if (event.key === " " || event.key === "Spacebar") {
-        direction = event.shiftKey ? -1 : 1;
-      }
-      if (direction === null) return;
-
       const active =
         document.activeElement instanceof HTMLElement
           ? document.activeElement
           : event.target instanceof HTMLElement
             ? event.target
             : null;
-      if (
+
+      const bypass = () =>
         shouldBypassStepScroll({
           sceneMode: mode,
           hasOpenDialog: hasOpenDialog(),
@@ -601,19 +1092,88 @@ export function JourneyProvider({
           targetRole: active?.getAttribute("role"),
           targetIsContentEditable: active?.isContentEditable,
           inOpenMenu: isInOpenMenu(active),
-        })
-      ) {
+        });
+
+      const nowMs = performance.now();
+
+      // Escape exits entry inspection back to the section Intro (when no modal dialog is open).
+      if (event.key === "Escape") {
+        if (hasOpenDialog() || isInOpenMenu(active)) return;
+        const settled = settleInspectIfElapsed(inspectRef.current, nowMs);
+        inspectRef.current = settled;
+        if (settled.section !== null && settled.index !== null) {
+          event.preventDefault();
+          exitEntry();
+        }
+        return;
+      }
+
+      // Left / Right arrows cycle entries (or enter entry 0 from an Intro Hold on ArrowRight).
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        if (bypass()) return;
+        const settled = settleInspectIfElapsed(inspectRef.current, nowMs);
+        inspectRef.current = settled;
+        if (settled.section !== null && settled.index !== null) {
+          event.preventDefault();
+          stepEntry(event.key === "ArrowRight" ? 1 : -1);
+          return;
+        }
+        if (
+          event.key === "ArrowRight" &&
+          !frame.current.isFlightActive &&
+          (verticalStopRef.current === "projects" || verticalStopRef.current === "astrophotos")
+        ) {
+          event.preventDefault();
+          launchInspect(verticalStopRef.current, 0);
+        }
+        return;
+      }
+
+      let direction: ScrollDirection | null = null;
+      if (event.key === "ArrowDown" || event.key === "PageDown") direction = 1;
+      else if (event.key === "ArrowUp" || event.key === "PageUp") direction = -1;
+      else if (event.key === " " || event.key === "Spacebar") {
+        direction = event.shiftKey ? -1 : 1;
+      }
+      if (direction === null) return;
+      if (bypass()) return;
+
+      const { inspecting, exiting } = isInspectActive(nowMs);
+
+      if (exiting && direction === -1) {
+        event.preventDefault();
+        return;
+      }
+      if (inspecting && direction === -1) {
+        event.preventDefault();
+        exitEntry();
         return;
       }
 
       const transition = handleStepGesture(stepStateRef.current, controlledStopsRef.current, {
         direction,
         scrollY: window.scrollY,
-        nowMs: performance.now(),
+        nowMs,
       });
-      stepStateRef.current = transition.state;
-      if (transition.action === "pass-through") return;
+      if (transition.action === "ignore") {
+        event.preventDefault();
+        return;
+      }
+      if (transition.action === "pass-through") {
+        if ((inspecting || exiting) && direction === 1) {
+          event.preventDefault();
+          flyToStop("contact");
+        }
+        return;
+      }
 
+      if (inspecting || exiting) {
+        departFromEntry(
+          nowMs,
+          Math.min(Math.round(transition.durationSec * 1000 * 0.55), 1100),
+        );
+      }
+      stepStateRef.current = transition.state;
       event.preventDefault();
       if (transition.action === "fly") {
         executeFlight(transition.targetPx, transition.durationSec, true);
@@ -634,62 +1194,36 @@ export function JourneyProvider({
       window.removeEventListener("touchcancel", onTouchEnd, { capture: true });
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [mode, executeFlight]);
+  }, [mode, executeFlight, exitEntry, departFromEntry, stepEntry, launchInspect, flyToStop]);
 
-  const flyToStop = useCallback(
-    (stopId: JourneyStopId, options?: { onArrive?: () => void }) => {
-      const onArrive = options?.onArrive;
-      if (mode !== "live") {
-        const sectionId: WaypointId =
-          stopId === "skills" ? "about" : (parseItemHoldId(stopId)?.waypoint ?? (stopId as WaypointId));
-        const idx = waypointsRef.current.findIndex((w) => w.sectionId === sectionId);
-        const holdRange = idx >= 0 ? holdRanges.current[idx] : undefined;
-        if (holdRange) {
-          clickScrollTo(lenisRef.current, holdRange.start);
-        } else {
-          const el = document.getElementById(sectionId);
-          if (el) clickScrollTo(lenisRef.current, el);
-        }
-        onArrive?.();
-        return;
-      }
+  // Keep the URL #id in sync when scrolling to a new Section.
+  useEffect(() => {
+    if (mode === "pending" || currentSectionId === null) return;
+    currentSectionRef.current = currentSectionId;
+    const prev = prevSectionIdRef.current;
+    prevSectionIdRef.current = currentSectionId;
+    if (prev === null || directTargetRef.current !== null) return;
+    if (prev !== currentSectionId) {
+      syncSectionHash(currentSectionId);
+    }
+  }, [mode, currentSectionId, syncSectionHash]);
 
-      const target = flightTargetOf(stopId);
-      if (controlledStopsRef.current.some((stop) => stop.id === target)) {
-        const plan = requestDirectFlight(stepStateRef.current, controlledStopsRef.current, {
-          targetId: target,
-          scrollY: window.scrollY,
-          nowMs: performance.now(),
-        });
-        if (!plan) {
-          onArrive?.();
-          return;
-        }
-        stepStateRef.current = plan.state;
-        executeFlight(plan.targetPx, plan.durationSec, true, onArrive);
-        return;
-      }
+  // If the visitor interrupts a click-scroll in static mode with wheel or touch, release the target lock.
+  useEffect(() => {
+    if (!lenis || mode === "live") return;
+    return lenis.on("virtual-scroll", releaseDirectTarget);
+  }, [lenis, mode, releaseDirectTarget]);
 
-      // The free-scroll Contact Section: interrupt any active flight and fly directly.
-      const stops = controlledStopsRef.current;
-      stepStateRef.current = createStepScrollState(Math.max(stops.length - 1, 0));
-      const idx = waypointsRef.current.findIndex((w) => w.sectionId === stopId);
-      const holdRange = idx >= 0 ? holdRanges.current[idx] : undefined;
-      const targetPx =
-        holdRange?.start ??
-        (() => {
-          const el = document.getElementById(stopId);
-          return el ? el.getBoundingClientRect().top + window.scrollY : null;
-        })();
-      if (targetPx === null || Math.abs(window.scrollY - targetPx) <= 2) {
-        onArrive?.();
-        return;
-      }
-      const durationSec = Math.max(flightDurationSec(activeStopRef.current, stopId), 1.6);
-      executeFlight(targetPx, durationSec, false, onArrive);
-    },
-    [mode, executeFlight],
-  );
+  // Follow manual URL hash changes (such as editing the address bar) to the matching Section.
+  useEffect(() => {
+    const onHashChange = () => {
+      const target = sectionIdFromHash(window.location.hash, waypointsRef.current);
+      if (!target || target === currentSectionRef.current) return;
+      flyToStop(target);
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, [flyToStop]);
 
   const flyTo = useCallback(
     (index: number) => {
@@ -711,14 +1245,34 @@ export function JourneyProvider({
     [flyToStop],
   );
 
+  const effectiveInspectedEntry = mode === "live" ? inspectedEntry : null;
+  const effectiveHoveredEntry = mode === "live" ? hoveredEntry : null;
+  const activeStop: JourneyStopId = effectiveInspectedEntry
+    ? itemHoldId(effectiveInspectedEntry.section, effectiveInspectedEntry.index)
+    : verticalStop;
+
+  const entryCounts = useMemo(
+    () => ({ projects: projectCount, astrophotos: astrophotoCount }),
+    [projectCount, astrophotoCount],
+  );
+
   const journey = useMemo<Journey>(
     () => ({
       waypoints,
       timeline,
       progress,
       frame,
+      inspectRef,
+      cameraPoseRef,
       current,
       activeStop,
+      inspectedEntry: effectiveInspectedEntry,
+      hoveredEntry: effectiveHoveredEntry,
+      setHoveredEntry,
+      enterEntry,
+      stepEntry,
+      exitEntry,
+      entryCounts,
       distances,
       anchoredEnd,
       flyTo,
@@ -740,6 +1294,12 @@ export function JourneyProvider({
       timeline,
       current,
       activeStop,
+      effectiveInspectedEntry,
+      effectiveHoveredEntry,
+      enterEntry,
+      stepEntry,
+      exitEntry,
+      entryCounts,
       distances,
       anchoredEnd,
       flyTo,

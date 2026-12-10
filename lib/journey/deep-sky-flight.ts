@@ -1,5 +1,5 @@
 import type { CameraPose } from "./progress";
-import { holdFrame, holdPose, type HoldFrame } from "./hold-frame";
+import { holdFrame, holdPose, orientedHoldFrame, type HoldFrame } from "./hold-frame";
 import {
   interpolateKeys,
   prepareKeys,
@@ -7,7 +7,8 @@ import {
   type PreparedKeys,
   type ScenePart,
 } from "./earth-to-sun";
-import { flightAt, itemHoldIndex, piecewiseStops, type TimelineSample } from "./timeline";
+import { blendCameraPoses, type InspectSample } from "./entry-inspect";
+import { flightAt, isHoldAt, piecewiseStops, type TimelineSample } from "./timeline";
 import { deepSkyPosition, type SceneLayout } from "@/lib/sky/layout";
 import type { SkyPosition } from "@/lib/sky/coordinates";
 import { add, length, normalize, scale, sub, turnToward, type Vec3 } from "@/lib/sky/vector";
@@ -26,6 +27,12 @@ const OBJECT_ON_SCREEN = {
   narrow: { right: 0, up: 0.14 },
 } as const;
 
+/** Where the deep-sky cluster center sits on screen at the Astrophotos Intro overview. */
+const INTRO_CLUSTER_ON_SCREEN = {
+  wide: { right: 0.2, up: 0.02 },
+  narrow: { right: 0, up: 0.14 },
+} as const;
+
 /**
  * How far in front of the camera a deep-sky object sits at its Hold, in scene
  * units. The nearest object the Journey shows (the Pleiades, 1,650 units out)
@@ -33,8 +40,47 @@ const OBJECT_ON_SCREEN = {
  */
 export const DEEP_SKY_HOLD_DEPTH = 360;
 
+/** Distance from the focal point along the deep-sky average direction for the Intro overview. */
+const ASTROPHOTOS_INTRO_FOCAL_DISTANCE = 2200;
+const ASTROPHOTOS_INTRO_DEPTH = 2900;
+
 /** How far the camera drifts toward the object during a Hold, per unit of depth. */
 const HOLD_DRIFT = { forward: 0.04, right: 0 } as const;
+const INTRO_DRIFT = { forward: 0.015, right: 0.008 } as const;
+
+/**
+ * Computes the average sky direction of `targets` so the Astrophotos Intro
+ * frames the owner's glowing deep-sky objects. Falls back to the first target
+ * (or galactic center) when directions cancel out or there are no targets.
+ */
+export function astrophotosIntroDirection(
+  layout: SceneLayout,
+  targets: readonly DeepSkyObjectPosition[],
+): Vec3 {
+  if (targets.length === 0) return layout.galaxy.towardCenter;
+  let sum: Vec3 = [0, 0, 0];
+  for (const target of targets) {
+    sum = add(sum, layout.direction(target));
+  }
+  if (length(sum) > 0.05) return normalize(sum);
+  return layout.direction(targets[0]);
+}
+
+/**
+ * The wide deep-sky overview camera frame at the Astrophotos Intro Hold: aimed
+ * along the average direction of the deep-sky targets with celestial north up,
+ * leaving room on the left for the Intro Plate on wide screens and below on phones.
+ */
+export function astrophotosIntroFrame(
+  layout: SceneLayout,
+  targets: readonly DeepSkyObjectPosition[],
+  narrow: boolean,
+): HoldFrame {
+  const dir = astrophotosIntroDirection(layout, targets);
+  const focalPoint = scale(dir, ASTROPHOTOS_INTRO_FOCAL_DISTANCE);
+  const offset = narrow ? INTRO_CLUSTER_ON_SCREEN.narrow : INTRO_CLUSTER_ON_SCREEN.wide;
+  return orientedHoldFrame(focalPoint, dir, offset, layout.celestialNorth, ASTROPHOTOS_INTRO_DEPTH);
+}
 
 /**
  * The camera frame at an Astrophoto's Hold. The camera sits on the line from
@@ -50,6 +96,10 @@ export function deepSkyHoldFrame(layout: SceneLayout, target: DeepSkyObjectPosit
 
 function holdPoseOf(frame: HoldFrame, t: number): CameraPose {
   return holdPose(frame, t, HOLD_DRIFT);
+}
+
+function introPoseOf(frame: HoldFrame, t: number): CameraPose {
+  return holdPose(frame, t, INTRO_DRIFT);
 }
 
 function poseKey(t: number, pose: CameraPose): PoseKey {
@@ -80,35 +130,8 @@ function outwardPath(from: Vec3, to: Vec3, sweep: (u: number) => number, climb: 
 }
 
 /**
- * The long Flight away from the last Project star to the first object. The
- * first object can lie on the far side of the sky, so the camera never cuts
- * back past Earth: it first flies on past the star, then curves around
- * Earth while it climbs, looking where it goes, and last flies straight out
- * toward the object, which is then ahead.
- */
-function longFlightPose(departure: CameraPose, arrival: CameraPose): (t: number) => CameraPose {
-  const position = outwardPath(
-    departure.position,
-    arrival.position,
-    (u) => smoothstep((u - 0.15) / 0.6),
-    (u) => 0.25 * smoothstep(u / 0.3) + 0.45 * smoothstep((u - 0.15) / 0.6) + 0.3 * smoothstep((u - 0.7) / 0.3),
-  );
-  const heading = (u: number) => normalize(sub(position(u + 1e-3), position(u - 1e-3)));
-  const travel = (u: number): PoseKey => {
-    const at = position(u);
-    return { t: u, position: at, target: add(at, heading(u)), up: arrival.up };
-  };
-  const look = prepareKeys([poseKey(0, departure), travel(0.35), travel(0.5), travel(0.62), poseKey(1, arrival)]);
-  return (t) => {
-    const at = position(t);
-    const turned = interpolateKeys(look, t);
-    return { position: at, target: add(at, sub(turned.target, turned.position)), up: turned.up };
-  };
-}
-
-/**
- * A short Flight from one object to the next: the camera turns from the old
- * object to the new one while it moves around Earth, never back toward it.
+ * A short Flight from one deep-sky object to the next: the camera turns from
+ * the old object to the new one while it moves around Earth, never back toward it.
  */
 function shortFlightPose(departure: CameraPose, arrival: CameraPose): (t: number) => CameraPose {
   const position = outwardPath(departure.position, arrival.position, smoothstep, smoothstep);
@@ -121,9 +144,8 @@ function shortFlightPose(departure: CameraPose, arrival: CameraPose): (t: number
 }
 
 /**
- * The long Flight away from the last Project star straight to the Milky Way,
- * when there are no Astrophotos: the camera turns toward where it is going,
- * then flies there.
+ * The long Flight away from the nearby stars to the deep-sky overview or the
+ * Milky Way: turns toward the destination, then glides smoothly into place.
  */
 function longFlightKeys(departure: CameraPose, arrival: CameraPose): PreparedKeys {
   const heading = normalize(sub(arrival.target, arrival.position));
@@ -132,14 +154,14 @@ function longFlightKeys(departure: CameraPose, arrival: CameraPose): PreparedKey
     poseKey(0, departure),
     {
       t: 0.3,
-      position: add(departure.position, scale(travel, 0.04)),
-      target: add(departure.position, scale(heading, 1000)),
+      position: add(departure.position, scale(travel, 0.14)),
+      target: add(departure.position, scale(heading, 1500)),
       up: arrival.up,
     },
     {
-      t: 0.7,
-      position: add(departure.position, scale(travel, 0.7)),
-      target: add(departure.position, scale(heading, 1000 + length(travel))),
+      t: 0.72,
+      position: add(departure.position, scale(travel, 0.76)),
+      target: add(departure.position, scale(heading, 1500 + length(travel))),
       up: arrival.up,
     },
     poseKey(1, arrival),
@@ -148,21 +170,30 @@ function longFlightKeys(departure: CameraPose, arrival: CameraPose): PreparedKey
 
 export interface DeepSkyFlightPath {
   /**
-   * The camera pose for a sample on the Flight from the last Project star, at
-   * an Astrophoto Hold or on a short Flight between objects. Without
-   * Astrophotos, on the Flight from the last Project star straight to the
-   * Milky Way. `null` elsewhere.
+   * The vertical camera pose for a sample on the Flight from Projects to
+   * Astrophotos Intro, at the Astrophotos Intro Hold, or (without Astrophotos)
+   * on the Flight from Projects straight to the Milky Way. `null` elsewhere.
    */
   poseAt: (sample: TimelineSample) => CameraPose | null;
+  /**
+   * The cross-axis camera pose while entering, inspecting, switching, or
+   * exiting an Astrophoto entry. `null` when not inspecting Astrophotos.
+   */
+  inspectPose: (inspect: InspectSample) => CameraPose | null;
+  /** The camera pose at Astrophoto `index` (`t` in `[0, 1]`). */
+  entryPose: (index: number, t?: number) => CameraPose | null;
   /** The pose where the anchored stretch ends and Contact takes over. */
   exitPose: CameraPose;
 }
 
 /**
- * The camera path beyond the nearby stars: the long Flight from the last
- * Project star out to the first deep-sky object, a Hold at each Astrophoto
- * in `order`, and a short Flight from each object to the next. With no
- * Astrophotos, the long Flight goes straight to the Milky Way instead.
+ * The camera path beyond the nearby stars:
+ * - Vertical Journey: long Flight from Projects Intro out to the Astrophotos
+ *   Intro overview (and its Hold), or straight to the Milky Way when there are
+ *   no Astrophotos.
+ * - Cross-axis opt-in inspection: smooth flights from the overview out to each
+ *   deep-sky object in its true direction, great-circle flights between objects,
+ *   and back to the overview.
  */
 export function deepSkyFlightPath(
   layout: SceneLayout,
@@ -170,38 +201,69 @@ export function deepSkyFlightPath(
   targets: readonly DeepSkyObjectPosition[],
   { narrow }: { narrow: boolean },
 ): DeepSkyFlightPath {
+  const intro = astrophotosIntroFrame(layout, targets, narrow);
+  const introArrival = introPoseOf(intro, 0);
   const frames = targets.map((target) => deepSkyHoldFrame(layout, target, narrow));
   const contact = layout.poses.contact;
-  const toFirstObject = frames.length ? longFlightPose(departure, holdPoseOf(frames[0], 0)) : null;
-  const toGalaxy = longFlightKeys(departure, contact);
-  const shortFlights = frames
-    .slice(1)
-    .map((next, i) => shortFlightPose(holdPoseOf(frames[i], 1), holdPoseOf(next, 0)));
 
-  const exitPose = frames.length ? holdPoseOf(frames[frames.length - 1], 1) : contact;
+  const toIntro = targets.length ? longFlightKeys(departure, introArrival) : null;
+  const toGalaxy = longFlightKeys(departure, contact);
+
+  const exitPose = targets.length ? introPoseOf(intro, 1) : contact;
 
   const poseAt = (sample: TimelineSample): CameraPose | null => {
-    const hold = itemHoldIndex(sample, "astrophotos");
-    if (hold !== null) return frames[hold] ? holdPoseOf(frames[hold], sample.t) : null;
+    if (targets.length && isHoldAt(sample, "astrophotos")) {
+      return introPoseOf(intro, sample.t);
+    }
     const flight = flightAt(sample);
     switch (flight?.kind) {
       case "projects-to-astrophotos":
-        return toFirstObject ? toFirstObject(flight.t) : null;
+        return toIntro ? interpolateKeys(toIntro, flight.t) : null;
       case "projects-to-contact":
-        return frames.length ? null : interpolateKeys(toGalaxy, flight.t);
-      case "astrophoto-to-astrophoto": {
-        const next = shortFlights[flight.span.fromItemIndex ?? 0];
-        return next ? next(flight.t) : null;
-      }
+        return targets.length ? null : interpolateKeys(toGalaxy, flight.t);
       default:
         return null;
     }
   };
 
-  return { poseAt, exitPose };
+  const entryPose = (index: number, t = 0): CameraPose | null =>
+    frames[index] ? holdPoseOf(frames[index], t) : null;
+
+  const inspectPose = (inspect: InspectSample): CameraPose | null => {
+    if (inspect.section !== "astrophotos" || frames.length === 0) return null;
+    if (!inspect.transition) {
+      return inspect.settledIndex !== null ? entryPose(inspect.settledIndex, 0) : null;
+    }
+
+    const { kind, fromIndex, toIndex, t, fromPose } = inspect.transition;
+    if (kind === "depart") return null;
+
+    if (kind === "enter" && toIndex !== null && frames[toIndex]) {
+      const start = fromPose ?? introArrival;
+      const arrival = holdPoseOf(frames[toIndex], 0);
+      return blendCameraPoses(start, arrival, t);
+    }
+
+    if (kind === "switch" && toIndex !== null && frames[toIndex]) {
+      const start =
+        fromPose ?? (fromIndex !== null && frames[fromIndex] ? holdPoseOf(frames[fromIndex], 0) : introArrival);
+      const arrival = holdPoseOf(frames[toIndex], 0);
+      return shortFlightPose(start, arrival)(t);
+    }
+
+    if (kind === "exit") {
+      const start =
+        fromPose ?? (fromIndex !== null && frames[fromIndex] ? holdPoseOf(frames[fromIndex], 0) : introArrival);
+      return blendCameraPoses(start, introArrival, t);
+    }
+
+    return null;
+  };
+
+  return { poseAt, inspectPose, entryPose, exitPose };
 }
 
-/** How visible each part of the scene is at the Astrophoto Holds: the real stars frame each object. */
+/** How visible each part of the scene is at the Astrophotos Intro Hold and Astrophoto entries. */
 export const ASTROPHOTOS_VISIBILITY: Partial<Record<ScenePart, number>> = {
   stars: 0.8,
   deepSky: 1,
@@ -210,8 +272,7 @@ export const ASTROPHOTOS_VISIBILITY: Partial<Record<ScenePart, number>> = {
 
 /**
  * How visible each part of the scene is beyond the nearby stars, from 0 to
- * 1, or `null` before the last Project Hold ends. At the Astrophoto Holds it
- * matches `VISIBILITY.astrophotos` in `fade.tsx`, where Contact takes over.
+ * 1, or `null` before the Projects Intro Hold ends.
  */
 export function deepSkyFlightVisibility(part: ScenePart, sample: TimelineSample): number | null {
   const { t } = sample;
@@ -246,7 +307,7 @@ export function deepSkyFlightVisibility(part: ScenePart, sample: TimelineSample)
         return 0;
     }
   }
-  if (itemHoldIndex(sample, "astrophotos") !== null || flight?.kind === "astrophoto-to-astrophoto") {
+  if (isHoldAt(sample, "astrophotos")) {
     return ASTROPHOTOS_VISIBILITY[part] ?? 0;
   }
   return null;

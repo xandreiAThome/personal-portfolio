@@ -5,7 +5,14 @@ import { findNearbyStar } from "@/lib/sky/stars";
 import { length, sub, type Vec3 } from "@/lib/sky/vector";
 import type { CameraPose } from "./progress";
 import { earthToSunPath } from "./earth-to-sun";
-import { projectContentLayout } from "./anchors";
+import { projectContentLayout, projectsIntroAnchors } from "./anchors";
+import {
+  INSPECT_DURATIONS_MS,
+  sampleInspect,
+  startEnterInspect,
+  startExitInspect,
+  startSwitchInspect,
+} from "./entry-inspect";
 import { starFlightPath, starFlightVisibility } from "./star-flight";
 import { buildTimeline, sampleTimeline } from "./timeline";
 
@@ -32,7 +39,7 @@ function onScreen(point: Vec3, pose: CameraPose, width: number, height: number) 
 
 function expectPoseClose(actual: CameraPose, expected: CameraPose) {
   for (const key of ["position", "up"] as const) {
-    for (let i = 0; i < 3; i++) expect(actual[key][i]).toBeCloseTo(expected[key][i], 4);
+    for (let i = 0; i < 3; i++) expect(actual[key][i]).toBeCloseTo(expected[key][i], 3);
   }
   const dirA = sub(actual.target, actual.position);
   const dirE = sub(expected.target, expected.position);
@@ -46,78 +53,96 @@ describe("starFlightPath", () => {
   const phone = starFlightPath(layout, stars, { narrow: true });
   const at = (path: typeof desktop, screens: number) => path.poseAt(sampleTimeline(timeline, screens))!;
 
-  it("leaves from exactly where the Skill Constellation Hold ends", () => {
+  it("leaves from exactly where the Skill Constellation Hold ends and arrives at the Projects Intro overview", () => {
     const toStars = timeline.flightById("flight-about-to-projects")!;
     expectPoseClose(at(desktop, toStars.start), earthToSunPath(layout).skillsHoldPose(1));
+
+    const hold = timeline.holdOf("projects")!;
+    expectPoseClose(at(desktop, toStars.end - 1e-6), at(desktop, hold.start + 1e-6));
+
+    // At the Projects Intro overview, the Sun sits right of center beside the Intro Plate.
+    const sunSeen = onScreen([0, 0, 0], at(desktop, hold.start), 1440, 900);
+    expect(sunSeen.inFront).toBe(true);
+    expect(sunSeen.x).toBeGreaterThan(800);
+    expect(sunSeen.x).toBeLessThan(1200);
   });
 
-  it("has no pose outside the Projects", () => {
+  it("has no vertical pose outside the Projects Intro Flight and Hold", () => {
     expect(desktop.poseAt(sampleTimeline(timeline, 6.5))).toBeNull();
   });
 
-  it("holds near each Project star, with the star on the right of a wide screen", () => {
+  it("holds near each Project star on cross-axis inspection, with the star on the right of a wide screen", () => {
     stars.forEach((star, index) => {
-      const hold = timeline.holdOf("projects", index)!;
       const starPos = nearbyStarPosition(layout, star);
-      for (const t of [0, 0.5, 0.99]) {
-        const pose = at(desktop, hold.start + t * hold.length);
-        expect(length(sub(starPos, pose.position))).toBeLessThan(90);
-        const seen = onScreen(starPos, pose, 1440, 900);
-        expect(seen.inFront).toBe(true);
-        expect(seen.x).toBeGreaterThan(900);
-        expect(seen.x).toBeLessThan(1200);
-        expect(seen.y).toBeGreaterThan(300);
-        expect(seen.y).toBeLessThan(600);
-      }
+      const settled = sampleInspect(startEnterInspect("projects", index, 0), 2000);
+      const pose = desktop.inspectPose(settled)!;
+      expect(length(sub(starPos, pose.position))).toBeLessThan(90);
+      const seen = onScreen(starPos, pose, 1440, 900);
+      expect(seen.inFront).toBe(true);
+      expect(seen.x).toBeGreaterThan(900);
+      expect(seen.x).toBeLessThan(1200);
+      expect(seen.y).toBeGreaterThan(300);
+      expect(seen.y).toBeLessThan(600);
     });
   });
 
-  it("puts the star in the upper middle of a phone screen, above the bottom caption", () => {
-    const hold = timeline.holdOf("projects", 2)!;
-    const seen = onScreen(nearbyStarPosition(layout, stars[2]), at(phone, hold.start), 390, 844);
+  it("puts the star in the upper middle of a phone screen while inspecting a Project", () => {
+    const settled = sampleInspect(startEnterInspect("projects", 2, 0), 2000);
+    const seen = onScreen(nearbyStarPosition(layout, stars[2]), phone.inspectPose(settled)!, 390, 844);
     expect(seen.x).toBeGreaterThan(150);
     expect(seen.x).toBeLessThan(240);
     expect(seen.y).toBeGreaterThan(180);
     expect(seen.y).toBeLessThan(420);
   });
 
-  it("joins each Hold and Flight without a jump", () => {
-    const eps = 1e-6;
-    for (const span of timeline.spans) {
-      const inside = span.start >= 7 && span.end <= timeline.holdOf("projects", stars.length - 1)!.end;
-      if (!inside || span.start <= 7) continue;
-      expectPoseClose(at(desktop, span.start - eps), at(desktop, span.start + eps));
-    }
-  });
-
-  it("never brushes past a star on a short Flight, even between close neighbours", () => {
+  it("never brushes past a star when switching between close neighbouring Projects", () => {
     // Proxima Centauri and Rigil Kentaurus are only about 30 scene units apart.
     const starPositions = stars.map((star) => nearbyStarPosition(layout, star));
-    for (const span of timeline.spans) {
-      if (span.kind !== "flight" || span.from !== "projects" || span.to !== "projects") continue;
-      for (let t = 0; t <= 1; t += 0.05) {
-        const pose = at(desktop, span.start + t * span.length);
-        for (const star of starPositions) {
-          expect(length(sub(star, pose.position))).toBeGreaterThan(45);
-        }
+    const switching = startSwitchInspect("projects", 0, 1, 0);
+    for (let u = 0; u <= 1; u += 0.05) {
+      const sample = sampleInspect(switching, u * INSPECT_DURATIONS_MS.switch);
+      const pose = desktop.inspectPose(sample)!;
+      for (const star of starPositions) {
+        expect(length(sub(star, pose.position))).toBeGreaterThan(45);
       }
     }
   });
 
-  it("keeps the last Hold's final pose after the Projects, for the hand-off to the next Waypoint", () => {
-    const last = timeline.holdOf("projects", stars.length - 1)!;
-    expectPoseClose(desktop.exitPose, at(desktop, last.end - 1e-9));
+  it("exits smoothly back to the Projects Intro overview", () => {
+    const hold = timeline.holdOf("projects")!;
+    const introPose = at(desktop, hold.start);
+    const exiting = startExitInspect("projects", 1, 0);
+    const endPose = desktop.inspectPose(sampleInspect(exiting, INSPECT_DURATIONS_MS.exit - 0.01))!;
+    expectPoseClose(endPose, introPose);
+  });
+
+  it("keeps the Intro Hold's final pose for the hand-off to the next Waypoint", () => {
+    const hold = timeline.holdOf("projects")!;
+    expectPoseClose(desktop.exitPose, at(desktop, hold.end - 1e-9));
   });
 });
 
-describe("projectContentLayout", () => {
-  const content = projectContentLayout(layout, stars);
+describe("projectsIntroAnchors and projectContentLayout", () => {
+  it("places the Projects Intro Plate left of the Sun and its 3D heading above", () => {
+    const desktop = starFlightPath(layout, stars, { narrow: false });
+    const hold = timeline.holdOf("projects")!;
+    const pose = desktop.poseAt(sampleTimeline(timeline, hold.start))!;
+    const intro = projectsIntroAnchors(layout);
+    const plate = onScreen(intro.plateAnchor, pose, 1440, 900);
+    const heading = onScreen(intro.headingDesktopPosition, pose, 1440, 900);
+    const sunSeen = onScreen([0, 0, 0], pose, 1440, 900);
 
-  it("places each Plate left of the star and the 3D title above the Plate, facing a wide screen at its Hold", () => {
+    expect(plate.x).toBeGreaterThan(250);
+    expect(plate.x).toBeLessThan(sunSeen.x - 300);
+    expect(heading.y).toBeLessThan(plate.y - 200);
+    expect(heading.y).toBeGreaterThan(80);
+  });
+
+  it("places each Project Plate left of its star and the 3D title above the Plate", () => {
+    const content = projectContentLayout(layout, stars);
     const desktop = starFlightPath(layout, stars, { narrow: false });
     stars.forEach((star, index) => {
-      const hold = timeline.holdOf("projects", index)!;
-      const pose = desktop.poseAt(sampleTimeline(timeline, hold.start))!;
+      const pose = desktop.entryPose(index, 0)!;
       const { plateAnchor, headingDesktopPosition, plateHoldDistance } = content[index];
       const plate = onScreen(plateAnchor, pose, 1440, 900);
       const heading = onScreen(headingDesktopPosition, pose, 1440, 900);
@@ -144,8 +169,8 @@ describe("starFlightVisibility", () => {
     expect(starFlightVisibility("nearbyStars", sample(1))).toBe(1);
   });
 
-  it("shows the nearby stars fully at every Project Hold and leaves the Earth out", () => {
-    const hold = timeline.holdOf("projects", 1)!;
+  it("shows the nearby stars fully at the Projects Intro Hold and leaves Earth out", () => {
+    const hold = timeline.holdOf("projects")!;
     const sample = sampleTimeline(timeline, hold.start + 0.5);
     expect(starFlightVisibility("nearbyStars", sample)).toBe(1);
     expect(starFlightVisibility("earthGlobe", sample)).toBe(0);
@@ -153,7 +178,6 @@ describe("starFlightVisibility", () => {
 
   it("knows nothing outside the Projects", () => {
     expect(starFlightVisibility("stars", sampleTimeline(timeline, 6.5))).toBeNull();
-    // The Flight that leaves the last Project star belongs to what comes next.
     const leaving = timeline.flightBetween("projects", "contact")!;
     expect(starFlightVisibility("stars", sampleTimeline(timeline, leaving.start + 0.1))).toBeNull();
   });

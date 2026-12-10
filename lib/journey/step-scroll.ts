@@ -1,54 +1,50 @@
 import type { SceneMode } from "@/lib/scene-mode";
 import {
   holdScrollPx,
-  itemIndexAt,
-  sampleTimeline,
   type ItemWaypointId,
   type JourneyTimeline,
 } from "./timeline";
 import type { WaypointId } from "./waypoints";
 
-/** The id of the Hold of one Project or Astrophoto: its Waypoint and its index in `order`, such as `projects-2`. */
+/** The id of one Project or Astrophoto entry: its Waypoint and its index in `order`, such as `projects-2`. */
 export type ItemHoldId = `${ItemWaypointId}-${number}`;
 
 /**
- * Ordered stops owned by controlled step-scroll in the anchored stretch.
- * `contact` is a stop only when there are no Astrophotos: then the Flight
- * from the nearby stars straight to the Milky Way ends there.
+ * Ordered vertical stops owned by controlled step-scroll in the anchored
+ * stretch: Home, About, Skill Constellation, Projects Intro, and Astrophotos
+ * Intro (or Contact when there are no Astrophotos).
  */
-export type ControlledStopId = "home" | "about" | "skills" | ItemHoldId | "contact";
+export type ControlledStopId = "home" | "about" | "skills" | "projects" | "astrophotos" | "contact";
 
-/** Any stop or Waypoint along the Journey, including the free-scroll Contact Section. */
-export type JourneyStopId = ControlledStopId | WaypointId;
+/** Any stop, Waypoint, or opt-in entry along the Journey. */
+export type JourneyStopId = ControlledStopId | ItemHoldId;
 
-/** The id of the Hold of the Project or Astrophoto with `index` in `order`. */
+/** The id of the Project or Astrophoto with `index` in `order`. */
 export function itemHoldId(waypoint: ItemWaypointId, index: number): ItemHoldId {
   return `${waypoint}-${index}`;
 }
 
 const ITEM_HOLD_ID = /^(projects|astrophotos)-(\d+)$/;
 
-/** The Project or Astrophoto whose Hold `id` names, or `null` for any other id. */
+/** The Project or Astrophoto whose id `id` names, or `null` for any other id. */
 export function parseItemHoldId(id: JourneyStopId): { waypoint: ItemWaypointId; index: number } | null {
   const match = ITEM_HOLD_ID.exec(id);
   return match ? { waypoint: match[1] as ItemWaypointId, index: Number(match[2]) } : null;
 }
 
-/** The index of the item of `waypoint` whose Hold `id` names, or `null` for any other id. */
+/** The index of the item of `waypoint` whose id `id` names, or `null` for any other id. */
 export function itemIndexIn(id: JourneyStopId, waypoint: ItemWaypointId): number | null {
   const item = parseItemHoldId(id);
   return item?.waypoint === waypoint ? item.index : null;
 }
 
 /**
- * Where a Flight to a Journey stop or Waypoint lands: the Projects and
- * Astrophotos Waypoints mean the Hold of their first item. Whether it exists
- * depends on the stops built for the timeline (`contact` exists only when
- * there are no Astrophotos).
+ * Where a vertical scroll Flight to a Journey stop lands: entry ids (`projects-2`,
+ * `astrophotos-1`) map to their owning section's Intro stop.
  */
 export function flightTargetOf(id: JourneyStopId): ControlledStopId {
-  if (id === "projects" || id === "astrophotos") return itemHoldId(id, 0);
-  return id;
+  const item = parseItemHoldId(id);
+  return item ? item.waypoint : (id as ControlledStopId);
 }
 
 export interface ControlledStop {
@@ -64,10 +60,10 @@ export interface ControlledStopsInput {
 }
 
 /**
- * Builds the ordered controlled stops of the anchored stretch: Hero, About,
- * Skill Constellation, one stop at each Project Hold, then one at each
- * Astrophoto Hold. Without Astrophotos, the last stop is where Contact
- * begins. The last stop is the handoff boundary to free scrolling below.
+ * Builds the ordered vertical controlled stops of the anchored stretch:
+ * Hero, About, Skill Constellation, Projects Intro, and Astrophotos Intro
+ * (or Contact when there are no Astrophotos). The last stop is the handoff
+ * boundary to free scrolling below.
  */
 export function buildControlledStops({
   timeline,
@@ -78,58 +74,53 @@ export function buildControlledStops({
   const clampPx = (px: number) => Math.min(Math.max(Math.round(px), 0), Math.max(maxScrollPx, 0));
   const aboutHold = timeline.holdOf("about");
   const skillsHold = timeline.holdById("hold-skills");
-  const aboutStartScreens = aboutHold?.start ?? 2.5;
-  const skillsStartScreens = skillsHold?.start ?? 6.0;
-  const itemStops = timeline.spans.flatMap((span): ControlledStop[] =>
-    span.kind === "hold" && (span.waypoint === "projects" || span.waypoint === "astrophotos")
-      ? [{ id: itemHoldId(span.waypoint, span.itemIndex ?? 0), targetPx: clampPx(holdScrollPx(span, vh)) }]
-      : [],
-  );
-  const hasAstrophotos = itemStops.some((stop) => itemIndexIn(stop.id, "astrophotos") !== null);
+  const projectsHold = timeline.holdOf("projects");
+  const astrophotosHold = timeline.holdOf("astrophotos");
   const contactHold = timeline.holdOf("contact");
-  const contactStop: ControlledStop[] =
-    !hasAstrophotos && contactHold
-      ? [{ id: "contact", targetPx: clampPx(holdScrollPx(contactHold, vh)) }]
-      : [];
 
-  return [
+  const stops: ControlledStop[] = [
     { id: "home", targetPx: 0 },
-    { id: "about", targetPx: clampPx(aboutStartScreens * vh) },
-    { id: "skills", targetPx: clampPx(skillsStartScreens * vh) },
-    ...itemStops,
-    ...contactStop,
+    { id: "about", targetPx: clampPx((aboutHold?.start ?? 2.5) * vh) },
+    { id: "skills", targetPx: clampPx((skillsHold?.start ?? 6.0) * vh) },
   ];
+
+  if (projectsHold) {
+    stops.push({ id: "projects", targetPx: clampPx(holdScrollPx(projectsHold, vh)) });
+  }
+  if (astrophotosHold) {
+    stops.push({ id: "astrophotos", targetPx: clampPx(holdScrollPx(astrophotosHold, vh)) });
+  } else if (contactHold) {
+    stops.push({ id: "contact", targetPx: clampPx(holdScrollPx(contactHold, vh)) });
+  }
+
+  return stops;
 }
 
 const ADJACENT_DURATIONS: Record<string, number> = {
-  "home->about": 2.6,
-  "about->home": 2.6,
-  "about->skills": 3.6,
-  "skills->about": 3.6,
-  "skills->projects-0": 1.4,
-  "projects-0->skills": 1.4,
+  "home->about": 1.6,
+  "about->home": 1.6,
+  "about->skills": 2.0,
+  "skills->about": 2.0,
+  "skills->projects": 1.8,
+  "projects->skills": 1.8,
+  "projects->astrophotos": 1.8,
+  "astrophotos->projects": 1.8,
+  "projects->contact": 2.0,
+  "contact->projects": 2.0,
 };
-
-/** The short Flight between two neighbouring Project stars, or between two Astrophoto objects, in seconds. */
-const NEIGHBOUR_ITEM_SEC = 1.2;
-/** The long Flight between the last Project star and the first deep-sky object, in seconds. */
-const STARS_TO_DEEP_SKY_SEC = 1.8;
-/** The long Flight from the last Project star straight to the Milky Way, in seconds. */
-const STARS_TO_GALAXY_SEC = 2.0;
 
 const REGION_ORDER: readonly WaypointId[] = ["home", "about", "projects", "astrophotos", "contact"];
 
-/** Where a stop sits along the Journey, counting Skill Constellation and each item Hold in its Waypoint's region. */
+/** Where a stop sits along the Journey, counting Skill Constellation in About's region. */
 function regionRank(id: JourneyStopId): number {
   if (id === "skills") return 1.5;
   return REGION_ORDER.indexOf(parseItemHoldId(id)?.waypoint ?? (id as WaypointId));
 }
 
 /**
- * Flight duration in seconds between two Journey stops.
- * Adjacent stops use tuned Flight durations (a short Flight between two
- * neighbouring Project stars is 1.2 s); direct multi-stop jumps are capped in
- * `[1.6s, 2.6s]`.
+ * Flight duration in seconds between two vertical Journey stops.
+ * Adjacent stops use tuned Flight durations; direct multi-stop jumps are
+ * capped in `[1.6s, 2.6s]`.
  */
 export function flightDurationSec(from: JourneyStopId, to: JourneyStopId): number {
   const a = flightTargetOf(from);
@@ -137,20 +128,6 @@ export function flightDurationSec(from: JourneyStopId, to: JourneyStopId): numbe
   if (a === b) return 0;
   const pair = ADJACENT_DURATIONS[`${a}->${b}`];
   if (pair !== undefined) return pair;
-
-  const fromItem = parseItemHoldId(a);
-  const toItem = parseItemHoldId(b);
-  if (fromItem && toItem && fromItem.waypoint === toItem.waypoint) {
-    return Math.abs(toItem.index - fromItem.index) === 1 ? NEIGHBOUR_ITEM_SEC : 1.6;
-  }
-  const isProject = (item: typeof fromItem) => item?.waypoint === "projects";
-  const isFirstAstrophoto = (item: typeof fromItem) => item?.waypoint === "astrophotos" && item.index === 0;
-  if ((isProject(fromItem) && isFirstAstrophoto(toItem)) || (isFirstAstrophoto(fromItem) && isProject(toItem))) {
-    return STARS_TO_DEEP_SKY_SEC;
-  }
-  if ((isProject(fromItem) && b === "contact") || (a === "contact" && isProject(toItem))) {
-    return STARS_TO_GALAXY_SEC;
-  }
 
   const span = Math.abs(regionRank(b) - regionRank(a));
   if (span <= 1) return 1.6;
@@ -192,23 +169,141 @@ export function createStepScrollState(initialStopIndex = 0): StepScrollState {
 }
 
 /**
+ * Relative time weight given to Hold spans (vs. `1.0` for Flight spans) during
+ * timed vertical Flights. Each Hold is 1 full screen tall for comfortable
+ * native scrollbar dragging, but the camera barely drifts inside it; weighting
+ * Holds low keeps them C0-smooth while removing the ~0.6–1.2s wind-up delay
+ * before a Flight lifts off (and the matching tail when flying upward).
+ */
+export const HOLD_FLIGHT_WEIGHT = 0.08;
+
+/**
  * Smooth cruise-biased ease-in-out curve for timed Journey Flights.
- * Gently ramps up over the first 20%, cruises at a steady 1.25x pace across the
- * middle 60% (avoiding mid-flight speed bursts past Earth and the Moon), and
- * eases down smoothly over the final 20%.
+ * Ramps up briskly over the first 8% for responsive takeoff, cruises at a
+ * steady ~1.16x pace across the middle 72% (avoiding mid-flight speed bursts
+ * past Earth and the Moon), and eases down smoothly over the final 20%.
  */
 export function flightEasing(t: number): number {
   const clamped = Math.min(Math.max(t, 0), 1);
-  const ramp = 0.2;
-  const cruise = 1 / (1 - ramp);
-  if (clamped < ramp) {
-    return (0.5 * cruise * clamped * clamped) / ramp;
+  const inRamp = 0.08;
+  const outRamp = 0.2;
+  const cruise = 1 / (1 - 0.5 * (inRamp + outRamp));
+  if (clamped < inRamp) {
+    return (0.5 * cruise * clamped * clamped) / inRamp;
   }
-  if (clamped <= 1 - ramp) {
-    return 0.5 * cruise * ramp + cruise * (clamped - ramp);
+  if (clamped <= 1 - outRamp) {
+    return 0.5 * cruise * inRamp + cruise * (clamped - inRamp);
   }
   const rem = 1 - clamped;
-  return 1 - (0.5 * cruise * rem * rem) / ramp;
+  return 1 - (0.5 * cruise * rem * rem) / outRamp;
+}
+
+interface EasingSegment {
+  readonly uStart: number;
+  readonly uEnd: number;
+  readonly pStart: number;
+  readonly pEnd: number;
+}
+
+/**
+ * Builds a Lenis easing function for a timed vertical Flight from `fromScreens`
+ * to `toScreens` along `timeline`. Applies `flightEasing` in weighted-timeline
+ * space where Holds have weight `holdWeight` and Flights (plus free-scroll
+ * travel outside the timeline) have weight `1`, eliminating dead wind-up time
+ * spent crossing a starting Hold while keeping camera motion continuous.
+ */
+export function timelineFlightEasing(
+  timeline: JourneyTimeline,
+  fromScreens: number,
+  toScreens: number,
+  holdWeight = HOLD_FLIGHT_WEIGHT,
+): (t: number) => number {
+  const delta = toScreens - fromScreens;
+  const totalDist = Math.abs(delta);
+  if (totalDist < 1e-6) return flightEasing;
+
+  const weight = Math.max(holdWeight, 1e-3);
+  const forward = delta > 0;
+  const rawSegments: { length: number; weighted: number }[] = [];
+
+  const pushInterval = (start: number, end: number, spanWeight: number) => {
+    const length = Math.abs(end - start);
+    if (length <= 1e-9) return;
+    rawSegments.push({ length, weighted: length * spanWeight });
+  };
+
+  if (forward) {
+    if (fromScreens < 0) {
+      pushInterval(fromScreens, Math.min(toScreens, 0), 1);
+    }
+    for (const span of timeline.spans) {
+      if (span.end <= fromScreens) continue;
+      if (span.start >= toScreens) break;
+      pushInterval(
+        Math.max(span.start, fromScreens),
+        Math.min(span.end, toScreens),
+        span.kind === "hold" ? weight : 1,
+      );
+    }
+    if (toScreens > timeline.totalScreens) {
+      pushInterval(Math.max(fromScreens, timeline.totalScreens), toScreens, 1);
+    }
+  } else {
+    if (fromScreens > timeline.totalScreens) {
+      pushInterval(fromScreens, Math.max(toScreens, timeline.totalScreens), 1);
+    }
+    for (let i = timeline.spans.length - 1; i >= 0; i--) {
+      const span = timeline.spans[i];
+      if (span.start >= fromScreens) continue;
+      if (span.end <= toScreens) break;
+      pushInterval(
+        Math.min(span.end, fromScreens),
+        Math.max(span.start, toScreens),
+        span.kind === "hold" ? weight : 1,
+      );
+    }
+    if (toScreens < 0) {
+      pushInterval(Math.min(fromScreens, 0), toScreens, 1);
+    }
+  }
+
+  if (rawSegments.length <= 1) return flightEasing;
+
+  const totalWeighted = rawSegments.reduce((sum, seg) => sum + seg.weighted, 0);
+  if (totalWeighted <= 1e-9) return flightEasing;
+
+  const segments: EasingSegment[] = [];
+  let accW = 0;
+  let accL = 0;
+  for (let i = 0; i < rawSegments.length; i++) {
+    const seg = rawSegments[i];
+    const isLast = i === rawSegments.length - 1;
+    const nextW = accW + seg.weighted;
+    const nextL = accL + seg.length;
+    segments.push({
+      uStart: accW / totalWeighted,
+      uEnd: isLast ? 1 : nextW / totalWeighted,
+      pStart: accL / totalDist,
+      pEnd: isLast ? 1 : nextL / totalDist,
+    });
+    accW = nextW;
+    accL = nextL;
+  }
+
+  return (t: number) => {
+    if (t <= 0) return 0;
+    if (t >= 1) return 1;
+    const u = flightEasing(t);
+    for (let i = 0; i < segments.length; i++) {
+      const seg = segments[i];
+      if (u <= seg.uEnd || i === segments.length - 1) {
+        const spanU = seg.uEnd - seg.uStart;
+        const local = spanU > 1e-12 ? (u - seg.uStart) / spanU : 1;
+        return seg.pStart + (seg.pEnd - seg.pStart) * local;
+      }
+    }
+    return 1;
+  };
 }
 
 export interface StepGestureInput {
@@ -229,7 +324,8 @@ export type StepTransition =
     };
 
 function indexOfStop(stops: readonly ControlledStop[], id: JourneyStopId): number {
-  return stops.findIndex((stop) => stop.id === id);
+  const target = flightTargetOf(id);
+  return stops.findIndex((stop) => stop.id === target);
 }
 
 /** Marks the currently active Flight as arrived and records the settle timestamp. */
@@ -472,7 +568,7 @@ export interface ScrollableMetrics {
 /**
  * True when an element has vertical overflow and can still scroll in
  * `direction` (`+1` down, `-1` up), so nested scrollable panes (such as the
- * mobile About caption) consume gestures before the Journey steps.
+ * mobile About or Intro caption) consume gestures before the Journey steps.
  */
 export function canScrollInDirection(
   { scrollTop, scrollHeight, clientHeight }: ScrollableMetrics,
@@ -527,21 +623,14 @@ export function shouldBypassStepScroll(input: BypassGuardInput): boolean {
 }
 
 /**
- * Resolves the active stop id (`home`, `about`, `skills`, `projects-<i>`,
- * `astrophotos-<i>`, `contact`) from the current scroll position and active Waypoint.
+ * Resolves the active vertical stop id (`home`, `about`, `skills`, `projects`,
+ * `astrophotos`, `contact`) from the current scroll position and active Waypoint.
  */
 export function resolveActiveStop(
   timeline: JourneyTimeline,
   scrollScreens: number,
   currentWaypointId: WaypointId,
-): JourneyStopId {
-  if (currentWaypointId === "projects" || currentWaypointId === "astrophotos") {
-    const index = itemIndexAt(sampleTimeline(timeline, scrollScreens), currentWaypointId);
-    if (index !== null) return itemHoldId(currentWaypointId, index);
-    const first = timeline.holdOf(currentWaypointId, 0);
-    const holds = timeline.spans.filter((s) => s.kind === "hold" && s.waypoint === currentWaypointId);
-    return itemHoldId(currentWaypointId, first && scrollScreens <= first.start ? 0 : Math.max(holds.length - 1, 0));
-  }
+): ControlledStopId {
   if (currentWaypointId !== "about") {
     return currentWaypointId;
   }

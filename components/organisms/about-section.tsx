@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 import { REVEAL_TRANSITION } from "@/lib/motion";
 import { Frame } from "@/components/atoms/frame";
 import { Markdown } from "@/components/atoms/markdown";
+import { SkillIcon } from "@/components/atoms/skill-icon";
 import { SectionHeading } from "@/components/molecules/section-heading";
 import type { Section } from "@/lib/content";
 
@@ -74,9 +75,10 @@ export function AboutSection({ about }: AboutSectionProps) {
               {about.skills.map((skill) => (
                 <li
                   key={skill}
-                  className="data-label border border-hairline px-3 py-1.5 text-foreground"
+                  className="data-label inline-flex items-center gap-2 border border-hairline px-3 py-1.5 text-foreground"
                 >
-                  {skill}
+                  <SkillIcon name={skill} className="size-3.5 text-accent/85" />
+                  <span>{skill}</span>
                 </li>
               ))}
             </ul>

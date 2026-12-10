@@ -39,11 +39,9 @@ export function Navigation({ showAstrophotos }: NavigationProps) {
   const handleNavigate = (
     e: React.MouseEvent<HTMLAnchorElement>,
     id: WaypointId,
-    href: string,
   ) => {
     e.preventDefault();
     flyToSection(id);
-    window.history.pushState(null, "", href);
   };
 
   return (
@@ -58,7 +56,7 @@ export function Navigation({ showAstrophotos }: NavigationProps) {
         <div className="flex items-baseline gap-3 text-foreground">
           <a
             href="#home"
-            onClick={(e) => handleNavigate(e, "home", "#home")}
+            onClick={(e) => handleNavigate(e, "home")}
             className="font-display text-2xl italic leading-none hover:text-accent transition-colors"
           >
             xandreiat.homes
@@ -74,7 +72,7 @@ export function Navigation({ showAstrophotos }: NavigationProps) {
               label={item.label}
               active={activeId === item.id}
               onClick={(e) =>
-                handleNavigate(e as React.MouseEvent<HTMLAnchorElement>, item.id, item.href)
+                handleNavigate(e as React.MouseEvent<HTMLAnchorElement>, item.id)
               }
             />
           ))}
@@ -99,7 +97,7 @@ export function Navigation({ showAstrophotos }: NavigationProps) {
                     label={item.label}
                     active={activeId === item.id}
                     onClick={(e) =>
-                      handleNavigate(e as React.MouseEvent<HTMLAnchorElement>, item.id, item.href)
+                      handleNavigate(e as React.MouseEvent<HTMLAnchorElement>, item.id)
                     }
                   />
                 </DropdownMenuItem>

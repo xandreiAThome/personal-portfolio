@@ -206,6 +206,30 @@ function slerpUnit(a: Vec3, b: Vec3, t: number): Vec3 {
   return normalize(rotateAround(from, axis, angle * t));
 }
 
+/**
+ * Sweeps unit direction `from` smoothly to `to` around `upAxis` (interpolating
+ * azimuth in the plane perpendicular to `upAxis` and elevation separately),
+ * keeping camera roll minimal and avoiding pole-crossing flips on wide turns.
+ */
+function eclipticSweep(from: Vec3, to: Vec3, upAxis: Vec3, t: number): Vec3 {
+  const f = normalize(from);
+  const g = normalize(to);
+  const up = normalize(upAxis);
+  const fProj = reject(f, up);
+  const gProj = reject(g, up);
+  if (length(fProj) < 1e-4 || length(gProj) < 1e-4) {
+    return slerpUnit(f, g, t);
+  }
+  const fElev = Math.asin(Math.min(Math.max(dot(f, up), -1), 1));
+  const gElev = Math.asin(Math.min(Math.max(dot(g, up), -1), 1));
+  const fH = normalize(fProj);
+  const gH = normalize(gProj);
+  const dAz = Math.atan2(dot(cross(fH, gH), up), Math.min(Math.max(dot(fH, gH), -1), 1));
+  const hDir = normalize(rotateAround(fH, up, dAz * t));
+  const elev = fElev + (gElev - fElev) * t;
+  return normalize(add(scale(hDir, Math.cos(elev)), scale(up, Math.sin(elev))));
+}
+
 /** C1-continuous geodesic angular velocity tangent at keypoint `idx` (Catmull-Rom on S^2). */
 function sphericalKeyTangent(keys: readonly PoseKey[], vecs: readonly Vec3[], idx: number): Vec3 {
   const n = keys.length;
@@ -410,42 +434,46 @@ export function earthToSunPath(layout: SceneLayout): EarthToSunPath {
     { t: 1, position: aboutStart.position, target: aboutStart.target, up: aboutStart.up },
   ];
 
-  // 5. Flight 2 (`flight-about-to-skills`): Earth orbit -> close sunlit Moon flyby -> Solar System.
-  // Sweep monotonically past the Moon's sunlit hemisphere along our approach tangent so
-  // every lunar phase (New Moon, Quarter, Full Moon) flies smoothly without gaze reversals.
-  const side = orbitRight;
-  const sunFromMoon = normalize(sub(sun, moon));
+  // 5. Flight 2 (`flight-about-to-skills`): Earth orbit -> close Moon flyby -> Solar System.
+  // Glide past the Moon along the approach flank (+orbitRight, +orbitUp) rather than
+  // wrapping behind it, then sweep the gaze smoothly along a level ecliptic arc straight
+  // into `skillsStart` so total turning stays close to the geodesic minimum with minimal roll.
   const leaveOrbit = add(
-    add(scale(moonDir, 1.35), scale(orbitRight, 1.45)),
+    add(scale(moonDir, 1.4), scale(orbitRight, 1.1)),
     scale(orbitUp, 0.95),
   );
-  const flybyOut = normalize(add(scale(sunFromMoon, 0.72), scale(side, 0.69)));
-  const rawFlybyTan = normalize(cross(ecl, flybyOut));
-  const approachTravel = normalize(sub(moon, leaveOrbit));
-  const flybyTan =
-    dot(rawFlybyTan, approachTravel) >= 0 ? rawFlybyTan : scale(rawFlybyTan, -1);
-
   const moonApproach = add(
     moon,
-    add(scale(flybyOut, 0.92), scale(flybyTan, -0.78)),
+    add(scale(moonDir, -1.25), add(scale(orbitRight, 0.45), scale(orbitUp, 0.34))),
   );
-  const moonClosest = add(moon, scale(flybyOut, 0.76));
+  const moonClosest = add(
+    moon,
+    add(scale(moonDir, -0.78), add(scale(orbitRight, 0.40), scale(orbitUp, 0.20))),
+  );
   const moonExit = add(
-    add(moon, add(scale(flybyOut, 0.96), scale(flybyTan, 0.96))),
-    scale(ecl, 0.24),
+    moon,
+    add(scale(moonDir, 0.30), add(scale(orbitRight, 1.05), scale(orbitUp, 0.72))),
   );
-  // Lead the camera's gaze smoothly from the Moon toward the Sun on exit so
-  // both New Moon and Full Moon geometries turn monotonically without a whip.
-  const pastMoonTarget = lerpVec3(moon, sun, 0.14);
-  const outbound = add(scale(sun, 0.35), scale(sub(skillsStart.position, sun), 0.48));
+  // Pull smoothly out toward `skillsStart` above the ecliptic so Earth always stays well clear.
+  const outbound = add(
+    add(scale(moonExit, 0.56), scale(skillsStart.position, 0.44)),
+    scale(ecl, 4.0),
+  );
+
+  const skillsStartDir = normalize(sub(skillsStart.target, skillsStart.position));
+  const leaveLookDir = normalize(sub(moon, leaveOrbit));
+  const approachLookDir = normalize(sub(moon, moonApproach));
+  const closestLookDir = eclipticSweep(approachLookDir, skillsStartDir, ecl, 0.1);
+  const exitLookDir = eclipticSweep(approachLookDir, skillsStartDir, ecl, 0.36);
+  const outboundLookDir = eclipticSweep(approachLookDir, skillsStartDir, ecl, 0.74);
 
   const moonFlightKeys: PoseKey[] = [
     { t: 0, position: aboutEnd.position, target: aboutEnd.target, up: aboutEnd.up },
-    { t: 0.16, position: leaveOrbit, target: moon, up: ecl },
-    { t: 0.28, position: moonApproach, target: moon, up: ecl },
-    { t: 0.38, position: moonClosest, target: moon, up: ecl },
-    { t: 0.48, position: moonExit, target: pastMoonTarget, up: ecl },
-    { t: 0.68, position: outbound, target: sun, up: ecl },
+    { t: 0.16, position: leaveOrbit, target: add(leaveOrbit, leaveLookDir), up: ecl },
+    { t: 0.28, position: moonApproach, target: add(moonApproach, approachLookDir), up: ecl },
+    { t: 0.38, position: moonClosest, target: add(moonClosest, closestLookDir), up: ecl },
+    { t: 0.48, position: moonExit, target: add(moonExit, exitLookDir), up: ecl },
+    { t: 0.68, position: outbound, target: add(outbound, outboundLookDir), up: ecl },
     { t: 1, position: skillsStart.position, target: skillsStart.target, up: skillsStart.up },
   ];
 

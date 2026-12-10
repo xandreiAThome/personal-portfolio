@@ -9,7 +9,9 @@ import { SceneBackdrop } from "@/components/organisms/scene-backdrop";
 import { WaypointRail } from "@/components/molecules/waypoint-rail";
 import { DistanceReadout } from "@/components/molecules/distance-readout";
 import { AccessibleModeToggle } from "@/components/molecules/accessible-mode-toggle";
+import { EntryHud } from "@/components/molecules/entry-hud";
 import { loadAstrophotos, loadProjects, loadSection } from "@/lib/content";
+import { deepSkyDistanceRange } from "@/lib/journey/readout-text";
 import { deepSkyReadout, lightYearRange } from "@/lib/sky/readout";
 
 export default async function Home() {
@@ -29,18 +31,22 @@ export default async function Home() {
   const showAstrophotos = astrophotos.length > 0;
   // Each object has one name everywhere: the readout, the 3D name and the side rail.
   const astrophotoNames = astrophotos.map(({ target }) => target.commonName ?? target.label);
+  const astrophotoTargets = astrophotos.map(({ target }, index) => ({
+    objectName: astrophotoNames[index],
+    distance: target.distance?.lightYears,
+  }));
 
   return (
     <JourneyProvider
       projectStars={projects.map(({ star }) => ({ name: star.name, distance: star.distance }))}
-      astrophotoTargets={astrophotos.map(({ target }, index) => ({
-        objectName: astrophotoNames[index],
-        distance: target.distance?.lightYears,
-      }))}
+      projectSlugs={projects.map(({ slug }) => slug)}
+      astrophotoTargets={astrophotoTargets}
     >
       <SceneBackdrop
         heroHeadingParts={hero.headingParts}
         aboutHeading={about.heading}
+        projectsHeading={projectsSection.heading}
+        astrophotosHeading={astrophotosSection.heading}
         projectStars={projects.map(({ slug, title, star }) => ({ slug, title, star }))}
         skills={about.skills}
         deepSkyTargets={astrophotos.map(({ slug, target }, index) => ({
@@ -65,12 +71,16 @@ export default async function Home() {
         </div>
       </main>
       <AccessibleModeToggle />
+      <EntryHud />
       <WaypointRail
         projectTitles={projects.map(({ title }) => title)}
         astrophotoNames={astrophotoNames}
       />
       <DistanceReadout
-        readouts={{ projects: lightYearRange(projects.map(({ star }) => star.distance)) }}
+        readouts={{
+          projects: lightYearRange(projects.map(({ star }) => star.distance)),
+          astrophotos: deepSkyDistanceRange(astrophotoTargets) ?? "Deep sky",
+        }}
         astrophotoReadouts={astrophotos.map(({ target }, index) =>
           deepSkyReadout({ label: astrophotoNames[index], distance: target.distance }),
         )}
