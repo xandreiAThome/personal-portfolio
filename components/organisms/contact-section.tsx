@@ -5,11 +5,11 @@ import { CiLinkedin } from "react-icons/ci";
 import { motion } from "motion/react";
 import { Starfield } from "@/components/atoms/starfield";
 import { H2 } from "@/components/atoms/heading";
-import { Paragraph } from "@/components/atoms/text";
+import { Markdown } from "@/components/atoms/markdown";
 import { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import { FaGithub } from "react-icons/fa";
 import { MdOutlineEmail } from "react-icons/md";
-import socialLinksData from "@/data/social-links.json";
+import type { Section } from "@/lib/content";
 
 type TurnstileAPI = {
   render: (container: HTMLElement, options: { sitekey: string }) => string;
@@ -47,7 +47,11 @@ function formatManilaTime(seconds: number) {
   });
 }
 
-export function ContactSection() {
+interface ContactSectionProps {
+  contact: Section<"contact">;
+}
+
+export function ContactSection({ contact }: ContactSectionProps) {
   const [formState, setFormState] = useState({
     name: "",
     email: "",
@@ -173,12 +177,12 @@ export function ContactSection() {
             <div className="w-8 h-px bg-white/10" />
           </div>
           <H2 className="mb-6 text-4xl md:text-5xl tracking-tighter">
-            Let&apos;s Connect
+            {contact.heading}
           </H2>
-          <Paragraph className="mb-16 text-lg md:text-xl text-foreground/60 max-w-2xl leading-relaxed">
-            Interested in collaborating or want to discuss your next cosmic
-            project? Feel free to reach out via the form or social links.
-          </Paragraph>
+          <Markdown
+            html={contact.body}
+            className="mb-16 text-lg md:text-xl text-foreground/60 max-w-2xl leading-relaxed tracking-tight"
+          />
         </motion.div>
 
         <div className="grid md:grid-cols-[1.5fr_1fr] gap-12 md:gap-20">
@@ -302,7 +306,7 @@ export function ContactSection() {
               Orbital Links
             </h3>
             <div className="flex flex-col gap-4">
-              {socialLinksData.map((link) => {
+              {contact.socialLinks.map((link) => {
                 const isMail = link.url.startsWith("mailto:");
                 return (
                   <a

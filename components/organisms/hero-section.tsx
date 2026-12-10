@@ -5,11 +5,12 @@ import { motion } from "motion/react";
 import Image from "next/image";
 import { Starfield } from "@/components/atoms/starfield";
 import { H1 } from "@/components/atoms/heading";
-import { Subtitle } from "@/components/atoms/text";
+import { Markdown } from "@/components/atoms/markdown";
 import { SiReact, SiNodedotjs, SiDocker, SiPytorch } from "react-icons/si";
 import { BiLogoPostgresql } from "react-icons/bi";
-import aboutData from "@/data/about.json";
 import { IoDownload } from "react-icons/io5";
+import type { Section } from "@/lib/content";
+import { cn } from "@/lib/utils";
 import {
   Dialog,
   DialogContent,
@@ -75,8 +76,33 @@ const PLANETS = [
   },
 ];
 
-export function HeroSection() {
+const HIGHLIGHT_GLOWS = [
+  "drop-shadow-[0_0_10px_rgba(255,0,255,0.3)]",
+  "drop-shadow-[0_0_10px_rgba(0,255,255,0.3)]",
+];
+
+/** Splits the heading into plain runs and `*highlighted*` words. */
+function headingParts(heading: string) {
+  return heading
+    .split(/(\*[^*]+\*)/)
+    .map((part) =>
+      part.startsWith("*")
+        ? { text: part.slice(1, -1), highlight: true }
+        : { text: part.trim(), highlight: false },
+    )
+    .filter((part) => part.text);
+}
+
+interface HeroSectionProps {
+  hero: Section<"hero">;
+  /** The owner's photo, shown as the sun. */
+  photo: string;
+}
+
+export function HeroSection({ hero, photo }: HeroSectionProps) {
   const [isResumeOpen, setIsResumeOpen] = useState(false);
+  const parts = headingParts(hero.heading);
+  let highlightIndex = 0;
   return (
     <section
       id="home"
@@ -133,7 +159,7 @@ export function HeroSection() {
           hover:scale-110 transition-transform duration-700 shrink-0"
           >
             <Image
-              src="/taguro.jpg"
+              src={photo}
               alt="Profile"
               width={224}
               height={224}
@@ -173,45 +199,46 @@ export function HeroSection() {
             transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1], delay: 0.3 }}
             className="text-2xl text-white/90 font-bold mb-6 tracking-wider hero-name"
           >
-            Ellexandrei Esponilla
+            {hero.name}
           </motion.div>
           <H1 className="mb-12 font-medium text-white/80 w-full text-3xl md:text-4xl tracking-tighter">
-            <motion.span
-              initial={{ opacity: 0, x: -10 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{
+            {parts.map((part, i) => {
+              const transition = {
                 duration: 0.8,
-                ease: [0.25, 1, 0.5, 1],
-                delay: 0.45,
-              }}
-              className="inline-block mr-3"
-            >
-              Welcome to my
-            </motion.span>
-            <motion.span
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{
-                duration: 0.8,
-                ease: [0.25, 1, 0.5, 1],
-                delay: 0.6,
-              }}
-              className="word-animate inline-block font-bold text-4xl md:text-5xl bg-linear-to-r from-primary via-accent to-secondary bg-clip-text text-transparent mr-4 hero-gradient filter drop-shadow-[0_0_10px_rgba(255,0,255,0.3)]"
-            >
-              Digital
-            </motion.span>
-            <motion.span
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{
-                duration: 0.8,
-                ease: [0.25, 1, 0.5, 1],
-                delay: 0.75,
-              }}
-              className="word-animate inline-block font-bold text-4xl md:text-5xl bg-linear-to-r from-primary via-accent to-secondary bg-clip-text text-transparent hero-gradient filter drop-shadow-[0_0_10px_rgba(0,255,255,0.3)]"
-            >
-              Cosmos
-            </motion.span>
+                ease: [0.25, 1, 0.5, 1] as const,
+                delay: 0.45 + i * 0.15,
+              };
+              const isLast = i === parts.length - 1;
+              if (!part.highlight) {
+                return (
+                  <motion.span
+                    key={i}
+                    initial={{ opacity: 0, x: -10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={transition}
+                    className={cn("inline-block", !isLast && "mr-3")}
+                  >
+                    {part.text}
+                  </motion.span>
+                );
+              }
+              const glow = HIGHLIGHT_GLOWS[highlightIndex++ % HIGHLIGHT_GLOWS.length];
+              return (
+                <motion.span
+                  key={i}
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={transition}
+                  className={cn(
+                    "word-animate inline-block font-bold text-4xl md:text-5xl bg-linear-to-r from-primary via-accent to-secondary bg-clip-text text-transparent hero-gradient filter",
+                    glow,
+                    !isLast && "mr-4",
+                  )}
+                >
+                  {part.text}
+                </motion.span>
+              );
+            })}
           </H1>
         </div>
         <div className="bottom-10 absolute left-0 right-0">
@@ -220,14 +247,10 @@ export function HeroSection() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1], delay: 0.9 }}
           >
-            <Subtitle className="text-base text-foreground/70 mb-12 max-w-xl mx-auto hero-subtitle font-medium leading-relaxed">
-              Crafting high-performance digital experiences at the intersection
-              of
-              <span className="text-primary-text mx-1">
-                Creativity
-              </span> and{" "}
-              <span className="text-secondary-text mx-1">Engineering</span>.
-            </Subtitle>
+            <Markdown
+              html={hero.body}
+              className="text-base text-foreground/70 mb-12 max-w-xl mx-auto hero-subtitle font-medium leading-relaxed tracking-wide"
+            />
           </motion.div>
           <motion.div
             initial={{ opacity: 0, y: 15 }}
@@ -241,7 +264,7 @@ export function HeroSection() {
             >
               Explore Projects
             </a>
-            {aboutData.about.resumeUrl && (
+            {hero.resumeUrl && (
               <Dialog open={isResumeOpen} onOpenChange={setIsResumeOpen}>
                 <button
                   id="view-resume-button"
@@ -258,16 +281,15 @@ export function HeroSection() {
                           Curriculum Vitae
                         </DialogTitle>
                         <DialogDescription className="sr-only">
-                          Embedded PDF viewer for Ellexandrei Esponilla&apos;s
-                          resume.
+                          Embedded PDF viewer for {hero.name}&apos;s resume.
                         </DialogDescription>
                         <span className="text-[10px] text-foreground/40 font-mono uppercase tracking-widest text-left">
-                          Ellexandrei Esponilla
+                          {hero.name}
                         </span>
                       </div>
                       <a
                         id="download-resume-button"
-                        href={aboutData.about.resumeUrl}
+                        href={hero.resumeUrl}
                         download
                         className="inline-flex mr-10 items-center gap-2 px-5 py-2.5 bg-primary text-white rounded-full hover:bg-primary/80 transition-all hover:scale-105 font-bold text-[10px] md:text-xs tracking-widest uppercase shadow-lg shadow-primary/30"
                       >
@@ -277,7 +299,7 @@ export function HeroSection() {
                     </DialogHeader>
                     <div className="flex-1 w-full bg-[#0a0a0a]">
                       <iframe
-                        src={`${aboutData.about.resumeUrl}#toolbar=0`}
+                        src={`${hero.resumeUrl}#toolbar=0`}
                         className="w-full h-full border-none"
                         title="Resume PDF Viewer"
                       />
