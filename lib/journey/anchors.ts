@@ -4,10 +4,10 @@ import {
   EARTH_SURFACE_POS,
   earthToSunPath,
 } from "./earth-to-sun";
-import { pointInFrame, starHoldFrame, type ProjectStarPosition } from "./star-flight";
+import { pointInFrame } from "./hold-frame";
+import { starHoldFrame, type ProjectStarPosition } from "./star-flight";
 import {
   deepSkyHoldFrame,
-  pointInDeepSkyFrame,
   type DeepSkyObjectPosition,
 } from "./deep-sky-flight";
 import { horizonAngles, horizonDirection } from "@/lib/sky/coordinates";
@@ -191,7 +191,7 @@ export function projectContentLayout(
       plateAnchor,
       plateRestQuaternion: facingQuaternion(plateAnchor, restTarget, wide.up),
       plateHoldDistance: wide.depth,
-      mobileLeaderAnchor: wide.star,
+      mobileLeaderAnchor: wide.object,
     };
   });
 }
@@ -234,12 +234,12 @@ export function astrophotoContentLayout(
     // Resting orientation turned away from the camera, so the Plate turns to face the visitor on arrival.
     const restTarget = add(wide.position, scale(wide.right, wide.depth * 0.55));
     return {
-      headingDesktopPosition: pointInDeepSkyFrame(
+      headingDesktopPosition: pointInFrame(
         wide,
         ASTROPHOTO_HEADING_ON_SCREEN.wide.x,
         ASTROPHOTO_HEADING_ON_SCREEN.wide.y,
       ),
-      headingMobilePosition: pointInDeepSkyFrame(
+      headingMobilePosition: pointInFrame(
         narrow,
         ASTROPHOTO_HEADING_ON_SCREEN.narrow.x,
         ASTROPHOTO_HEADING_ON_SCREEN.narrow.y,
