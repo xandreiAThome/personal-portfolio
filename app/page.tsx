@@ -8,6 +8,7 @@ import { JourneyProvider } from "@/components/organisms/journey-provider";
 import { SceneBackdrop } from "@/components/organisms/scene-backdrop";
 import { WaypointRail } from "@/components/molecules/waypoint-rail";
 import { DistanceReadout } from "@/components/molecules/distance-readout";
+import { AccessibleModeToggle } from "@/components/molecules/accessible-mode-toggle";
 import { loadAstrophotos, loadProjects, loadSection } from "@/lib/content";
 import { deepSkyReadout, lightYearRange } from "@/lib/sky/readout";
 
@@ -54,6 +55,7 @@ export default async function Home() {
           <Footer />
         </div>
       </main>
+      <AccessibleModeToggle />
       <WaypointRail />
       <DistanceReadout
         readouts={{ projects: lightYearRange(projects.map(({ star }) => star.distance)) }}

@@ -26,8 +26,13 @@ import {
   type JourneyTimeline,
 } from "@/lib/journey/timeline";
 import { WAYPOINTS, type Waypoint, type WaypointId } from "@/lib/journey/waypoints";
-import { useReducedMotion, useWebGL } from "@/lib/browser-support";
-import { homeSkyTime, sceneMode, type SceneMode } from "@/lib/scene-mode";
+import { useAccessibleMode, useReducedMotion, useWebGL } from "@/lib/browser-support";
+import {
+  homeSkyTime,
+  sceneMode,
+  showAccessibleModeOption,
+  type SceneMode,
+} from "@/lib/scene-mode";
 import { sceneLayout, type SceneLayout } from "@/lib/sky/layout";
 import { PlateStageProvider } from "@/components/organisms/scene/plate-stage";
 
@@ -69,6 +74,12 @@ interface Journey {
   layout: SceneLayout | null;
   /** What the backdrop shows: the live scene, its static image, or nothing yet. */
   sceneMode: SceneMode;
+  /** True when the visitor explicitly opted into the static accessible mode. */
+  accessibleMode: boolean;
+  /** Switches between the live 3D Journey and static accessible mode. */
+  setAccessibleMode: (enabled: boolean) => void;
+  /** True when OS reduced motion is detected and the live 3D scene is supported. */
+  canToggleAccessibleMode: boolean;
   /** True once the WebGL canvas has initialized and drawn. */
   sceneReady: boolean;
   /** Called by SceneBackdrop when the WebGL scene is ready to fade in. */
@@ -114,12 +125,26 @@ export function JourneyProvider({
   const [visitTime] = useState(readVisitTime);
   const webgl = useWebGL();
   const reducedMotion = useReducedMotion();
+  const [accessibleMode, updateAccessibleMode] = useAccessibleMode();
   const [sceneFailed, setSceneFailed] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
-  const mode = sceneMode({ webgl, reducedMotion, failed: sceneFailed });
+  const mode = sceneMode({ webgl, accessibleMode, failed: sceneFailed });
+  const canToggleAccessibleMode = showAccessibleModeOption({
+    webgl,
+    reducedMotion,
+    failed: sceneFailed,
+  });
   const skyTime = homeSkyTime(mode, visitTime);
   const reportSceneFailure = useCallback(() => setSceneFailed(true), []);
   const markSceneReady = useCallback(() => setSceneReady(true), []);
+  const setAccessibleMode = useCallback(
+    (enabled: boolean) => {
+      if (enabled) setSceneReady(false);
+      updateAccessibleMode(enabled);
+    },
+    [updateAccessibleMode],
+  );
+  const effectiveSceneReady = mode === "live" && sceneReady;
 
   const timeline = useMemo(
     () => buildTimeline({ projectCount, astrophotoCount }),
@@ -291,7 +316,10 @@ export function JourneyProvider({
       skyTime,
       layout,
       sceneMode: mode,
-      sceneReady,
+      accessibleMode,
+      setAccessibleMode,
+      canToggleAccessibleMode,
+      sceneReady: effectiveSceneReady,
       markSceneReady,
       reportSceneFailure,
       activeAstrophoto,
@@ -306,7 +334,10 @@ export function JourneyProvider({
       skyTime,
       layout,
       mode,
-      sceneReady,
+      accessibleMode,
+      setAccessibleMode,
+      canToggleAccessibleMode,
+      effectiveSceneReady,
       markSceneReady,
       reportSceneFailure,
       activeAstrophoto,

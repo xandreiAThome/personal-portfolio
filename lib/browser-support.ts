@@ -45,3 +45,55 @@ const neverChanges = () => () => {};
 export function useWebGL(): boolean | null {
   return useSyncExternalStore(neverChanges, hasWebGL, () => null);
 }
+
+const ACCESSIBLE_MODE_STORAGE_KEY = "cosmic-accessible-mode";
+const accessibleListeners = new Set<() => void>();
+let accessibleModeCached: boolean | null = null;
+
+function readAccessibleModeFromStorage(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.sessionStorage.getItem(ACCESSIBLE_MODE_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * True when the visitor explicitly opted into the static accessible mode for
+ * this session. Defaults to `false` so the 3D Journey is preferred first.
+ */
+export function isAccessibleMode(): boolean {
+  if (typeof window === "undefined") return false;
+  if (accessibleModeCached === null) {
+    accessibleModeCached = readAccessibleModeFromStorage();
+  }
+  return accessibleModeCached;
+}
+
+/** Turns accessible mode on or off for this session and notifies all subscribers. */
+export function setAccessibleMode(enabled: boolean): void {
+  accessibleModeCached = enabled;
+  if (typeof window !== "undefined") {
+    try {
+      if (enabled) window.sessionStorage.setItem(ACCESSIBLE_MODE_STORAGE_KEY, "1");
+      else window.sessionStorage.removeItem(ACCESSIBLE_MODE_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors (e.g. private browsing restrictions).
+    }
+  }
+  accessibleListeners.forEach((listener) => listener());
+}
+
+function subscribeToAccessibleMode(onChange: () => void) {
+  accessibleListeners.add(onChange);
+  return () => {
+    accessibleListeners.delete(onChange);
+  };
+}
+
+/** Reactive accessor for the visitor's session-scoped accessible mode choice. */
+export function useAccessibleMode(): readonly [boolean, (enabled: boolean) => void] {
+  const enabled = useSyncExternalStore(subscribeToAccessibleMode, isAccessibleMode, () => false);
+  return [enabled, setAccessibleMode] as const;
+}

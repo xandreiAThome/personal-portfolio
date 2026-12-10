@@ -1,5 +1,5 @@
 import type Lenis from "lenis";
-import { prefersReducedMotion } from "@/lib/browser-support";
+import { isAccessibleMode } from "@/lib/browser-support";
 
 /** The ease-out curve that every Section uses for its entrance animations. */
 export const EASE_OUT = [0.25, 1, 0.5, 1] as const;
@@ -19,11 +19,11 @@ export const CLICK_SCROLL = {
 
 /**
  * Scrolls to `target`, a scroll position or an element, after a click. It
- * uses Lenis when it is ready, or else the browser's smooth scroll. With
- * reduced motion, it jumps.
+ * uses Lenis when it is ready, or else the browser's smooth scroll. In
+ * accessible mode, it jumps immediately.
  */
 export function clickScrollTo(lenis: Lenis | undefined, target: number | HTMLElement) {
-  const reduced = prefersReducedMotion();
+  const reduced = isAccessibleMode();
   const behavior = reduced ? "instant" : "smooth";
   if (lenis) lenis.scrollTo(target, reduced ? { immediate: true } : CLICK_SCROLL);
   else if (typeof target === "number") window.scrollTo({ top: target, behavior });
