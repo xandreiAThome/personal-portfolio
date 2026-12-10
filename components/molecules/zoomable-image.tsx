@@ -156,7 +156,7 @@ export function ZoomableImage({ src, alt, className }: ZoomableImageProps) {
         role="img"
         aria-label={`${alt}. Use + and - to zoom, the arrow keys to move, and 0 to show the whole photo.`}
         tabIndex={0}
-        className="absolute inset-0 cursor-grab touch-none select-none outline-none focus-visible:ring-2 focus-visible:ring-primary/60 active:cursor-grabbing"
+        className="absolute inset-0 cursor-grab touch-none select-none outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent active:cursor-grabbing"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -187,7 +187,7 @@ export function ZoomableImage({ src, alt, className }: ZoomableImageProps) {
           }
         />
       </div>
-      <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1 rounded-full border border-white/10 bg-background/70 p-1 backdrop-blur-md">
+      <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1 border border-hairline bg-background/90 p-1">
         <ZoomButton label="Zoom in" onClick={() => zoomBy(ZOOM_STEP)}>
           <ZoomIn className="size-4" />
         </ZoomButton>
@@ -217,7 +217,7 @@ function ZoomButton({
       aria-label={label}
       title={label}
       onClick={onClick}
-      className="rounded-full p-2 text-foreground/70 transition-colors hover:bg-white/10 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+      className="p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-accent"
     >
       {children}
     </button>

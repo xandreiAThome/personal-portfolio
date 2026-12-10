@@ -40,7 +40,7 @@ function plainText(node: MarkdownNode): string {
 /**
  * Splits a one-line heading into plain runs and highlighted runs. It reads
  * the heading as markdown, so `*word*` is highlighted here for the same
- * reason that it gets the accent color in a markdown body.
+ * reason that it is highlighted in a markdown body.
  */
 export function headingParts(heading: string): HeadingPart[] {
   const [paragraph] = parser.parse(heading).children as MarkdownNode[];

@@ -1,8 +1,11 @@
 import Image from "next/image";
 import { H3 } from "@/components/atoms/heading";
+import { FrameCorners, FrameLabel } from "@/components/atoms/frame";
 import { cn } from "@/lib/utils";
 
 interface AstrophotoCardProps {
+  /** The label strip of the frame, such as "Fig. 01 · M42 · NGC 1976". */
+  figure: string;
   /** The object's name, such as "M42". */
   label: string;
   /** The object's common name, such as "Orion Nebula". */
@@ -18,8 +21,9 @@ interface AstrophotoCardProps {
   className?: string;
 }
 
-/** One Astrophoto in the list. A click opens the full-size image. */
+/** One Astrophoto in the list, as a figure plate. A click opens the full-size image. */
 export function AstrophotoCard({
+  figure,
   label,
   commonName,
   readout,
@@ -35,32 +39,22 @@ export function AstrophotoCard({
       onClick={onOpen}
       aria-haspopup="dialog"
       className={cn(
-        "group relative block w-full overflow-hidden rounded-3xl border bg-card/40 text-left backdrop-blur-xl transition-all duration-700 cursor-pointer",
-        "focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
-        active ? "border-primary/50 shadow-[0_0_50px_-12px_rgba(255,0,255,0.25)]" : "border-white/10",
+        "group relative block w-full border bg-card backdrop-blur-sm text-left transition-colors duration-500 cursor-pointer hover:border-tick",
+        active ? "border-tick" : "border-hairline",
         className,
       )}
     >
-      <div className="relative aspect-[3/2] overflow-hidden bg-muted">
-        <Image
-          src={image}
-          alt=""
-          fill
-          sizes="(max-width: 768px) 100vw, 768px"
-          className="object-cover transition-transform duration-1000 ease-in-out group-hover:scale-105"
-        />
-        <div className="absolute inset-0 bg-linear-to-t from-background/90 via-transparent to-transparent" />
+      <FrameCorners />
+      <FrameLabel>{figure}</FrameLabel>
+      <div className="relative m-3 mb-0 aspect-[3/2] overflow-hidden bg-muted">
+        <Image src={image} alt="" fill sizes="(max-width: 768px) 100vw, 768px" className="object-cover" />
       </div>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 p-6">
         <div>
-          <H3 className="text-xl font-bold tracking-tight group-hover:text-primary-text transition-colors">
-            {commonName ?? label}
-          </H3>
-          <p className="mt-1 font-mono text-[11px] uppercase tracking-widest text-foreground/50">
-            {readout}
-          </p>
+          <H3 className="transition-colors group-hover:text-accent">{commonName ?? label}</H3>
+          <p className="data-label mt-1 text-muted-foreground">{readout}</p>
         </div>
-        {date && <p className="font-mono text-[11px] text-foreground/50">{date}</p>}
+        {date && <p className="data-label text-muted-foreground">{date}</p>}
       </div>
     </button>
   );

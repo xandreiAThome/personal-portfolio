@@ -1,14 +1,16 @@
 import { cn } from "@/lib/utils";
 import Image from "next/image";
 import { H3 } from "@/components/atoms/heading";
-import { Paragraph } from "@/components/atoms/text";
 import { Badge } from "@/components/atoms/badge";
+import { FrameCorners, FrameLabel } from "@/components/atoms/frame";
 import { Tag } from "@/components/atoms/tag";
 import { PROJECT_CARD_SCROLL_MARGIN } from "@/lib/project-hash";
 
 interface ProjectCardProps {
   /** The element id, which is also the URL hash that opens the Project panel. */
   id: string;
+  /** The plate number on the frame, such as "Pl. 01". */
+  plate: string;
   title: string;
   summary: string;
   image: string;
@@ -21,8 +23,10 @@ interface ProjectCardProps {
   className?: string;
 }
 
+/** A Project as a plate in a star atlas: a hairline frame with the star on its label strip. */
 export function ProjectCard({
   id,
+  plate,
   title,
   summary,
   image,
@@ -42,61 +46,37 @@ export function ProjectCard({
       }}
       aria-haspopup="dialog"
       className={cn(
-        "group relative rounded-3xl overflow-hidden bg-card/40 backdrop-blur-xl border border-white/10 flex flex-col h-full",
-        "hover:border-primary/50 hover:shadow-[0_0_50px_-12px_rgba(255,0,255,0.2)] transition-all duration-700",
-        "hover:-translate-y-3 cursor-pointer",
+        "group relative flex h-full flex-col border border-hairline bg-card backdrop-blur-sm cursor-pointer",
+        "transition-colors duration-500 hover:border-tick",
         className,
       )}
       style={{ scrollMarginTop: PROJECT_CARD_SCROLL_MARGIN }}
     >
-      {/* Subtle Glow Overlay */}
-      <div className="absolute inset-0 bg-linear-to-tr from-primary/20 via-transparent to-secondary/10 opacity-0 group-hover:opacity-100 transition-opacity duration-700" />
+      <FrameCorners />
+      <FrameLabel>{plate}</FrameLabel>
 
-      {/* Project Image */}
-      <div className="relative h-60 overflow-hidden bg-muted shrink-0">
+      <div className="relative m-3 mb-0 h-52 shrink-0 overflow-hidden bg-muted">
         <Image
           src={image || "/placeholder.svg"}
           alt=""
           fill
           sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-          className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-1000 ease-in-out"
+          className="object-cover opacity-90 transition-opacity duration-500 group-hover:opacity-100"
         />
-        <div className="absolute inset-0 bg-linear-to-t from-background/95 via-background/10 to-transparent" />
-
         {isPrivate && (
-          <div className="absolute top-5 right-5">
-            <Badge
-              label="Private"
-              variant="secondary"
-              className="text-[10px] uppercase tracking-widest bg-black/60 backdrop-blur-md border border-white/10 text-primary-text font-bold"
-            />
+          <div className="absolute top-3 right-3">
+            <Badge label="Private" />
           </div>
         )}
       </div>
 
-      {/* Project Info */}
-      <div className="p-8 relative z-10 flex flex-col grow">
-        <div className="flex items-center gap-3 mb-2">
-          <div className="w-2 h-2 rounded-full bg-primary animate-pulse shadow-[0_0_10px_var(--primary)]" />
-          <H3 className="text-lg font-bold group-hover:text-primary-text transition-colors tracking-tight leading-none">
-            {title}
-          </H3>
-        </div>
-        <p className="mb-4 pl-5 font-mono text-[11px] uppercase tracking-widest text-foreground/50">
-          {star}
-        </p>
-        <Paragraph className="text-foreground/70 mb-8 text-sm leading-relaxed line-clamp-4">
-          {summary}
-        </Paragraph>
-
-        {/* Tags */}
-        <div className="flex flex-wrap gap-2 mt-auto">
+      <div className="flex grow flex-col p-6">
+        <H3 className="mb-2 transition-colors group-hover:text-accent">{title}</H3>
+        <p className="data-label mb-4 text-muted-foreground">{star}</p>
+        <p className="mb-8 line-clamp-4 text-sm leading-relaxed text-muted-foreground">{summary}</p>
+        <div className="mt-auto flex flex-wrap gap-2">
           {tags.map((tag) => (
-            <Tag
-              key={tag}
-              label={tag}
-              className="group-hover:text-primary-text transition-colors"
-            />
+            <Tag key={tag} label={tag} />
           ))}
         </div>
       </div>

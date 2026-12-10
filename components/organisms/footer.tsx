@@ -31,15 +31,13 @@ export function Footer() {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="border-t border-border/40 bg-background/30 py-8 px-6">
-      <div className="max-w-6xl mx-auto flex flex-col items-center gap-3 text-center">
-        <div className="text-sm text-foreground/50 font-light">
-          © {currentYear} xandrei@home Cosmic Portfolio.
-        </div>
-        <p className="text-xs text-foreground/40 font-light">
+    <footer className="border-t border-hairline bg-background/60 py-10 px-6">
+      <div className="max-w-6xl mx-auto flex flex-col items-center gap-3 text-center text-muted-foreground">
+        <div className="data-label">© {currentYear} xandrei@home Cosmic Portfolio</div>
+        <p className="text-xs leading-relaxed">
           Sky data: <CreditLinks credits={SKY_CREDITS} />. The Milky Way is procedural.
         </p>
-        <p className="text-xs text-foreground/40 font-light">
+        <p className="text-xs leading-relaxed">
           Deep-sky distances: <CreditLinks credits={DISTANCE_CREDITS} />.
         </p>
       </div>
@@ -55,7 +53,7 @@ function CreditLinks({ credits }: { credits: readonly { label: string; href: str
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        className="underline decoration-foreground/20 underline-offset-2 hover:text-foreground/70"
+        className="underline decoration-hairline underline-offset-2 hover:text-accent"
       >
         {label}
       </a>

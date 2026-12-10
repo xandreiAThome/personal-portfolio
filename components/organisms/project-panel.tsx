@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { FiExternalLink } from "react-icons/fi";
 import { Markdown } from "@/components/atoms/markdown";
+import { FrameCorners } from "@/components/atoms/frame";
 import { Tag } from "@/components/atoms/tag";
 import {
   Dialog,
@@ -12,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { Project } from "@/lib/content";
+import { lightYears } from "@/lib/sky/readout";
 
 interface ProjectPanelProps {
   /** The open Project, or null when the panel is closed. */
@@ -27,9 +29,10 @@ export function ProjectPanel({ project, onClose }: ProjectPanelProps) {
         <DialogContent
           // Lenis smooths the page scroll. This lets the panel scroll natively.
           data-lenis-prevent
-          className="sm:max-w-2xl max-h-[90dvh] overflow-y-auto p-0 gap-0 bg-background/85 backdrop-blur-xl border-white/10"
+          className="sm:max-w-2xl max-h-[90dvh] overflow-y-auto p-0 gap-0 bg-background/95"
         >
-          <div className="relative h-56 sm:h-72 w-full bg-muted">
+          <FrameCorners />
+          <div className="relative m-3 mb-0 h-56 sm:h-72 bg-muted">
             <Image
               src={project.image}
               alt=""
@@ -37,15 +40,17 @@ export function ProjectPanel({ project, onClose }: ProjectPanelProps) {
               sizes="(max-width: 672px) 100vw, 672px"
               className="object-cover"
             />
-            <div className="absolute inset-0 bg-linear-to-t from-background via-background/20 to-transparent" />
           </div>
 
           <div className="p-6 sm:p-8 space-y-6">
             <DialogHeader className="gap-3 text-left">
-              <DialogTitle className="text-2xl sm:text-3xl font-bold tracking-tight">
+              <p className="data-label text-muted-foreground">
+                {project.star.name} · {lightYears(project.star.distance)}
+              </p>
+              <DialogTitle className="font-display text-4xl sm:text-5xl font-normal leading-none tracking-tight">
                 {project.title}
               </DialogTitle>
-              <DialogDescription className="text-foreground/70 text-base">
+              <DialogDescription className="text-muted-foreground text-base">
                 {project.summary}
               </DialogDescription>
             </DialogHeader>
@@ -58,7 +63,7 @@ export function ProjectPanel({ project, onClose }: ProjectPanelProps) {
 
             <Markdown
               html={project.body}
-              className="space-y-4 text-foreground/80 leading-relaxed"
+              className="space-y-4 text-muted-foreground leading-relaxed"
             />
 
             <div className="flex flex-wrap items-center gap-4 pt-2">
@@ -67,7 +72,7 @@ export function ProjectPanel({ project, onClose }: ProjectPanelProps) {
                   href={project.link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-6 py-3 bg-primary text-white rounded-full hover:bg-primary/80 transition-all font-bold text-xs tracking-widest uppercase shadow-lg shadow-primary/30"
+                  className="data-label inline-flex items-center gap-2 px-6 py-3 bg-foreground text-background hover:bg-accent transition-colors"
                 >
                   Visit Project
                   <FiExternalLink aria-hidden="true" />
@@ -75,7 +80,7 @@ export function ProjectPanel({ project, onClose }: ProjectPanelProps) {
                 </a>
               )}
               {project.private && (
-                <span className="text-xs font-mono uppercase tracking-widest text-foreground/50">
+                <span className="data-label text-muted-foreground">
                   Private code
                 </span>
               )}

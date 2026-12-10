@@ -1,6 +1,6 @@
 ---
 name: Ellexandrei Esponilla
-# Words between *asterisks* get the gradient highlight.
+# Words between *asterisks* are set in italic.
 heading: Welcome to my *Digital* *Cosmos*
 resumeUrl: /showcase/cv.pdf
 ---

@@ -87,13 +87,12 @@ export function Navigation({ showAstrophotos }: NavigationProps) {
       initial={{ y: -30, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       transition={REVEAL_TRANSITION}
-      className="fixed top-0 left-0 right-0 z-50 border-b border-white/5 bg-background/60 backdrop-blur-2xl"
+      className="fixed top-0 left-0 right-0 z-50 border-b border-hairline bg-background/85 backdrop-blur-sm"
       aria-label="Main Navigation"
     >
       <div className="max-w-7xl mx-auto px-6 py-5 flex items-center justify-between">
-        <div className="text-lg font-bold tracking-tighter text-foreground group cursor-pointer flex items-center gap-2">
-          <span className="text-primary" aria-hidden="true">✦</span>
-          <span>xandreiat.homes</span>
+        <div className="flex items-baseline gap-3 text-foreground">
+          <span className="font-display text-2xl italic leading-none">xandreiat.homes</span>
         </div>
 
         {/* Nav Links */}
@@ -117,15 +116,15 @@ export function Navigation({ showAstrophotos }: NavigationProps) {
         <div className="sm:hidden block">
           <DropdownMenu>
             <DropdownMenuTrigger 
-              className="p-2 rounded-lg bg-white/5 border border-white/10 text-foreground cursor-pointer"
+              className="p-2 border border-hairline text-foreground cursor-pointer"
               aria-label="Open main menu"
             >
               <IoIosMenu size={20} />
             </DropdownMenuTrigger>
-            <DropdownMenuContent className="bg-background/95 backdrop-blur-xl border-white/10 min-w-48">
+            <DropdownMenuContent className="bg-background border-hairline shadow-none min-w-48">
               {navItems.map((item) => (
                 <DropdownMenuItem
-                  className="w-full focus:bg-white/10"
+                  className="w-full focus:bg-secondary"
                   key={item.href}
                 >
                   <NavLink

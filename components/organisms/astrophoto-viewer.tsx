@@ -1,5 +1,6 @@
 "use client";
 
+import { FrameCorners } from "@/components/atoms/frame";
 import { Markdown } from "@/components/atoms/markdown";
 import { ZoomableImage } from "@/components/molecules/zoomable-image";
 import {
@@ -29,8 +30,9 @@ export function AstrophotoViewer({ astrophoto, onClose }: AstrophotoViewerProps)
         <DialogContent
           // Lenis smooths the page scroll. This lets the details scroll natively.
           data-lenis-prevent
-          className="flex h-[92dvh] w-[96vw] max-w-[96vw] flex-col gap-0 overflow-hidden border-white/10 bg-background/90 p-0 backdrop-blur-xl sm:max-w-[min(96vw,1600px)] lg:flex-row"
+          className="flex h-[92dvh] w-[96vw] max-w-[96vw] flex-col gap-0 overflow-hidden bg-background/95 p-0 sm:max-w-[min(96vw,1600px)] lg:flex-row"
         >
+          <FrameCorners />
           <ZoomableImage
             src={astrophoto.image}
             alt={`${astrophoto.target.label}, photographed by the owner`}
@@ -54,28 +56,28 @@ function AstrophotoDetails({ astrophoto }: { astrophoto: Astrophoto }) {
   ].filter((detail): detail is [string, string] => detail[1] !== undefined);
 
   return (
-    <aside className="max-h-[45dvh] shrink-0 space-y-6 overflow-y-auto border-t border-white/10 p-6 lg:max-h-none lg:w-96 lg:border-t-0 lg:border-l">
+    <aside className="max-h-[45dvh] shrink-0 space-y-6 overflow-y-auto border-t border-hairline p-6 lg:max-h-none lg:w-96 lg:border-t-0 lg:border-l">
       <DialogHeader className="gap-2 pr-10 text-left">
-        <DialogTitle className="text-2xl font-bold tracking-tight">
+        <DialogTitle className="font-display text-4xl font-normal leading-none tracking-tight">
           {target.commonName ?? target.label}
         </DialogTitle>
-        <DialogDescription className="font-mono text-xs uppercase tracking-widest text-foreground/60">
+        <DialogDescription className="data-label text-muted-foreground">
           {deepSkyReadout(target.label, target.distance?.lightYears)}
         </DialogDescription>
       </DialogHeader>
 
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-3 border-y border-hairline py-4 text-sm">
         {details.map(([term, value]) => (
           <div key={term} className="contents">
-            <dt className="font-mono text-xs uppercase tracking-widest text-foreground/50 pt-0.5">
+            <dt className="data-label pt-0.5 text-muted-foreground">
               {term}
             </dt>
-            <dd className="text-foreground/85">{value}</dd>
+            <dd className="font-mono text-[13px] tabular-nums text-foreground">{value}</dd>
           </div>
         ))}
       </dl>
 
-      <Markdown html={astrophoto.body} className="space-y-4 text-foreground/80 leading-relaxed" />
+      <Markdown html={astrophoto.body} className="space-y-4 text-muted-foreground leading-relaxed" />
     </aside>
   );
 }

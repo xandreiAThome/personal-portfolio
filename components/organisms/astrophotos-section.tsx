@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { useLenis } from "lenis/react";
-import { H2 } from "@/components/atoms/heading";
 import { Markdown } from "@/components/atoms/markdown";
 import { AstrophotoCard } from "@/components/molecules/astrophoto-card";
+import { SectionHeading } from "@/components/molecules/section-heading";
 import { AstrophotoViewer } from "@/components/organisms/astrophoto-viewer";
 import { useJourney } from "@/components/organisms/journey-provider";
 import type { Astrophoto, Section } from "@/lib/content";
@@ -62,18 +62,10 @@ export function AstrophotosSection({ section, astrophotos }: AstrophotosSectionP
           transition={REVEAL_TRANSITION}
           className="mb-24 text-center max-w-3xl mx-auto"
         >
-          <div className="flex flex-col items-center gap-4 mb-8">
-            <div className="flex items-center gap-2">
-              <span className="text-secondary-text tracking-widest text-xs uppercase font-mono font-bold">
-                Deep sky
-              </span>
-              <div className="w-12 h-px bg-primary/30" />
-            </div>
-            <H2 className="text-5xl md:text-8xl tracking-tighter font-black">{section.heading}</H2>
-          </div>
+          <SectionHeading eyebrow="Deep sky" heading={section.heading} className="mb-8" />
           <Markdown
             html={section.body}
-            className="text-foreground/70 text-xl md:text-2xl tracking-tight font-medium leading-relaxed"
+            className="text-muted-foreground text-xl md:text-2xl leading-relaxed"
           />
         </motion.div>
 
@@ -91,6 +83,7 @@ export function AstrophotosSection({ section, astrophotos }: AstrophotosSectionP
               transition={REVEAL_TRANSITION}
             >
               <AstrophotoCard
+                figure={astrophotoFigure(index, astrophoto)}
                 label={astrophoto.target.label}
                 commonName={astrophoto.target.commonName}
                 readout={deepSkyReadout(
@@ -109,4 +102,10 @@ export function AstrophotosSection({ section, astrophotos }: AstrophotosSectionP
       <AstrophotoViewer astrophoto={open} onClose={() => setOpen(null)} />
     </section>
   );
+}
+
+/** The label strip of an Astrophoto's frame, such as "Fig. 01 · M42 · NGC 1976". */
+function astrophotoFigure(index: number, { target }: Astrophoto) {
+  const names = target.label === target.name ? target.label : `${target.label} · ${target.name}`;
+  return `Fig. ${String(index + 1).padStart(2, "0")} · ${names}`;
 }
