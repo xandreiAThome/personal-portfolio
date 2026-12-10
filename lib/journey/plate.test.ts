@@ -60,13 +60,17 @@ describe("CSS3D matrices", () => {
 
 describe("Plate Hold and Flight motion states", () => {
   const timeline = buildTimeline({ projectCount: 7, astrophotoCount: 3 });
-  const flight1 = timeline.flightBetween("home", "about")!;
+  const orbitFlight = timeline.flightById("flight-home-to-about")!;
   const aboutHold = timeline.holdOf("about")!;
+  const moonFlight = timeline.flightById("flight-about-to-skills")!;
+  const skillsHold = timeline.holdById("hold-skills")!;
 
-  it("faces the visitor during the Hero Hold and tilts away as Flight 1 lifts off", () => {
+  it("faces the visitor during the Hero Hold and tilts away as the orbit Flight lifts off", () => {
     expect(heroPlateState(sampleTimeline(timeline, 0.5))).toEqual({ opacity: 1, faceWeight: 1 });
 
-    const liftoff = heroPlateState(sampleTimeline(timeline, flight1.start + 0.05 * flight1.length));
+    const liftoff = heroPlateState(
+      sampleTimeline(timeline, orbitFlight.start + 0.08 * orbitFlight.length),
+    );
     expect(liftoff.opacity).toBeGreaterThan(0);
     expect(liftoff.opacity).toBeLessThan(1);
     expect(liftoff.faceWeight).toBeGreaterThan(0);
@@ -78,27 +82,46 @@ describe("Plate Hold and Flight motion states", () => {
     });
   });
 
-  it("turns to face the visitor on arrival at About, stays flat while reading, and tilts away as it departs toward the Skill Constellation", () => {
-    // Arrival at end of Flight 1: tilting in and fading up.
-    const arriving = aboutPlateState(sampleTimeline(timeline, flight1.start + 0.92 * flight1.length));
+  it("arrives at the end of flight-home-to-about, faces the visitor throughout hold-about, tilts away leaving Earth orbit, and stays hidden in hold-skills", () => {
+    // Arrival at end of flight-home-to-about: tilting in and fading up.
+    const arriving = aboutPlateState(
+      sampleTimeline(timeline, orbitFlight.start + 0.88 * orbitFlight.length),
+    );
     expect(arriving.opacity).toBeGreaterThan(0);
     expect(arriving.opacity).toBeLessThan(1);
     expect(arriving.faceWeight).toBeGreaterThan(0);
     expect(arriving.faceWeight).toBeLessThan(1);
 
-    // Reading portion of About Hold: squarely facing the visitor.
-    expect(aboutPlateState(sampleTimeline(timeline, aboutHold.start + 0.3 * aboutHold.length)))
-      .toEqual({ opacity: 1, faceWeight: 1 });
+    // Throughout the entire Earth-orbit About Hold: squarely facing the visitor at full opacity.
+    expect(aboutPlateState(sampleTimeline(timeline, aboutHold.start + 0.05))).toEqual({
+      opacity: 1,
+      faceWeight: 1,
+    });
+    expect(aboutPlateState(sampleTimeline(timeline, aboutHold.start + 0.5))).toEqual({
+      opacity: 1,
+      faceWeight: 1,
+    });
+    expect(aboutPlateState(sampleTimeline(timeline, aboutHold.start + 0.95))).toEqual({
+      opacity: 1,
+      faceWeight: 1,
+    });
 
-    // Departure toward the Skill Constellation: relaxes faceWeight toward 0 while fading out.
-    const departing = aboutPlateState(sampleTimeline(timeline, aboutHold.start + 0.78 * aboutHold.length));
+    // Departure from Earth orbit (start of flight-about-to-skills): tilts back and fades out.
+    const departing = aboutPlateState(
+      sampleTimeline(timeline, moonFlight.start + 0.07 * moonFlight.length),
+    );
     expect(departing.opacity).toBeGreaterThan(0);
     expect(departing.opacity).toBeLessThan(1);
     expect(departing.faceWeight).toBeGreaterThan(0);
-    expect(departing.faceWeight).toBeLessThan(0.6);
+    expect(departing.faceWeight).toBeLessThan(0.7);
 
-    // End of About Hold: fully gone and resting.
-    expect(aboutPlateState(sampleTimeline(timeline, aboutHold.start + 0.95 * aboutHold.length)))
-      .toEqual({ opacity: 0, faceWeight: 0 });
+    // Fully gone by mid-flight and throughout Skill Constellation Hold.
+    expect(
+      aboutPlateState(sampleTimeline(timeline, moonFlight.start + 0.25 * moonFlight.length)),
+    ).toEqual({ opacity: 0, faceWeight: 0 });
+    expect(aboutPlateState(sampleTimeline(timeline, skillsHold.start + 0.5))).toEqual({
+      opacity: 0,
+      faceWeight: 0,
+    });
   });
 });

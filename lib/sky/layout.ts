@@ -149,10 +149,11 @@ export function sceneLayout(date: Date): SceneLayout {
   );
   const aboutPosition = add(sun, scale(aboutOverEcliptic, 115));
   const placedSkillPlane = skillPlane(aboutPosition, sun, eclipticNorth);
-  // End of the About Hold frames the Skill Constellation cleanly centered in its northern patch of sky.
+  // Skill Constellation Hold frames both the unobstructed Solar System (lower half)
+  // and the Skill Constellation + its 3D heading centered north of the ecliptic.
   const aboutEndTarget = add(
     sun,
-    scale(sub(placedSkillPlane.center, sun), 0.72),
+    scale(sub(placedSkillPlane.center, sun), 0.44),
   );
 
   const towardCenter = direction(GALACTIC_CENTER);
@@ -207,18 +208,19 @@ function homeTarget(sunDirection: Vec3): Vec3 {
 }
 
 /**
- * A patch of sky well north of the ecliptic plane, to the upper-right of the
- * Sun from the About camera, clear of every planet and planetary orbit.
+ * A patch of sky centered cleanly north of the ecliptic plane above the Sun,
+ * clear of every planet and planetary orbit so the Skill Constellation owns
+ * the upper sky while the Solar System fans unobstructed across the lower half.
  */
 function skillPlane(camera: Vec3, sun: Vec3, eclipticNorth: Vec3) {
   const toSun = normalize(sub(sun, camera));
   const right = normalize(cross(toSun, eclipticNorth));
   const screenUp = normalize(cross(right, toSun));
   const center = add(
-    add(add(camera, scale(toSun, 225)), scale(right, 70)),
-    scale(screenUp, 106),
+    add(camera, scale(toSun, 225)),
+    scale(screenUp, 112),
   );
-  // Face the plane gently toward the About camera so its figure reads without skew.
+  // Face the plane gently toward the Solar System camera so its figure reads without skew.
   const fromCamera = normalize(sub(center, camera));
   const planeRight = normalize(cross(fromCamera, eclipticNorth));
   const planeUp = normalize(cross(planeRight, fromCamera));

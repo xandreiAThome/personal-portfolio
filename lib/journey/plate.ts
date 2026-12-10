@@ -2,8 +2,10 @@ import type { Matrix4 } from "three";
 import { Quaternion } from "three";
 import { dot, sub, type Vec3 } from "@/lib/sky/vector";
 import {
-  isEarthToSunFlight,
+  isAboutHold,
+  isAboutToSkillsFlight,
   isHoldAt,
+  isHomeToAboutFlight,
   ramp,
   type TimelineSample,
 } from "./timeline";
@@ -83,37 +85,41 @@ export interface PlateMotionState {
 
 /**
  * Live opacity and face-camera weight for the Hero Plate across Hero Hold and
- * Flight 1 liftoff.
+ * the Manila-to-Earth-orbit liftoff.
  */
 export function heroPlateState(sample: TimelineSample): PlateMotionState {
   if (isHoldAt(sample, "home")) {
     return { opacity: 1, faceWeight: 1 };
   }
-  if (isEarthToSunFlight(sample)) {
+  if (isHomeToAboutFlight(sample)) {
     return {
-      opacity: 1 - ramp(sample.t, 0.01, 0.13),
-      faceWeight: 1 - ramp(sample.t, 0, 0.08),
+      opacity: 1 - ramp(sample.t, 0.02, 0.22),
+      faceWeight: 1 - ramp(sample.t, 0, 0.14),
     };
   }
   return { opacity: 0, faceWeight: 0 };
 }
 
 /**
- * Live opacity and face-camera weight for the About Plate: turns to face the
- * visitor on arrival, stays flat while reading, then tilts back into 3D space
- * and fades out as the camera pans away toward the Skill Constellation.
+ * Live opacity and face-camera weight for the About Plate in Earth orbit:
+ * arrives at the end of `flight-home-to-about`, stays flat throughout
+ * `hold-about`, and tilts back into 3D space as `flight-about-to-skills`
+ * departs Earth orbit toward the Moon and Solar System.
  */
 export function aboutPlateState(sample: TimelineSample): PlateMotionState {
-  if (isEarthToSunFlight(sample)) {
+  if (isHomeToAboutFlight(sample)) {
     return {
-      opacity: ramp(sample.t, 0.84, 0.98),
-      faceWeight: ramp(sample.t, 0.88, 1.0),
+      opacity: ramp(sample.t, 0.76, 0.96),
+      faceWeight: ramp(sample.t, 0.8, 1.0),
     };
   }
-  if (isHoldAt(sample, "about")) {
+  if (isAboutHold(sample)) {
+    return { opacity: 1, faceWeight: 1 };
+  }
+  if (isAboutToSkillsFlight(sample)) {
     return {
-      opacity: 1 - ramp(sample.t, 0.68, 0.92),
-      faceWeight: 1 - ramp(sample.t, 0.62, 0.88),
+      opacity: 1 - ramp(sample.t, 0.02, 0.16),
+      faceWeight: 1 - ramp(sample.t, 0, 0.12),
     };
   }
   return { opacity: 0, faceWeight: 0 };

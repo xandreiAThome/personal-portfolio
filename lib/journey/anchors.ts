@@ -1,5 +1,9 @@
 import { Matrix4, Quaternion, Vector3 } from "three";
-import { EARTH_SURFACE_POS, earthToSunPath } from "./earth-to-sun";
+import {
+  applyAboutViewportFraming,
+  EARTH_SURFACE_POS,
+  earthToSunPath,
+} from "./earth-to-sun";
 import { horizonAngles, horizonDirection } from "@/lib/sky/coordinates";
 import type { SceneLayout } from "@/lib/sky/layout";
 import { add, cross, length, normalize, scale, sub, type Vec3 } from "@/lib/sky/vector";
@@ -31,12 +35,16 @@ export interface AnchoredContentLayout {
     plateHoldDistance: number;
     mobileLeaderAnchor: Vec3;
   };
+  skills: {
+    headingPosition: Vec3;
+  };
 }
 
 /**
- * Computes the shared 3D anchors and resting orientations for the Hero and
- * About headings, Plates, and mobile leader lines so the WebGL scene and
- * CSS3D Plates stay in exact geometric sync.
+ * Computes the shared 3D anchors and resting orientations for the Hero,
+ * Earth-orbit About, and Solar System Skill Constellation headings, Plates,
+ * and mobile leader lines so the WebGL scene and CSS3D Plates stay in exact
+ * geometric sync.
  */
 export function anchoredContentLayout(layout: SceneLayout): AnchoredContentLayout {
   const surface = EARTH_SURFACE_POS;
@@ -53,24 +61,51 @@ export function anchoredContentLayout(layout: SceneLayout): AnchoredContentLayou
   const heroRestTarget = add(surface, scale(horizonDirection(26, az + 24), 4));
   const heroPlateRestQuat = facingQuaternion(heroPlatePos, heroRestTarget, [0, 1, 0]);
 
-  // About sits beside the Sun, framed cleanly from the start of the About Hold.
+  // About sits in Earth orbit: desktop places heading + Plate in the calm starfield on the
+  // left while curved Earth + sunlit Moon shine on the right; mobile centers heading above Earth.
   const path = earthToSunPath(layout);
-  const aboutStart = path.aboutHoldPose(0);
-  const sun = layout.sun.position;
-  const ecl = normalize(layout.poses.about.up);
-  const camForward = normalize(sub(aboutStart.target, aboutStart.position));
-  const camRight = normalize(cross(camForward, ecl));
-  const camUp = normalize(cross(camRight, camForward));
+  const aboutBase = path.aboutHoldPose(0);
+  const aboutDesktop = applyAboutViewportFraming(aboutBase, 1, false);
+  const aboutMobile = applyAboutViewportFraming(aboutBase, 1, true);
 
-  const aboutHeadingDesktop = add(sub(sun, scale(camRight, 34)), scale(camUp, 31));
-  // Center horizontally along the About Hold mobile camera axis, directly above the glowing Sun.
-  const aboutHeadingMobile = add(sub(sun, scale(camRight, 7)), scale(camUp, 24));
-  const aboutPlatePos = add(sub(sun, scale(camRight, 34)), scale(camUp, -11));
-  const aboutPlateHoldDistance = length(sub(aboutPlatePos, aboutStart.position));
+  const dForward = normalize(sub(aboutDesktop.target, aboutDesktop.position));
+  const dRight = normalize(cross(dForward, aboutDesktop.up));
+  const dUp = normalize(cross(dRight, dForward));
+  const orbitDepth = length(aboutDesktop.position);
+
+  const aboutHeadingDesktop = add(
+    add(
+      add(aboutDesktop.position, scale(dForward, orbitDepth)),
+      scale(dRight, -orbitDepth * 0.48),
+    ),
+    scale(dUp, orbitDepth * 0.34),
+  );
+  const aboutPlatePos = add(
+    add(
+      add(aboutDesktop.position, scale(dForward, orbitDepth)),
+      scale(dRight, -orbitDepth * 0.48),
+    ),
+    scale(dUp, -orbitDepth * 0.08),
+  );
+  const aboutPlateHoldDistance = length(sub(aboutPlatePos, aboutDesktop.position));
 
   // Resting orientation tilted ~30 deg off camera axis so the Plate turns to face the visitor at arrival.
-  const aboutRestTarget = add(aboutStart.position, scale(camRight, 65));
-  const aboutPlateRestQuat = facingQuaternion(aboutPlatePos, aboutRestTarget, camUp);
+  const aboutRestTarget = add(aboutDesktop.position, scale(dRight, orbitDepth * 0.55));
+  const aboutPlateRestQuat = facingQuaternion(aboutPlatePos, aboutRestTarget, dUp);
+
+  const mForward = normalize(sub(aboutMobile.target, aboutMobile.position));
+  const mRight = normalize(cross(mForward, aboutMobile.up));
+  const mUp = normalize(cross(mRight, mForward));
+  const aboutHeadingMobile = add(
+    add(
+      add(aboutMobile.position, scale(mForward, orbitDepth)),
+      scale(mRight, -orbitDepth * 0.04),
+    ),
+    scale(mUp, orbitDepth * 0.315),
+  );
+
+  // Skill Constellation 3D heading floats cleanly above the Skill Constellation stars.
+  const skillsHeadingPos = add(layout.skillPlane.center, scale(layout.skillPlane.up, 38));
 
   return {
     hero: {
@@ -87,7 +122,10 @@ export function anchoredContentLayout(layout: SceneLayout): AnchoredContentLayou
       plateAnchor: aboutPlatePos,
       plateRestQuaternion: aboutPlateRestQuat,
       plateHoldDistance: aboutPlateHoldDistance,
-      mobileLeaderAnchor: sun,
+      mobileLeaderAnchor: [0, 0, 0],
+    },
+    skills: {
+      headingPosition: skillsHeadingPos,
     },
   };
 }

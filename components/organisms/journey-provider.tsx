@@ -197,7 +197,7 @@ export function JourneyProvider({
     isFlightActive: false,
   });
 
-  const aboutHoldEnd = timeline.holdOf("about")?.end ?? 4.5;
+  const skillsHoldEnd = timeline.holdById("hold-skills")?.end ?? 7.0;
 
   const updateScroll = useCallback(
     (scrollPx: number) => {
@@ -206,9 +206,9 @@ export function JourneyProvider({
       const liveAnchored = mode === "live";
 
       frame.current.scrollScreens = scrollScreens;
-      frame.current.inAnchoredStretch = liveAnchored && scrollScreens < aboutHoldEnd;
+      frame.current.inAnchoredStretch = liveAnchored && scrollScreens < skillsHoldEnd;
       frame.current.dimWeight = liveAnchored
-        ? Math.min(Math.max((scrollScreens - aboutHoldEnd) / 0.75, 0), 1)
+        ? Math.min(Math.max((scrollScreens - skillsHoldEnd) / 0.75, 0), 1)
         : 1;
 
       if (liveAnchored) {
@@ -226,8 +226,8 @@ export function JourneyProvider({
       progress.current = journeyProgress(scrollPx, holdRanges.current);
 
       let nextIdx = currentWaypoint(progress.current);
-      if (liveAnchored && scrollScreens <= aboutHoldEnd + 0.005) {
-        const sample = sampleTimeline(timeline, Math.min(scrollScreens, aboutHoldEnd));
+      if (liveAnchored && scrollScreens <= skillsHoldEnd + 0.005) {
+        const sample = sampleTimeline(timeline, Math.min(scrollScreens, skillsHoldEnd));
         const wpId: WaypointId =
           sample.span.kind === "hold"
             ? sample.span.waypoint
@@ -246,7 +246,7 @@ export function JourneyProvider({
       activeStopRef.current = nextStop;
       setActiveStop(nextStop);
     },
-    [mode, timeline, aboutHoldEnd],
+    [mode, timeline, skillsHoldEnd],
   );
 
   const lenis = useLenis((instance) => updateScroll(instance.scroll), [updateScroll]);
@@ -328,6 +328,7 @@ export function JourneyProvider({
       if (mode === "live") {
         const homeHold = timeline.holdOf("home")!;
         const aboutHold = timeline.holdOf("about")!;
+        const skillsHold = timeline.holdById("hold-skills")!;
         holdRanges.current = present.map(({ waypoint, element }) => {
           if (waypoint.sectionId === "home") {
             return {
@@ -338,7 +339,7 @@ export function JourneyProvider({
           if (waypoint.sectionId === "about") {
             return {
               start: Math.min(aboutHold.start * viewportHeight, maxScroll),
-              end: Math.min(aboutHold.end * viewportHeight, maxScroll),
+              end: Math.min(skillsHold.end * viewportHeight, maxScroll),
             };
           }
           const rect = element.getBoundingClientRect();
@@ -350,7 +351,7 @@ export function JourneyProvider({
         const projectsEl = document.getElementById("projects");
         const projectsTopPx = projectsEl
           ? projectsEl.getBoundingClientRect().top + window.scrollY
-          : (aboutHold.end + 1) * viewportHeight;
+          : (skillsHold.end + 1) * viewportHeight;
         controlledStopsRef.current = buildControlledStops({
           timeline,
           viewportHeight,

@@ -4,10 +4,12 @@ import { useEffect, useRef } from "react";
 import { FrameCorners } from "@/components/atoms/frame";
 import { useJourney } from "@/components/organisms/journey-provider";
 import {
+  EARTH_ORBIT_DISTANCE_KM,
   flightDistanceKm,
   formatFlightDistance,
-  isEarthToSunFlight,
+  isAboutHold,
   isHoldAt,
+  isSkillsHold,
   sampleTimeline,
 } from "@/lib/journey/timeline";
 import { WAYPOINTS, type WaypointId } from "@/lib/journey/waypoints";
@@ -26,57 +28,72 @@ interface DistanceReadoutProps {
 
 /**
  * Shows the real distance from Earth for the current Waypoint and counts live
- * during Flights. At the Home Sky, it also shows the Manila time of the sky.
+ * during Flights. At the Home Sky it shows Manila local time; in Earth orbit
+ * it shows "Earth orbit" beneath "36,000 km".
  */
 export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadoutProps) {
   const { waypoints, current, skyTime, layout, activeAstrophoto, timeline, frame, sceneMode } =
     useJourney();
   const valueRef = useRef<HTMLDivElement>(null);
-  const manilaRef = useRef<HTMLDivElement>(null);
+  const subtextRef = useRef<HTMLDivElement>(null);
 
   const waypoint = waypoints[current];
   const astrophotoReadout =
     waypoint?.sectionId === "astrophotos" ? astrophotoReadouts?.[activeAstrophoto] : undefined;
   const staticText =
     astrophotoReadout ?? (waypoint ? readouts?.[waypoint.sectionId] ?? waypoint.readout : "");
+  const manilaLabel = `Sky above Manila at ${formatManilaTime(skyTime)}`;
 
   useEffect(() => {
     if (sceneMode !== "live") return;
     const distances = layout
       ? { moonDistanceKm: layout.moonDistanceKm, sunDistanceKm: layout.sunDistanceKm }
       : undefined;
+    const orbitText = formatFlightDistance(EARTH_ORBIT_DISTANCE_KM);
+    const setSubtext = (text: string | null) => {
+      const el = subtextRef.current;
+      if (!el) return;
+      if (text) {
+        if (el.textContent !== text) el.textContent = text;
+        el.style.display = "";
+      } else {
+        el.style.display = "none";
+      }
+    };
+
     let raf = 0;
     const tick = () => {
       const valueEl = valueRef.current;
-      const manilaEl = manilaRef.current;
       if (valueEl) {
         if (frame.current.inAnchoredStretch) {
           const sample = sampleTimeline(timeline, frame.current.scrollScreens);
-          if (isEarthToSunFlight(sample)) {
-            const text = formatFlightDistance(flightDistanceKm(sample.t, distances));
+          const flightKm = flightDistanceKm(sample, distances);
+          if (flightKm !== null) {
+            const text = formatFlightDistance(flightKm);
             if (valueEl.textContent !== text) valueEl.textContent = text;
-            if (manilaEl) manilaEl.style.display = "none";
+            setSubtext(null);
           } else if (isHoldAt(sample, "home")) {
             const homeText = readouts?.home ?? WAYPOINT_READOUT.home;
             if (valueEl.textContent !== homeText) valueEl.textContent = homeText;
-            if (manilaEl) manilaEl.style.display = "";
-          } else if (isHoldAt(sample, "about")) {
-            const aboutText = readouts?.about ?? WAYPOINT_READOUT.about;
-            if (valueEl.textContent !== aboutText) valueEl.textContent = aboutText;
-            if (manilaEl) manilaEl.style.display = "none";
+            setSubtext(manilaLabel);
+          } else if (isAboutHold(sample)) {
+            if (valueEl.textContent !== orbitText) valueEl.textContent = orbitText;
+            setSubtext("Earth orbit");
+          } else if (isSkillsHold(sample)) {
+            const skillsText = readouts?.about ?? WAYPOINT_READOUT.about;
+            if (valueEl.textContent !== skillsText) valueEl.textContent = skillsText;
+            setSubtext(null);
           }
         } else {
           if (valueEl.textContent !== staticText) valueEl.textContent = staticText;
-          if (manilaEl) {
-            manilaEl.style.display = waypoint?.sectionId === "home" ? "" : "none";
-          }
+          setSubtext(waypoint?.sectionId === "home" ? manilaLabel : null);
         }
       }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [sceneMode, timeline, frame, layout, readouts, staticText, waypoint?.sectionId]);
+  }, [sceneMode, timeline, frame, layout, readouts, staticText, manilaLabel, waypoint?.sectionId]);
 
   if (!waypoint) return null;
 
@@ -88,11 +105,11 @@ export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadou
         {staticText}
       </div>
       <div
-        ref={manilaRef}
+        ref={subtextRef}
         className="mt-1 font-mono text-[10px] md:text-[11px] tabular-nums text-muted-foreground"
         style={{ display: waypoint.sectionId === "home" ? undefined : "none" }}
       >
-        Sky above Manila at {formatManilaTime(skyTime)}
+        {manilaLabel}
       </div>
     </div>
   );

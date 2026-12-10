@@ -16,8 +16,10 @@ import { anchoredContentLayout } from "@/lib/journey/anchors";
 import { aboutPlateState, heroPlateState } from "@/lib/journey/plate";
 import {
   flightCaptionAt,
-  isEarthToSunFlight,
+  isAboutHold,
+  isAboutToSkillsFlight,
   isHoldAt,
+  isHomeToAboutFlight,
   ramp,
   sampleTimeline,
 } from "@/lib/journey/timeline";
@@ -81,7 +83,7 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
     if (!inAnchoredStretch) return 0;
     const sample = sampleTimeline(timeline, scrollScreens);
     if (isHoldAt(sample, "home")) return 1;
-    if (isEarthToSunFlight(sample)) return 1 - ramp(sample.t, 0.01, 0.1);
+    if (isHomeToAboutFlight(sample)) return 1 - ramp(sample.t, 0.02, 0.2);
     return 0;
   };
 
@@ -89,11 +91,9 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
     const { inAnchoredStretch, scrollScreens } = frame.current;
     if (!inAnchoredStretch) return 0;
     const sample = sampleTimeline(timeline, scrollScreens);
-    if (isEarthToSunFlight(sample)) return ramp(sample.t, 0.88, 0.99);
-    if (isHoldAt(sample, "about")) {
-      // Fade out near the end of About Hold so the Skill Constellation shines unobstructed on narrow screens.
-      return 1 - ramp(sample.t, 0.62, 0.85);
-    }
+    if (isHomeToAboutFlight(sample)) return ramp(sample.t, 0.78, 0.96);
+    if (isAboutHold(sample)) return 1;
+    if (isAboutToSkillsFlight(sample)) return 1 - ramp(sample.t, 0.02, 0.16);
     return 0;
   };
 
@@ -167,8 +167,9 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
 
   const heroPlainHeading = hero.headingParts.map((part) => part.text).join(" ");
   const aboutHold = timeline.holdOf("about")!;
-  // Extra 100dvh below About Hold lets #projects scroll in cleanly from below while the dim layer fades in.
-  const stretchScreens = aboutHold.end + 1;
+  const skillsHold = timeline.holdById("hold-skills")!;
+  // Extra 100dvh below Skill Constellation Hold lets #projects scroll in cleanly while the dim layer fades in.
+  const stretchScreens = skillsHold.end + 1;
 
   const handleExploreProjects = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
@@ -355,7 +356,7 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
           <div
             ref={mobileAboutBoxRef}
             data-lenis-prevent
-            className="pointer-events-none fixed inset-x-3 bottom-3 z-30 max-h-[46dvh] overflow-y-auto border border-hairline bg-background/70 px-3.5 py-3 opacity-0 backdrop-blur-[2px]"
+            className="pointer-events-none fixed inset-x-3 bottom-3 z-30 max-h-[42dvh] overflow-y-auto border border-hairline bg-background/70 px-3.5 py-3 opacity-0 backdrop-blur-[2px]"
           >
             <FrameCorners />
             <div className="mb-2 flex items-center gap-3">
@@ -381,6 +382,7 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
           </div>
         )}
 
+        <h3 className="sr-only">Skill Constellation</h3>
         <ul className="sr-only" aria-label="Skills">
           {about.skills.map((skill) => (
             <li key={skill}>{skill}</li>
@@ -444,6 +446,7 @@ function FlightCaptionOverlay() {
   const { timeline, layout, frame } = useJourney();
   const containerRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLSpanElement>(null);
+  const dotRef = useRef<HTMLSpanElement>(null);
   const detailRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
@@ -469,8 +472,15 @@ function FlightCaptionOverlay() {
             if (titleRef.current && titleRef.current.textContent !== caption.title) {
               titleRef.current.textContent = caption.title;
             }
-            if (detailRef.current && detailRef.current.textContent !== caption.detail) {
-              detailRef.current.textContent = caption.detail;
+            const hasDetail = caption.detail.length > 0;
+            if (dotRef.current) {
+              dotRef.current.style.display = hasDetail ? "" : "none";
+            }
+            if (detailRef.current) {
+              detailRef.current.style.display = hasDetail ? "" : "none";
+              if (detailRef.current.textContent !== caption.detail) {
+                detailRef.current.textContent = caption.detail;
+              }
             }
           }
         }
@@ -491,7 +501,7 @@ function FlightCaptionOverlay() {
       <p className="data-label flex items-center gap-2.5 text-foreground">
         <span className="inline-block h-px w-5 bg-accent" aria-hidden="true" />
         <span ref={titleRef} />
-        <span className="text-muted-foreground" aria-hidden="true">·</span>
+        <span ref={dotRef} className="text-muted-foreground" aria-hidden="true">·</span>
         <span ref={detailRef} className="text-accent" />
       </p>
     </div>

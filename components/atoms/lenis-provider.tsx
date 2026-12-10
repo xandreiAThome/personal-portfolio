@@ -14,7 +14,15 @@ import { useAccessibleMode } from "@/lib/browser-support";
 export function LenisProvider({ children }: { children: React.ReactNode }) {
   const [accessibleMode] = useAccessibleMode();
   return (
-    <ReactLenis root options={{ lerp: 0.08, duration: 1.2, smoothWheel: !accessibleMode }}>
+    <ReactLenis
+      root
+      options={{
+        lerp: 0.08,
+        duration: 1.2,
+        smoothWheel: !accessibleMode,
+        respectReducedMotion: accessibleMode,
+      }}
+    >
       <MotionConfig reducedMotion={accessibleMode ? "always" : "never"}>{children}</MotionConfig>
     </ReactLenis>
   );

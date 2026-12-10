@@ -207,10 +207,20 @@ const moonFragment = /* glsl */ `
   }
   void main() {
     vec3 n = normalize(vNormal);
+    vec3 view = normalize(cameraPosition - vWorld);
+    vec3 toEarth = normalize(-vWorld);
     float light = max(dot(n, uSun), 0.0);
+    float earthshine = max(dot(n, toEarth), 0.0);
+    float rim = pow(1.0 - max(dot(n, view), 0.0), 2.4);
     float maria = noise(n * 2.5) * 0.55 + noise(n * 7.0) * 0.3 + noise(n * 24.0) * 0.15;
     vec3 base = mix(vec3(0.42, 0.42, 0.44), vec3(0.88, 0.86, 0.83), smoothstep(0.3, 0.75, maria));
-    vec3 col = base * (0.04 + 1.15 * light);
+    vec3 sunlit = base * (1.02 * light);
+    // Cool reflected Earthlight on the near side keeps the Moon's disk and maria clearly legible
+    // from Earth orbit even near New Moon, while preserving crisp sunlit maria on close flyby.
+    float darkMask = 1.0 - smoothstep(0.05, 0.55, light);
+    vec3 glow = base * vec3(0.24, 0.30, 0.42) * (0.12 + 0.60 * earthshine) * darkMask;
+    vec3 crescentRim = vec3(0.92, 0.89, 0.82) * rim * (0.24 + 0.62 * smoothstep(-0.35, 0.35, dot(n, uSun))) * darkMask;
+    vec3 col = sunlit + glow + crescentRim;
     gl_FragColor = vec4(col, uOpacity);
   }
 `;

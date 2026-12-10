@@ -7,18 +7,25 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { PerspectiveCamera } from "three";
 import { nextQuality, qualitySettings, startingQuality, type Quality } from "@/lib/scene-quality";
 import { anchoredContentLayout } from "@/lib/journey/anchors";
-import { EARTH_RADIUS, earthToSunPath } from "@/lib/journey/earth-to-sun";
-import { LABEL_PRIORITY } from "@/lib/journey/label-overlap";
+import {
+  aboutFramingWeight,
+  applyAboutViewportFraming,
+  EARTH_RADIUS,
+  earthToSunPath,
+} from "@/lib/journey/earth-to-sun";
 import { blendByWaypoint, cameraPose } from "@/lib/journey/progress";
 import {
-  isEarthToSunFlight,
+  isAboutHold,
+  isAboutToSkillsFlight,
   isHoldAt,
+  isHomeToAboutFlight,
+  isSkillsHold,
   ramp,
   sampleTimeline,
 } from "@/lib/journey/timeline";
 import type { WaypointId } from "@/lib/journey/waypoints";
 import { lookFromEarth, sceneLayout, type SceneLayout } from "@/lib/sky/layout";
-import { add, scale, turnToward, type Vec3 } from "@/lib/sky/vector";
+import { turnToward, type Vec3 } from "@/lib/sky/vector";
 import { BACKGROUND_HEX } from "@/lib/theme";
 import type { HeadingPart } from "@/lib/content";
 import { useJourney } from "@/components/organisms/journey-provider";
@@ -70,14 +77,6 @@ const LABELS: Record<WaypointId, (sources: LabelSources) => SceneLabel[]> = {
   home: ({ layout }) => homeSkyLabels(layout),
   about: ({ layout, constellation, hoveredSkill }) => [
     ...solarSystemLabels(layout),
-    {
-      id: "constellation-title",
-      position: add(layout.skillPlane.center, scale(layout.skillPlane.up, 30)),
-      text: "Skill Constellation",
-      offset: 0,
-      strong: true,
-      priority: LABEL_PRIORITY.skill + 2,
-    },
     ...skillLabels(constellation, hoveredSkill),
   ],
   projects: ({ layout, projectStars }) => nearbyStarLabels(layout, projectStars),
@@ -133,7 +132,7 @@ export default function JourneyScene({
   onReady,
   onFail,
 }: JourneySceneProps & JourneySceneEvents) {
-  const { skyTime, layout: sharedLayout, activeAstrophoto, timeline, frame } = useJourney();
+  const { skyTime, layout: sharedLayout, activeAstrophoto, activeStop, timeline, frame } = useJourney();
   const current = useCurrentWaypointId();
   const layout = useMemo(() => sharedLayout ?? sceneLayout(skyTime), [sharedLayout, skyTime]);
   const anchors = useMemo(() => anchoredContentLayout(layout), [layout]);
@@ -143,23 +142,35 @@ export default function JourneyScene({
     () => [{ runs: [{ text: aboutHeading, italic: false }] }],
     [aboutHeading],
   );
+  const skillsLines = useMemo<HeadingLine[]>(
+    () => [{ runs: [{ text: "Skill Constellation", italic: false }] }],
+    [],
+  );
   const [hoveredSkill, setHoveredSkill] = useState<number | null>(null);
   const labelLayerRef = useRef<HTMLDivElement>(null);
 
-  const labels = useMemo(
-    (): SceneLabel[] =>
-      current
-        ? LABELS[current]({
-            layout,
-            constellation,
-            hoveredSkill,
-            projectStars,
-            deepSkyTargets,
-            activeAstrophoto,
-          })
-        : [],
-    [current, layout, constellation, hoveredSkill, projectStars, deepSkyTargets, activeAstrophoto],
-  );
+  const labels = useMemo((): SceneLabel[] => {
+    if (!current) return [];
+    // Keep Earth orbit (`hold-about`) uncluttered; show Solar System + Skill labels at `hold-skills`.
+    if (current === "about" && activeStop !== "skills") return [];
+    return LABELS[current]({
+      layout,
+      constellation,
+      hoveredSkill,
+      projectStars,
+      deepSkyTargets,
+      activeAstrophoto,
+    });
+  }, [
+    current,
+    activeStop,
+    layout,
+    constellation,
+    hoveredSkill,
+    projectStars,
+    deepSkyTargets,
+    activeAstrophoto,
+  ]);
   const labelElements = useLabelElements();
 
   const [quality, setQuality] = useState<Quality>(() =>
@@ -174,12 +185,11 @@ export default function JourneyScene({
     const { inAnchoredStretch, scrollScreens } = frame.current;
     if (!inAnchoredStretch) return 1;
     const sample = sampleTimeline(timeline, scrollScreens);
-    if (sample.span.kind === "hold") return 1;
-    if (isEarthToSunFlight(sample)) {
-      // Fade Home Sky labels out on climb; fade Solar System & Skill labels in on arrival.
-      if (sample.t < 0.5) return 1 - ramp(sample.t, 0.02, 0.1);
-      return ramp(sample.t, 0.9, 0.99);
-    }
+    if (isHoldAt(sample, "home")) return 1;
+    if (isHomeToAboutFlight(sample)) return 1 - ramp(sample.t, 0.02, 0.16);
+    if (isAboutHold(sample)) return 0;
+    if (isAboutToSkillsFlight(sample)) return ramp(sample.t, 0.88, 0.99);
+    if (isSkillsHold(sample)) return 1;
     return 1;
   };
 
@@ -209,11 +219,12 @@ export default function JourneyScene({
           anchors={anchors}
           heroLines={heroLines}
           aboutLines={aboutLines}
+          skillsLines={skillsLines}
         />
         <SolarSystem layout={layout} />
         <SkillConstellation
           constellation={constellation}
-          hoverable={current === "about"}
+          hoverable={activeStop === "skills"}
           onHover={setHoveredSkill}
         />
         <NearbyStars layout={layout} projectStars={projectStars} />
@@ -236,27 +247,30 @@ export default function JourneyScene({
   );
 }
 
-/** 3D extruded headings anchored in the Home Sky (Hero) and beside the Sun (About). */
+/** 3D extruded headings anchored in the Home Sky (Hero), Earth orbit (About), and Solar System (Skill Constellation). */
 function AnchoredHeadings({
   anchors,
   heroLines,
   aboutLines,
+  skillsLines,
 }: {
   anchors: ReturnType<typeof anchoredContentLayout>;
   heroLines: readonly HeadingLine[];
   aboutLines: readonly HeadingLine[];
+  skillsLines: readonly HeadingLine[];
 }) {
   const { timeline, frame } = useJourney();
   const { size } = useThree();
   const isNarrow = size.width < 768;
+  const skillsHoldEnd = timeline.holdById("hold-skills")?.end ?? 7.0;
 
   const getHeroOpacity = () => {
     const { inAnchoredStretch, scrollScreens } = frame.current;
     if (!inAnchoredStretch) return 0;
     const sample = sampleTimeline(timeline, scrollScreens);
     if (isHoldAt(sample, "home")) return 1;
-    if (isEarthToSunFlight(sample)) {
-      return 1 - ramp(sample.t, 0.01, 0.11);
+    if (isHomeToAboutFlight(sample)) {
+      return 1 - ramp(sample.t, 0.02, 0.18);
     }
     return 0;
   };
@@ -265,11 +279,29 @@ function AnchoredHeadings({
     const { scrollScreens, inAnchoredStretch } = frame.current;
     if (!inAnchoredStretch) return 0;
     const sample = sampleTimeline(timeline, scrollScreens);
-    if (isEarthToSunFlight(sample)) {
-      return ramp(sample.t, 0.88, 0.99);
+    if (isHomeToAboutFlight(sample)) {
+      return ramp(sample.t, 0.78, 0.96);
     }
-    if (isHoldAt(sample, "about")) {
-      return isNarrow ? 1 - ramp(sample.t, 0.6, 0.85) : 1 - ramp(sample.t, 0.7, 0.9);
+    if (isAboutHold(sample)) {
+      return 1;
+    }
+    if (isAboutToSkillsFlight(sample)) {
+      return 1 - ramp(sample.t, 0.02, 0.14);
+    }
+    return 0;
+  };
+
+  const getSkillsOpacity = () => {
+    const { scrollScreens, inAnchoredStretch } = frame.current;
+    if (!inAnchoredStretch) {
+      return 1 - ramp(scrollScreens, skillsHoldEnd, skillsHoldEnd + 0.35);
+    }
+    const sample = sampleTimeline(timeline, scrollScreens);
+    if (isAboutToSkillsFlight(sample)) {
+      return ramp(sample.t, 0.84, 0.98);
+    }
+    if (isSkillsHold(sample)) {
+      return 1;
     }
     return 0;
   };
@@ -292,9 +324,17 @@ function AnchoredHeadings({
             : anchors.about.headingDesktopPosition
         }
         faceCamera
-        size={isNarrow ? 6.2 : 7.0}
-        maxViewportWidthFraction={isNarrow ? 0.8 : 0.42}
+        size={isNarrow ? 0.18 : 0.26}
+        maxViewportWidthFraction={isNarrow ? 0.62 : 0.38}
         getOpacity={getAboutOpacity}
+      />
+      <Heading3D
+        lines={skillsLines}
+        position={anchors.skills.headingPosition}
+        faceCamera
+        size={isNarrow ? 11.5 : 13.5}
+        maxViewportWidthFraction={isNarrow ? 0.84 : 0.44}
+        getOpacity={getSkillsOpacity}
       />
     </>
   );
@@ -327,8 +367,10 @@ function CameraRig({
   const lookDirection = useRef<Vec3 | null>(null);
   const driftWeight = useRef(0);
   const aboutHold = timeline.holdOf("about");
-  const aboutHoldStart = aboutHold?.start ?? 3.5;
-  const aboutHoldEnd = aboutHold?.end ?? 4.5;
+  const skillsHold = timeline.holdById("hold-skills");
+  const aboutHoldStart = aboutHold?.start ?? 2.5;
+  const skillsHoldStart = skillsHold?.start ?? 6.0;
+  const skillsHoldEnd = skillsHold?.end ?? 7.0;
   const wanted = useMemo(() => {
     const target = deepSkyTargets[activeAstrophoto] ?? deepSkyTargets[0];
     return target ? layout.direction(target) : null;
@@ -341,7 +383,7 @@ function CameraRig({
 
     const onAnchoredHold = inAnchoredStretch
       ? sampleTimeline(timeline, scrollScreens).span.kind === "hold"
-      : scrollScreens <= aboutHoldEnd + 0.02;
+      : scrollScreens <= skillsHoldEnd + 0.02;
     const isMoving = isFlightActive || Math.abs(speedScreensPerSec) > 0.015;
     const targetDrift = onAnchoredHold && !isMoving ? 1 : 0;
     const driftRate = targetDrift > driftWeight.current ? 1.5 : 8;
@@ -354,15 +396,25 @@ function CameraRig({
       const t = clock.getElapsedTime();
       camera.rotateY(Math.sin(t * 0.41) * 0.0042 * w);
       camera.rotateX(Math.sin(t * 0.31 + 1.2) * 0.0026 * w);
-      // At Solar System / Skill Constellation scale (~115 units), add subtle parallax sway.
-      if (scrollScreens >= aboutHoldStart - 0.05) {
+      if (scrollScreens >= skillsHoldStart - 0.05) {
+        // Solar System / Skill Constellation scale (~115 units)
         camera.translateX(Math.sin(t * 0.27 + 0.5) * 0.45 * w);
         camera.translateY(Math.cos(t * 0.23) * 0.3 * w);
+      } else if (scrollScreens >= aboutHoldStart - 0.05) {
+        // Earth orbit scale (~3.6 units)
+        camera.translateX(Math.sin(t * 0.27 + 0.5) * 0.012 * w);
+        camera.translateY(Math.cos(t * 0.23) * 0.008 * w);
       }
     };
 
     if (inAnchoredStretch) {
-      const { position, target, up } = path.poseAt(timeline, scrollScreens);
+      const sample = sampleTimeline(timeline, scrollScreens);
+      const rawPose = path.poseAt(timeline, scrollScreens);
+      const { position, target, up } = applyAboutViewportFraming(
+        rawPose,
+        aboutFramingWeight(sample),
+        size.width < 768,
+      );
       camera.position.set(...position);
       camera.up.set(...up);
       camera.lookAt(...target);

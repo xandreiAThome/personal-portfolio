@@ -34,22 +34,23 @@ export function buildControlledStops({
   const vh = Math.max(viewportHeight, 1);
   const clampPx = (px: number) => Math.min(Math.max(Math.round(px), 0), Math.max(maxScrollPx, 0));
   const aboutHold = timeline.holdOf("about");
-  const aboutStartScreens = aboutHold?.start ?? 3.5;
-  const aboutEndScreens = aboutHold?.end ?? 4.5;
+  const skillsHold = timeline.holdById("hold-skills");
+  const aboutStartScreens = aboutHold?.start ?? 2.5;
+  const skillsStartScreens = skillsHold?.start ?? 6.0;
 
   return [
     { id: "home", targetPx: 0 },
     { id: "about", targetPx: clampPx(aboutStartScreens * vh) },
-    { id: "skills", targetPx: clampPx(aboutEndScreens * vh) },
+    { id: "skills", targetPx: clampPx(skillsStartScreens * vh) },
     { id: "projects", targetPx: clampPx(projectsTopPx) },
   ];
 }
 
 const ADJACENT_DURATIONS: Record<string, number> = {
-  "home->about": 3.0,
-  "about->home": 3.0,
-  "about->skills": 1.1,
-  "skills->about": 1.1,
+  "home->about": 2.6,
+  "about->home": 2.6,
+  "about->skills": 3.6,
+  "skills->about": 3.6,
   "skills->projects": 1.4,
   "projects->skills": 1.4,
 };
@@ -114,12 +115,24 @@ export function createStepScrollState(initialStopIndex = 0): StepScrollState {
   };
 }
 
-/** Smooth cubic ease-in-out curve for timed Journey Flights. */
+/**
+ * Smooth cruise-biased ease-in-out curve for timed Journey Flights.
+ * Gently ramps up over the first 20%, cruises at a steady 1.25x pace across the
+ * middle 60% (avoiding mid-flight speed bursts past Earth and the Moon), and
+ * eases down smoothly over the final 20%.
+ */
 export function flightEasing(t: number): number {
   const clamped = Math.min(Math.max(t, 0), 1);
-  return clamped < 0.5
-    ? 4 * clamped * clamped * clamped
-    : 1 - Math.pow(-2 * clamped + 2, 3) / 2;
+  const ramp = 0.2;
+  const cruise = 1 / (1 - ramp);
+  if (clamped < ramp) {
+    return (0.5 * cruise * clamped * clamped) / ramp;
+  }
+  if (clamped <= 1 - ramp) {
+    return 0.5 * cruise * ramp + cruise * (clamped - ramp);
+  }
+  const rem = 1 - clamped;
+  return 1 - (0.5 * cruise * rem * rem) / ramp;
 }
 
 export interface StepGestureInput {
@@ -449,8 +462,12 @@ export function resolveActiveStop(
   if (currentWaypointId !== "about") {
     return currentWaypointId;
   }
-  const aboutHold = timeline.holdOf("about");
-  if (!aboutHold) return "about";
-  const skillsThreshold = aboutHold.start + aboutHold.length * 0.5;
-  return scrollScreens >= skillsThreshold ? "skills" : "about";
+  const moonFlight = timeline.flightById("flight-about-to-skills");
+  if (moonFlight) {
+    const skillsThreshold = moonFlight.start + moonFlight.length * 0.5;
+    return scrollScreens >= skillsThreshold ? "skills" : "about";
+  }
+  const skillsHold = timeline.holdById("hold-skills");
+  if (!skillsHold) return "about";
+  return scrollScreens >= skillsHold.start ? "skills" : "about";
 }

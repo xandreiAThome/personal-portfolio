@@ -1,10 +1,15 @@
 import type { CameraPose } from "./progress";
 import {
-  isEarthToSunFlight,
+  isAboutHold,
+  isAboutToSkillsFlight,
   isHoldAt,
+  isHomeToAboutFlight,
+  isSkillsHold,
   piecewiseStops,
+  ramp,
   sampleTimeline,
   type JourneyTimeline,
+  type TimelineSample,
 } from "./timeline";
 import { horizonAngles, horizonDirection } from "@/lib/sky/coordinates";
 import type { SceneLayout } from "@/lib/sky/layout";
@@ -17,7 +22,6 @@ import {
   reject,
   scale,
   sub,
-  turnToward,
   type Vec3,
 } from "@/lib/sky/vector";
 
@@ -27,8 +31,13 @@ export const EARTH_RADIUS = 0.6;
 export const EARTH_SURFACE_POS: Vec3 = [0, EARTH_RADIUS * 1.005 + 0.006, 0];
 /** Compressed Earth–Moon distance in scene units (see ADR 0002). */
 export const MOON_DISTANCE = 5;
-/** Enlarged Moon radius in scene units so it reads clearly during the flyby. */
+/** Enlarged Moon radius in scene units so it reads clearly from Earth orbit and during the flyby. */
 export const MOON_RADIUS = 0.19;
+
+/** Left yaw applied on desktop (`>= 768px`) in Earth orbit so Earth + Moon sit right and About sits left. */
+const ABOUT_DESKTOP_YAW = 0.34;
+/** Downward pitch applied on mobile (`< 768px`) in Earth orbit so Earth + Moon sit cleanly above the bottom caption. */
+const ABOUT_MOBILE_PITCH = -0.11;
 
 /** A part of the 3D scene that fades in and out along the Journey. */
 export type ScenePart =
@@ -71,6 +80,62 @@ function orthogonalUp(forward: Vec3, hint: Vec3): Vec3 {
   if (length(up) < 1e-3) up = reject([1, 0, 0], f);
   if (length(up) < 1e-3) up = reject([0, 0, 1], f);
   return normalize(up);
+}
+
+function smoothstep(x: number): number {
+  const c = Math.min(Math.max(x, 0), 1);
+  return c * c * (3 - 2 * c);
+}
+
+/**
+ * Weight (`0..1`) of the Earth-orbit About viewport framing adjustment:
+ * ramps smoothly in during the second half of `flight-home-to-about`, stays at
+ * `1` throughout `hold-about`, and eases back to `0` leaving Earth orbit.
+ */
+export function aboutFramingWeight(sample: TimelineSample): number {
+  if (isAboutHold(sample)) return 1;
+  if (isHomeToAboutFlight(sample)) return smoothstep(ramp(sample.t, 0.35, 1));
+  if (isAboutToSkillsFlight(sample)) return 1 - smoothstep(ramp(sample.t, 0, 0.35));
+  return 0;
+}
+
+/**
+ * Applies viewport-appropriate framing around the Earth-orbit About Hold:
+ * - Desktop (`!isNarrow`): pans gently left so curved Earth + sunlit Moon
+ *   sit on the right while the 3D About heading and About Plate sit in open
+ *   starfield on the left.
+ * - Mobile (`isNarrow`): pitches slightly down so Earth + Moon float in the
+ *   upper-middle sky above the fixed bottom About caption box.
+ */
+export function applyAboutViewportFraming(
+  pose: CameraPose,
+  weight: number,
+  isNarrow: boolean,
+): CameraPose {
+  const w = Math.min(Math.max(weight, 0), 1);
+  if (w <= 1e-5) return pose;
+
+  const forward = normalize(sub(pose.target, pose.position));
+  const up = orthogonalUp(forward, pose.up);
+  const right = normalize(cross(forward, up));
+
+  if (!isNarrow) {
+    const rotatedForward = rotateAround(forward, up, ABOUT_DESKTOP_YAW * w);
+    return {
+      position: pose.position,
+      target: add(pose.position, rotatedForward),
+      up,
+    };
+  }
+
+  const pitch = ABOUT_MOBILE_PITCH * w;
+  const pitchedForward = rotateAround(forward, right, pitch);
+  const pitchedUp = orthogonalUp(pitchedForward, rotateAround(up, right, pitch));
+  return {
+    position: pose.position,
+    target: add(pose.position, pitchedForward),
+    up: pitchedUp,
+  };
 }
 
 interface PoseKey {
@@ -155,8 +220,6 @@ function sphericalKeyTangent(keys: readonly PoseKey[], vecs: readonly Vec3[], id
   const dtR = keys[idx + 1].t - keys[idx].t || 1;
   const vL = scale(logMap(vecs[idx], vecs[idx - 1]), -1 / dtL);
   const vR = scale(logMap(vecs[idx], vecs[idx + 1]), 1 / dtR);
-  // Duration-weighted Catmull-Rom tangent keeps left/right velocities strictly C1-equal
-  // without letting a short neighboring span dominate a wide turn.
   return scale(add(scale(vL, dtL), scale(vR, dtR)), 1 / (dtL + dtR));
 }
 
@@ -229,18 +292,23 @@ function interpolateKeys(prepared: PreparedKeys, s: number): CameraPose {
 export interface EarthToSunPath {
   /** Camera pose during the Hero Hold (`t` in `[0, 1]`). */
   heroHoldPose: (t: number) => CameraPose;
-  /** Camera pose during Flight 1 (`home -> about`, `t` in `[0, 1]`). */
-  flightPose: (t: number) => CameraPose;
-  /** Camera pose during the About Hold (`t` in `[0, 1]`). */
+  /** Camera pose during `flight-home-to-about`: Manila ground -> Earth orbit (`t` in `[0, 1]`). */
+  orbitFlightPose: (t: number) => CameraPose;
+  /** Camera pose during `hold-about` in Earth orbit (`t` in `[0, 1]`). */
   aboutHoldPose: (t: number) => CameraPose;
-  /** Evaluates the pose for any scroll position inside the Hero -> About stretch. */
+  /** Camera pose during `flight-about-to-skills`: Earth orbit -> sunlit Moon flyby -> Solar System (`t` in `[0, 1]`). */
+  moonToSunFlightPose: (t: number) => CameraPose;
+  /** Camera pose during `hold-skills` in the Solar System (`t` in `[0, 1]`). */
+  skillsHoldPose: (t: number) => CameraPose;
+  /** Evaluates the pose for any scroll position inside the anchored Hero -> About -> Skills stretch. */
   poseAt: (timeline: JourneyTimeline, scrollScreens: number) => CameraPose;
 }
 
 /**
- * Builds the Hero Hold, Earth-to-Solar-System Flight, and About Hold camera
- * paths for `layout`. Endpoints match strictly across every Hold/Flight
- * boundary and hand off seamlessly to `layout.poses.about`.
+ * Builds the Hero Hold, Manila-to-Earth-orbit Flight, Earth-orbit About Hold,
+ * Moon-flyby Flight, and Solar System Skill Constellation Hold camera paths
+ * for `layout`. Endpoints match strictly across every Hold/Flight boundary and
+ * hand off seamlessly to `layout.poses.about`.
  */
 export function earthToSunPath(layout: SceneLayout): EarthToSunPath {
   const surface = EARTH_SURFACE_POS;
@@ -252,114 +320,168 @@ export function earthToSunPath(layout: SceneLayout): EarthToSunPath {
   const about = layout.poses.about;
   const ecl = normalize(about.up);
 
+  // 1. Hero Hold (Manila surface)
   const heroStartPos = surface;
   const heroEndPos = add(surface, [0, 0.008, 0]);
   const heroStartDir = horizonDirection(17, az);
   const heroEndDir = horizonDirection(15, az + 4);
-
   const heroKeys: PoseKey[] = [
     { t: 0, position: heroStartPos, target: add(heroStartPos, heroStartDir), up: Y },
     { t: 1, position: heroEndPos, target: add(heroEndPos, heroEndDir), up: Y },
   ];
 
-  // About Hold: starts framed on Sun + About Plate, drifts monotonically to
-  // `layout.poses.about` where the Skill Constellation also sits clearly in view.
-  const aboutOffset = sub(about.position, sun);
-  const aboutStartPos = add(sun, scale(rotateAround(aboutOffset, ecl, -0.16), 1.1));
-  const aboutMidPos = add(sun, scale(rotateAround(aboutOffset, ecl, -0.07), 1.04));
-  const aboutForwardEnd = normalize(sub(about.target, about.position));
-  const aboutRight = normalize(cross(aboutForwardEnd, ecl));
-  const aboutStartTarget = sub(sun, scale(aboutRight, 10));
-  const aboutMidTarget = sub(sun, scale(aboutRight, 4));
-  const aboutEndUp = orthogonalUp(aboutForwardEnd, ecl);
+  // 2. Earth-orbit About Hold in an orthonormal frame derived from `moonDir`.
+  // Opposite the Moon (`-moonDir`) with clean `+orbitRight` and `+orbitUp` offsets
+  // guarantees the camera-to-Moon sightline clears Earth + atmosphere halo on every date.
+  const orbitUp = orthogonalUp(moonDir, ecl);
+  const orbitRight = normalize(cross(moonDir, orbitUp));
+  const orbitPoint = (back: number, right: number, up: number): Vec3 =>
+    add(add(scale(moonDir, -back), scale(orbitRight, right)), scale(orbitUp, up));
 
+  const aboutOrbitStartPos = orbitPoint(3.15, 1.05, 1.35);
+  const aboutOrbitEndPos = orbitPoint(3.10, 1.18, 1.30);
+
+  const orbitAimTarget = (pos: Vec3): Vec3 => {
+    const toEarth = normalize(scale(pos, -1));
+    const toMoon = normalize(sub(moon, pos));
+    // Aim just slightly past Earth toward the Moon so both sit cleanly framed together.
+    const dir = normalize(add(scale(toEarth, 0.8), scale(toMoon, 0.2)));
+    return add(pos, dir);
+  };
+
+  const aboutOrbitStartTarget = orbitAimTarget(aboutOrbitStartPos);
+  const aboutOrbitEndTarget = orbitAimTarget(aboutOrbitEndPos);
   const aboutKeys: PoseKey[] = [
-    { t: 0, position: aboutStartPos, target: aboutStartTarget, up: ecl },
-    { t: 0.5, position: aboutMidPos, target: aboutMidTarget, up: ecl },
-    { t: 1, position: about.position, target: about.target, up: aboutEndUp },
+    {
+      t: 0,
+      position: aboutOrbitStartPos,
+      target: aboutOrbitStartTarget,
+      up: orthogonalUp(sub(aboutOrbitStartTarget, aboutOrbitStartPos), orbitUp),
+    },
+    {
+      t: 1,
+      position: aboutOrbitEndPos,
+      target: aboutOrbitEndTarget,
+      up: orthogonalUp(sub(aboutOrbitEndTarget, aboutOrbitEndPos), orbitUp),
+    },
   ];
 
-  // Flight 1 keypoints: Manila -> edge of atmosphere -> Earth orbit -> long Moon pass -> Solar System.
-  const orbitDir = turnToward(Y, moonDir, 0.42);
-  const orbitAround = (angle: number, r: number) => scale(rotateAround(orbitDir, ecl, angle), r);
-  const orbit1 = orbitAround(-0.48, 2.05);
-  const orbit2 = orbitAround(0.35, 2.65);
+  // 3. Skill Constellation Hold in the Solar System: drifts gently into exact `layout.poses.about`.
+  const aboutOffset = sub(about.position, sun);
+  const skillsStartPos = add(sun, scale(rotateAround(aboutOffset, ecl, -0.08), 1.04));
+  const skillsMidPos = add(sun, scale(rotateAround(aboutOffset, ecl, -0.04), 1.02));
+  const skillsForwardEnd = normalize(sub(about.target, about.position));
+  const skillsEndUp = orthogonalUp(skillsForwardEnd, ecl);
 
-  // Approach the Moon from its sunlit side so its maria and phase always read clearly.
-  const side = normalize(cross(moonDir, ecl));
-  const sunFromMoon = normalize(sub(sun, moon));
-  const moonApproach = add(
-    moon,
-    scale(normalize(add(scale(sunFromMoon, 0.45), scale(side, 0.89))), 1.18),
-  );
-  const moonClosest = add(
-    moon,
-    scale(normalize(add(scale(sunFromMoon, 0.72), scale(side, 0.69))), 0.76),
-  );
-  const moonExit = add(
-    add(moon, scale(normalize(add(scale(sunFromMoon, 0.92), scale(side, 0.38))), 1.38)),
-    scale(ecl, 0.28),
-  );
-  const pastMoonTarget = scale(moon, 0.48);
-  const outbound = add(scale(sun, 0.35), scale(sub(aboutStartPos, sun), 0.48));
+  const skillsKeys: PoseKey[] = [
+    { t: 0, position: skillsStartPos, target: about.target, up: ecl },
+    { t: 0.5, position: skillsMidPos, target: about.target, up: ecl },
+    { t: 1, position: about.position, target: about.target, up: skillsEndUp },
+  ];
 
   const preparedHero = prepareKeys(heroKeys);
   const preparedAbout = prepareKeys(aboutKeys);
+  const preparedSkills = prepareKeys(skillsKeys);
   const heroEnd = interpolateKeys(preparedHero, 1);
   const aboutStart = interpolateKeys(preparedAbout, 0);
+  const aboutEnd = interpolateKeys(preparedAbout, 1);
+  const skillsStart = interpolateKeys(preparedSkills, 0);
 
-  const flightKeys: PoseKey[] = [
+  // 4. Flight 1 (`flight-home-to-about`): Manila -> edge of atmosphere -> Earth orbit.
+  // Use a spherical arc around Earth so the climb never clips Earth even when `aboutStart` is below Manila's horizon.
+  const atmoPos = add(scale(Y, EARTH_RADIUS + 0.14), scale(homeDir, 0.05));
+  const orbitArcDir = slerpUnit(Y, normalize(aboutStart.position), 0.52);
+  const orbitMidPos = scale(orbitArcDir, 2.25);
+
+  const orbitFlightKeys: PoseKey[] = [
     { t: 0, position: heroEnd.position, target: heroEnd.target, up: heroEnd.up },
     {
-      t: 0.14,
-      position: add(scale(Y, EARTH_RADIUS + 0.14), scale(homeDir, 0.05)),
+      t: 0.3,
+      position: atmoPos,
       target: add(surface, horizonDirection(-27, az + 10)),
       up: Y,
     },
     {
-      t: 0.28,
-      position: orbit1,
+      t: 0.65,
+      position: orbitMidPos,
       target: [0, 0, 0],
-      up: orthogonalUp(scale(orbit1, -1), ecl),
+      up: orthogonalUp(scale(orbitMidPos, -1), orbitUp),
     },
-    {
-      t: 0.39,
-      position: orbit2,
-      target: scale(moonDir, 0.65),
-      up: orthogonalUp(sub(scale(moonDir, 0.65), orbit2), ecl),
-    },
-    { t: 0.5, position: moonApproach, target: moon, up: ecl },
-    { t: 0.56, position: moonClosest, target: moon, up: ecl },
-    { t: 0.64, position: moonExit, target: pastMoonTarget, up: ecl },
-    { t: 0.78, position: outbound, target: sun, up: ecl },
     { t: 1, position: aboutStart.position, target: aboutStart.target, up: aboutStart.up },
   ];
-  const preparedFlight = prepareKeys(flightKeys);
+
+  // 5. Flight 2 (`flight-about-to-skills`): Earth orbit -> close sunlit Moon flyby -> Solar System.
+  // Sweep monotonically past the Moon's sunlit hemisphere along our approach tangent so
+  // every lunar phase (New Moon, Quarter, Full Moon) flies smoothly without gaze reversals.
+  const side = orbitRight;
+  const sunFromMoon = normalize(sub(sun, moon));
+  const leaveOrbit = add(
+    add(scale(moonDir, 1.35), scale(orbitRight, 1.45)),
+    scale(orbitUp, 0.95),
+  );
+  const flybyOut = normalize(add(scale(sunFromMoon, 0.72), scale(side, 0.69)));
+  const rawFlybyTan = normalize(cross(ecl, flybyOut));
+  const approachTravel = normalize(sub(moon, leaveOrbit));
+  const flybyTan =
+    dot(rawFlybyTan, approachTravel) >= 0 ? rawFlybyTan : scale(rawFlybyTan, -1);
+
+  const moonApproach = add(
+    moon,
+    add(scale(flybyOut, 0.92), scale(flybyTan, -0.78)),
+  );
+  const moonClosest = add(moon, scale(flybyOut, 0.76));
+  const moonExit = add(
+    add(moon, add(scale(flybyOut, 0.96), scale(flybyTan, 0.96))),
+    scale(ecl, 0.24),
+  );
+  // Lead the camera's gaze smoothly from the Moon toward the Sun on exit so
+  // both New Moon and Full Moon geometries turn monotonically without a whip.
+  const pastMoonTarget = lerpVec3(moon, sun, 0.14);
+  const outbound = add(scale(sun, 0.35), scale(sub(skillsStart.position, sun), 0.48));
+
+  const moonFlightKeys: PoseKey[] = [
+    { t: 0, position: aboutEnd.position, target: aboutEnd.target, up: aboutEnd.up },
+    { t: 0.16, position: leaveOrbit, target: moon, up: ecl },
+    { t: 0.28, position: moonApproach, target: moon, up: ecl },
+    { t: 0.38, position: moonClosest, target: moon, up: ecl },
+    { t: 0.48, position: moonExit, target: pastMoonTarget, up: ecl },
+    { t: 0.68, position: outbound, target: sun, up: ecl },
+    { t: 1, position: skillsStart.position, target: skillsStart.target, up: skillsStart.up },
+  ];
+
+  const preparedOrbitFlight = prepareKeys(orbitFlightKeys);
+  const preparedMoonFlight = prepareKeys(moonFlightKeys);
 
   const heroHoldPose = (t: number) => interpolateKeys(preparedHero, t);
-  const flightPose = (t: number) => interpolateKeys(preparedFlight, t);
+  const orbitFlightPose = (t: number) => interpolateKeys(preparedOrbitFlight, t);
   const aboutHoldPose = (t: number) => interpolateKeys(preparedAbout, t);
+  const moonToSunFlightPose = (t: number) => interpolateKeys(preparedMoonFlight, t);
+  const skillsHoldPose = (t: number) => interpolateKeys(preparedSkills, t);
 
   const poseAt = (timeline: JourneyTimeline, scrollScreens: number): CameraPose => {
     const sample = sampleTimeline(timeline, scrollScreens);
-    if (isHoldAt(sample, "home")) {
-      return heroHoldPose(sample.t);
-    }
-    if (isEarthToSunFlight(sample)) {
-      return flightPose(sample.t);
-    }
-    if (isHoldAt(sample, "about")) {
-      return aboutHoldPose(sample.t);
-    }
-    return aboutHoldPose(1);
+    if (isHoldAt(sample, "home")) return heroHoldPose(sample.t);
+    if (isHomeToAboutFlight(sample)) return orbitFlightPose(sample.t);
+    if (isAboutHold(sample)) return aboutHoldPose(sample.t);
+    if (isAboutToSkillsFlight(sample)) return moonToSunFlightPose(sample.t);
+    if (isSkillsHold(sample)) return skillsHoldPose(sample.t);
+    return skillsHoldPose(1);
   };
 
-  return { heroHoldPose, flightPose, aboutHoldPose, poseAt };
+  return {
+    heroHoldPose,
+    orbitFlightPose,
+    aboutHoldPose,
+    moonToSunFlightPose,
+    skillsHoldPose,
+    poseAt,
+  };
 }
 
 /**
- * Visibility weights (`0..1`) of scene parts across the Hero -> About stretch.
- * At the end of the About Hold, weights match `VISIBILITY.about` in `fade.tsx`.
+ * Visibility weights (`0..1`) of scene parts across the anchored stretch
+ * (`hold-home` -> `flight-home-to-about` -> `hold-about` -> `flight-about-to-skills` -> `hold-skills`).
+ * During `hold-skills`, weights match `VISIBILITY.about` in `fade.tsx`.
  */
 export function earthToSunVisibility(
   part: ScenePart,
@@ -379,32 +501,63 @@ export function earthToSunVisibility(
     }
   }
 
-  if (isEarthToSunFlight(sample)) {
+  if (isHomeToAboutFlight(sample)) {
     switch (part) {
       case "stars":
-        return piecewiseStops(t, [[0, 1], [0.85, 0.72], [1, 0.55]]);
+        return piecewiseStops(t, [[0, 1], [1, 0.85]]);
       case "homeSky":
-        return piecewiseStops(t, [[0, 1], [0.06, 0.6], [0.14, 0]]);
+        return piecewiseStops(t, [[0, 1], [0.1, 0.6], [0.24, 0]]);
       case "earthGlobe":
-        return piecewiseStops(t, [[0.01, 0], [0.08, 1], [0.82, 1], [0.92, 0]]);
+        return piecewiseStops(t, [[0.02, 0], [0.18, 1], [1, 1]]);
       case "earthHalo":
-        return piecewiseStops(t, [[0.02, 0], [0.08, 0.85], [0.14, 1], [0.82, 1], [0.92, 0]]);
+        return piecewiseStops(t, [[0.04, 0], [0.22, 1], [1, 1]]);
       case "manilaMarker":
-        return piecewiseStops(t, [[0.08, 0], [0.15, 1], [0.42, 1], [0.5, 0]]);
+        return piecewiseStops(t, [[0.14, 0], [0.28, 1], [1, 1]]);
       case "moon":
-        return piecewiseStops(t, [[0.14, 0], [0.24, 1], [0.84, 1], [0.94, 0]]);
-      case "solarSystem":
-        return piecewiseStops(t, [[0.66, 0], [0.78, 0.65], [0.92, 1]]);
-      case "skillConstellation":
-        return piecewiseStops(t, [[0.86, 0], [0.98, 1]]);
-      case "nearbyStars":
-        return piecewiseStops(t, [[0.9, 0], [1, 0.15]]);
+        return piecewiseStops(t, [[0.24, 0], [0.46, 1], [1, 1]]);
       default:
         return 0;
     }
   }
 
-  if (isHoldAt(sample, "about")) {
+  if (isAboutHold(sample)) {
+    switch (part) {
+      case "stars":
+        return 0.85;
+      case "earthGlobe":
+      case "earthHalo":
+      case "manilaMarker":
+      case "moon":
+        return 1;
+      default:
+        return 0;
+    }
+  }
+
+  if (isAboutToSkillsFlight(sample)) {
+    switch (part) {
+      case "stars":
+        return piecewiseStops(t, [[0, 0.85], [0.58, 0.72], [1, 0.55]]);
+      case "earthGlobe":
+        return piecewiseStops(t, [[0, 1], [0.62, 1], [0.78, 0]]);
+      case "earthHalo":
+        return piecewiseStops(t, [[0, 1], [0.62, 1], [0.78, 0]]);
+      case "manilaMarker":
+        return piecewiseStops(t, [[0, 1], [0.12, 1], [0.26, 0]]);
+      case "moon":
+        return piecewiseStops(t, [[0, 1], [0.66, 1], [0.82, 0]]);
+      case "solarSystem":
+        return piecewiseStops(t, [[0.52, 0], [0.72, 0.72], [0.88, 1]]);
+      case "skillConstellation":
+        return piecewiseStops(t, [[0.76, 0], [0.96, 1]]);
+      case "nearbyStars":
+        return piecewiseStops(t, [[0.84, 0], [1, 0.15]]);
+      default:
+        return 0;
+    }
+  }
+
+  if (isSkillsHold(sample)) {
     switch (part) {
       case "stars":
         return 0.55;

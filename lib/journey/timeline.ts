@@ -5,7 +5,9 @@ import type { WaypointId } from "./waypoints";
 export const TIMELINE_LENGTHS = {
   /** A Hold at a Waypoint or item: about 1 screen. */
   hold: 1,
-  /** Each of the four long Flights between major regions: 2 to 3 screens. */
+  /** The initial climb from Manila ground into Earth orbit. */
+  orbitFlight: 1.5,
+  /** Each long Flight between major regions (Earth orbit -> Solar System, Sun -> stars, etc.). */
   longFlight: 2.5,
   /** A short Flight between two Projects or two Astrophotos: about 0.5 screens. */
   shortFlight: 0.5,
@@ -40,10 +42,14 @@ export interface JourneyTimeline {
   spans: readonly TimelineSpan[];
   /** Total scroll travel in screen heights. Page height is `totalScreens + 1` screens. */
   totalScreens: number;
-  /** Finds the Hold span for a Waypoint (and optional item index). */
+  /** Finds the primary Hold span for a Waypoint (and optional item index). */
   holdOf: (waypoint: WaypointId, itemIndex?: number) => HoldSpan | undefined;
-  /** Finds the long Flight leaving a Waypoint to another Waypoint. */
+  /** Finds a Hold span by its explicit id (such as `"hold-skills"`). */
+  holdById: (id: string) => HoldSpan | undefined;
+  /** Finds a Flight span leaving a Waypoint to another Waypoint. */
   flightBetween: (from: WaypointId, to: WaypointId) => FlightSpan | undefined;
+  /** Finds a Flight span by its explicit id (such as `"flight-about-to-skills"`). */
+  flightById: (id: string) => FlightSpan | undefined;
 }
 
 export interface TimelineCounts {
@@ -59,13 +65,13 @@ export function buildTimeline({ projectCount, astrophotoCount }: TimelineCounts)
   const spans: TimelineSpan[] = [];
   let cursor = 0;
 
-  const pushHold = (waypoint: WaypointId, itemIndex?: number) => {
+  const pushHold = (waypoint: WaypointId, itemIndex?: number, explicitId?: string) => {
     const start = cursor;
     const length = TIMELINE_LENGTHS.hold;
     cursor += length;
     spans.push({
       kind: "hold",
-      id: itemIndex === undefined ? `hold-${waypoint}` : `hold-${waypoint}-${itemIndex}`,
+      id: explicitId ?? (itemIndex === undefined ? `hold-${waypoint}` : `hold-${waypoint}-${itemIndex}`),
       waypoint,
       ...(itemIndex === undefined ? {} : { itemIndex }),
       start,
@@ -80,6 +86,7 @@ export function buildTimeline({ projectCount, astrophotoCount }: TimelineCounts)
     length: number,
     fromItemIndex?: number,
     toItemIndex?: number,
+    explicitId?: string,
   ) => {
     const start = cursor;
     cursor += length;
@@ -89,7 +96,7 @@ export function buildTimeline({ projectCount, astrophotoCount }: TimelineCounts)
         : `${from}-to-${to}`;
     spans.push({
       kind: "flight",
-      id: `flight-${suffix}`,
+      id: explicitId ?? `flight-${suffix}`,
       from,
       to,
       ...(fromItemIndex === undefined ? {} : { fromItemIndex }),
@@ -100,12 +107,15 @@ export function buildTimeline({ projectCount, astrophotoCount }: TimelineCounts)
     });
   };
 
-  // 1. Hero Hold -> Flight 1 (Earth to Solar System) -> About Hold
+  // 1. Hero Hold (Manila) -> Earth-orbit climb -> About Hold (Earth orbit)
+  //    -> Moon flyby to Solar System -> Skill Constellation Hold (Solar System)
   pushHold("home");
-  pushFlight("home", "about", TIMELINE_LENGTHS.longFlight);
+  pushFlight("home", "about", TIMELINE_LENGTHS.orbitFlight);
   pushHold("about");
+  pushFlight("about", "about", TIMELINE_LENGTHS.longFlight, undefined, undefined, "flight-about-to-skills");
+  pushHold("about", undefined, "hold-skills");
 
-  // 2. Flight 2 (Sun to nearby stars) -> Project Holds & short Flights
+  // 2. Flight to nearby stars -> Project Holds & short Flights
   const projects = Math.max(projectCount, 1);
   pushFlight("about", "projects", TIMELINE_LENGTHS.longFlight);
   for (let i = 0; i < projects; i++) {
@@ -138,10 +148,12 @@ export function buildTimeline({ projectCount, astrophotoCount }: TimelineCounts)
           s.waypoint === waypoint &&
           (itemIndex === undefined ? s.itemIndex === undefined || s.itemIndex === 0 : s.itemIndex === itemIndex),
       ),
+    holdById: (id) => spans.find((s): s is HoldSpan => s.kind === "hold" && s.id === id),
     flightBetween: (from, to) =>
       spans.find(
         (s): s is FlightSpan => s.kind === "flight" && s.from === from && s.to === to,
       ),
+    flightById: (id) => spans.find((s): s is FlightSpan => s.kind === "flight" && s.id === id),
   };
 }
 
@@ -153,14 +165,36 @@ export interface TimelineSample {
   scrollScreens: number;
 }
 
-/** True when `sample` is inside the Hold for `waypoint`. */
+/** True when `sample` is inside the primary Hold for `waypoint` (excludes `hold-skills`). */
 export function isHoldAt(sample: TimelineSample, waypoint: WaypointId): boolean {
-  return sample.span.kind === "hold" && sample.span.waypoint === waypoint;
+  if (sample.span.kind !== "hold" || sample.span.waypoint !== waypoint) return false;
+  if (waypoint === "about") return sample.span.id === "hold-about";
+  return true;
 }
 
-/** True when `sample` is inside the first long Flight (`home -> about`). */
+/** True when `sample` is inside the Earth-orbit About Hold (`hold-about`). */
+export function isAboutHold(sample: TimelineSample): boolean {
+  return sample.span.kind === "hold" && sample.span.id === "hold-about";
+}
+
+/** True when `sample` is inside the Solar System Skill Constellation Hold (`hold-skills`). */
+export function isSkillsHold(sample: TimelineSample): boolean {
+  return sample.span.kind === "hold" && sample.span.id === "hold-skills";
+}
+
+/** True when `sample` is inside the Manila-to-Earth-orbit Flight (`flight-home-to-about`). */
+export function isHomeToAboutFlight(sample: TimelineSample): boolean {
+  return sample.span.kind === "flight" && sample.span.id === "flight-home-to-about";
+}
+
+/** True when `sample` is inside the Earth-orbit-to-Solar-System Moon-flyby Flight (`flight-about-to-skills`). */
+export function isAboutToSkillsFlight(sample: TimelineSample): boolean {
+  return sample.span.kind === "flight" && sample.span.id === "flight-about-to-skills";
+}
+
+/** True when `sample` is inside either Flight of the anchored Earth-to-Solar-System stretch. */
 export function isEarthToSunFlight(sample: TimelineSample): boolean {
-  return sample.span.kind === "flight" && sample.span.from === "home" && sample.span.to === "about";
+  return isHomeToAboutFlight(sample) || isAboutToSkillsFlight(sample);
 }
 
 /** Evaluates which Hold or Flight is active at a scroll position in screen heights. */
@@ -178,6 +212,8 @@ export function sampleTimeline(timeline: JourneyTimeline, scrollScreens: number)
   return { span: spans[0], t: 0, scrollScreens: 0 };
 }
 
+/** High Earth orbit altitude for the About Hold, in kilometers. */
+export const EARTH_ORBIT_DISTANCE_KM = 36_000;
 /** 1 AU in kilometers (exact IAU 2012 definition). */
 export const SUN_DISTANCE_KM = AU_KM;
 /** Average Earth–Moon distance in kilometers. */
@@ -205,36 +241,55 @@ export function piecewiseStops(x: number, table: readonly (readonly [number, num
   return table[table.length - 1][1];
 }
 
-/**
- * Real distance from Earth in km during the first long Flight (`home -> about`),
- * log-interpolated between real astronomical stops so `t = 0` is 0 km and
- * `t = 1` is the distance to the Sun (8.3 light-minutes).
- */
-export function flightDistanceKm(
-  t: number,
-  options?: { moonDistanceKm?: number; sunDistanceKm?: number },
-): number {
+function logInterpolate(t: number, stops: readonly (readonly [number, number])[]): number {
   const clamped = Math.min(Math.max(t, 0), 1);
-  if (clamped <= 0) return 0;
-  const moonKm = options?.moonDistanceKm ?? MEAN_MOON_DISTANCE_KM;
-  const sunKm = options?.sunDistanceKm ?? SUN_DISTANCE_KM;
-  if (clamped >= 1) return sunKm;
-
-  const stops: readonly (readonly [number, number])[] = [
-    [0, 0.5],
-    [0.05, 10],
-    [0.14, 120],
-    [0.28, 36_000],
-    [0.55, moonKm],
-    [0.7, moonKm * 1.6],
-    [0.85, 15_000_000],
-    [1, sunKm],
-  ];
   const logKm = piecewiseStops(
     clamped,
     stops.map(([x, km]) => [x, Math.log10(km)] as const),
   );
   return 10 ** logKm;
+}
+
+/**
+ * Real distance from Earth in km during either anchored Flight:
+ * - `flight-home-to-about`: `0 km -> 36,000 km` (through 120 km edge of atmosphere)
+ * - `flight-about-to-skills`: `36,000 km -> live moonDistanceKm -> live sunDistanceKm`
+ * Returns `null` during Holds and other Flights.
+ */
+export function flightDistanceKm(
+  sample: TimelineSample,
+  options?: { moonDistanceKm?: number; sunDistanceKm?: number },
+): number | null {
+  const clamped = Math.min(Math.max(sample.t, 0), 1);
+
+  if (isHomeToAboutFlight(sample)) {
+    if (clamped <= 0) return 0;
+    if (clamped >= 1) return EARTH_ORBIT_DISTANCE_KM;
+    return logInterpolate(clamped, [
+      [0, 0.5],
+      [0.14, 12],
+      [0.45, 120],
+      [0.72, 3_600],
+      [1, EARTH_ORBIT_DISTANCE_KM],
+    ]);
+  }
+
+  if (isAboutToSkillsFlight(sample)) {
+    const moonKm = options?.moonDistanceKm ?? MEAN_MOON_DISTANCE_KM;
+    const sunKm = options?.sunDistanceKm ?? SUN_DISTANCE_KM;
+    if (clamped <= 0) return EARTH_ORBIT_DISTANCE_KM;
+    if (clamped >= 1) return sunKm;
+    return logInterpolate(clamped, [
+      [0, EARTH_ORBIT_DISTANCE_KM],
+      [0.22, 160_000],
+      [0.38, moonKm],
+      [0.54, moonKm * 2.2],
+      [0.76, 18_000_000],
+      [1, sunKm],
+    ]);
+  }
+
+  return null;
 }
 
 /** Formats a distance in km as "0 km", "384,400 km", "1.3 light-seconds", or "8.3 light-minutes". */
@@ -260,45 +315,67 @@ export function flightCaptionAt(
   sample: TimelineSample,
   options?: { moonDistanceKm?: number; sunDistanceKm?: number },
 ): FlightCaption | null {
-  if (!isEarthToSunFlight(sample)) return null;
-
-  const moonKm = options?.moonDistanceKm ?? MEAN_MOON_DISTANCE_KM;
-  const sunKm = options?.sunDistanceKm ?? SUN_DISTANCE_KM;
-  const moonLightSeconds = (moonKm / KM_PER_LIGHT_SECOND).toFixed(1);
-  const sunLightMinutes = (sunKm / KM_PER_LIGHT_SECOND / 60).toFixed(1);
-
-  const captions: readonly {
-    range: readonly [number, number, number, number];
-    title: string;
-    detail: string;
-  }[] = [
-    {
-      range: [0.06, 0.1, 0.17, 0.21],
-      title: "Above the atmosphere",
-      detail: "120 km",
-    },
-    {
-      range: [0.23, 0.27, 0.34, 0.38],
-      title: "Earth, from high orbit",
-      detail: "36,000 km",
-    },
-    {
-      range: [0.44, 0.48, 0.62, 0.67],
-      title: "The Moon",
-      detail: `${moonLightSeconds} light-seconds`,
-    },
-    {
-      range: [0.73, 0.78, 0.88, 0.94],
-      title: "The Solar System",
-      detail: `${sunLightMinutes} light-minutes to the Sun`,
-    },
-  ];
-
-  for (const caption of captions) {
-    const opacity = window4(sample.t, ...caption.range);
-    if (opacity > 0.005) {
-      return { title: caption.title, detail: caption.detail, opacity };
+  if (isHomeToAboutFlight(sample)) {
+    const captions: readonly {
+      range: readonly [number, number, number, number];
+      title: string;
+      detail: string;
+    }[] = [
+      {
+        range: [0.08, 0.16, 0.32, 0.40],
+        title: "Leaving Manila",
+        detail: "",
+      },
+      {
+        range: [0.44, 0.52, 0.70, 0.78],
+        title: "Above the atmosphere",
+        detail: "120 km",
+      },
+    ];
+    for (const caption of captions) {
+      const opacity = window4(sample.t, ...caption.range);
+      if (opacity > 0.005) {
+        return { title: caption.title, detail: caption.detail, opacity };
+      }
     }
+    return null;
   }
+
+  if (isAboutToSkillsFlight(sample)) {
+    const moonKm = options?.moonDistanceKm ?? MEAN_MOON_DISTANCE_KM;
+    const sunKm = options?.sunDistanceKm ?? SUN_DISTANCE_KM;
+    const moonLightSeconds = (moonKm / KM_PER_LIGHT_SECOND).toFixed(1);
+    const sunLightMinutes = (sunKm / KM_PER_LIGHT_SECOND / 60).toFixed(1);
+
+    const captions: readonly {
+      range: readonly [number, number, number, number];
+      title: string;
+      detail: string;
+    }[] = [
+      {
+        range: [0.22, 0.28, 0.44, 0.50],
+        title: "The Moon",
+        detail: `${moonLightSeconds} light-seconds`,
+      },
+      {
+        range: [0.54, 0.60, 0.68, 0.74],
+        title: "Leaving Earth's orbit",
+        detail: "",
+      },
+      {
+        range: [0.76, 0.82, 0.90, 0.96],
+        title: "The Solar System",
+        detail: `${sunLightMinutes} light-minutes to the Sun`,
+      },
+    ];
+    for (const caption of captions) {
+      const opacity = window4(sample.t, ...caption.range);
+      if (opacity > 0.005) {
+        return { title: caption.title, detail: caption.detail, opacity };
+      }
+    }
+    return null;
+  }
+
   return null;
 }
