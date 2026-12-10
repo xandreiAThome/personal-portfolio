@@ -6,7 +6,7 @@ import { Badge } from "@/components/atoms/badge";
 
 interface ProjectCardProps {
   title: string;
-  description: string;
+  summary: string;
   image: string;
   tags: string[];
   link?: string;
@@ -16,7 +16,7 @@ interface ProjectCardProps {
 
 export function ProjectCard({
   title,
-  description,
+  summary,
   image,
   tags,
   link,
@@ -71,7 +71,7 @@ export function ProjectCard({
           </H3>
         </div>
         <Paragraph className="text-foreground/70 mb-8 text-sm leading-relaxed line-clamp-4">
-          {description}
+          {summary}
         </Paragraph>
 
         {/* Tags */}

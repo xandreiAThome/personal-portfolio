@@ -3,13 +3,15 @@
 import type React from "react";
 import { CiLinkedin } from "react-icons/ci";
 import { motion } from "motion/react";
+import { REVEAL_TRANSITION } from "@/lib/motion";
 import { Starfield } from "@/components/atoms/starfield";
 import { H2 } from "@/components/atoms/heading";
-import { Paragraph } from "@/components/atoms/text";
-import { useState, useEffect, useRef } from "react";
+import { Markdown } from "@/components/atoms/markdown";
+import { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import { FaGithub } from "react-icons/fa";
 import { MdOutlineEmail } from "react-icons/md";
-import socialLinksData from "@/data/social-links.json";
+import type { Section } from "@/lib/content";
+import type { SocialIcon } from "@/lib/content/social-icons";
 
 type TurnstileAPI = {
   render: (container: HTMLElement, options: { sitekey: string }) => string;
@@ -23,14 +25,35 @@ declare global {
   }
 }
 
-const iconMap: Record<string, React.ReactNode> = {
+const iconMap: Record<SocialIcon, React.ReactNode> = {
   FaGithub: <FaGithub />,
   CiLinkedin: <CiLinkedin />,
   MdOutlineEmail: <MdOutlineEmail />,
 };
 
-export function ContactSection() {
-  const [mounted, setMounted] = useState(false);
+function subscribeToClock(onTick: () => void) {
+  const timer = setInterval(onTick, 1000);
+  return () => clearInterval(timer);
+}
+
+const getClockSeconds = () => Math.floor(Date.now() / 1000);
+const getServerClockSeconds = () => null;
+
+function formatManilaTime(seconds: number) {
+  return new Date(seconds * 1000).toLocaleString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+    timeZone: "Asia/Manila",
+  });
+}
+
+interface ContactSectionProps {
+  contact: Section<"contact">;
+}
+
+export function ContactSection({ contact }: ContactSectionProps) {
   const [formState, setFormState] = useState({
     name: "",
     email: "",
@@ -38,14 +61,12 @@ export function ContactSection() {
     website: "", // honeypot
   });
 
-  const [currentTime, setCurrentTime] = useState(new Date());
-  useEffect(() => {
-    setMounted(true);
-    const timer = setInterval(() => {
-      setCurrentTime(new Date());
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
+  // null on the server and during hydration, so the clock renders only on the client
+  const clockSeconds = useSyncExternalStore(
+    subscribeToClock,
+    getClockSeconds,
+    getServerClockSeconds,
+  );
 
   const [status, setStatus] = useState<
     "idle" | "sending" | "success" | "error"
@@ -149,7 +170,7 @@ export function ContactSection() {
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-100px" }}
-          transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1] }}
+          transition={REVEAL_TRANSITION}
         >
           <div className="flex items-center gap-2 mb-4">
             <span className="text-secondary-text tracking-widest text-[10px] uppercase font-mono">
@@ -158,12 +179,12 @@ export function ContactSection() {
             <div className="w-8 h-px bg-white/10" />
           </div>
           <H2 className="mb-6 text-4xl md:text-5xl tracking-tighter">
-            Let&apos;s Connect
+            {contact.heading}
           </H2>
-          <Paragraph className="mb-16 text-lg md:text-xl text-foreground/60 max-w-2xl leading-relaxed">
-            Interested in collaborating or want to discuss your next cosmic
-            project? Feel free to reach out via the form or social links.
-          </Paragraph>
+          <Markdown
+            html={contact.body}
+            className="mb-16 text-lg md:text-xl text-foreground/60 max-w-2xl leading-relaxed tracking-tight"
+          />
         </motion.div>
 
         <div className="grid md:grid-cols-[1.5fr_1fr] gap-12 md:gap-20">
@@ -172,7 +193,7 @@ export function ContactSection() {
             initial={{ opacity: 0, x: -15 }}
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true, margin: "-100px" }}
-            transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1], delay: 0.2 }}
+            transition={{ ...REVEAL_TRANSITION, delay: 0.2 }}
             onSubmit={handleSubmit}
             className="space-y-6"
           >
@@ -280,14 +301,14 @@ export function ContactSection() {
             initial={{ opacity: 0, x: 15 }}
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true, margin: "-100px" }}
-            transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1], delay: 0.4 }}
+            transition={{ ...REVEAL_TRANSITION, delay: 0.4 }}
             className="space-y-8"
           >
             <h3 className="text-xs font-mono uppercase tracking-[0.2em] text-foreground/40">
               Orbital Links
             </h3>
             <div className="flex flex-col gap-4">
-              {socialLinksData.map((link) => {
+              {contact.socialLinks.map((link) => {
                 const isMail = link.url.startsWith("mailto:");
                 return (
                   <a
@@ -316,13 +337,9 @@ export function ContactSection() {
               <p className="sm:text-lg text-base text-foreground/40 font-mono leading-loose">
                 LOC: MANILA, PH <br />
                 TIME:{" "}
-                {mounted ? currentTime.toLocaleString("en-US", {
-                  hour: "numeric",
-                  minute: "2-digit",
-                  second: "2-digit",
-                  hour12: true,
-                  timeZone: "Asia/Manila",
-                }) : "--:--:--"}{" "}
+                {clockSeconds !== null
+                  ? formatManilaTime(clockSeconds)
+                  : "--:--:--"}{" "}
                 PHT
               </p>
             </div>

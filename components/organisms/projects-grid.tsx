@@ -1,12 +1,19 @@
 "use client";
 
 import { motion } from "motion/react";
+import { REVEAL_TRANSITION } from "@/lib/motion";
 import type { Variants } from "motion/react";
 import { ProjectCard } from "@/components/molecules/project-card";
 import { H2 } from "@/components/atoms/heading";
-import projects from "@/data/projects.json";
+import { Markdown } from "@/components/atoms/markdown";
+import type { Project, Section } from "@/lib/content";
 
-export function ProjectsGrid() {
+interface ProjectsGridProps {
+  section: Section<"projects">;
+  projects: Project[];
+}
+
+export function ProjectsGrid({ section, projects }: ProjectsGridProps) {
   const containerVariants = {
     hidden: { opacity: 0 },
     visible: {
@@ -22,10 +29,7 @@ export function ProjectsGrid() {
     visible: {
       opacity: 1,
       y: 0,
-      transition: {
-        duration: 0.8,
-        ease: [0.25, 1, 0.5, 1],
-      },
+      transition: REVEAL_TRANSITION,
     },
   } satisfies Variants;
 
@@ -36,7 +40,7 @@ export function ProjectsGrid() {
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-100px" }}
-          transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1] }}
+          transition={REVEAL_TRANSITION}
           className="mb-24 text-center"
         >
           <div className="flex flex-col items-center gap-4 mb-8">
@@ -47,15 +51,13 @@ export function ProjectsGrid() {
               <div className="w-12 h-px bg-primary/30" />
             </div>
             <H2 className="text-5xl md:text-8xl tracking-tighter font-black">
-              Featured Projects
+              {section.heading}
             </H2>
           </div>
-          <p className="text-foreground/70 text-xl md:text-2xl tracking-tight max-w-3xl mx-auto font-medium leading-relaxed">
-            A curated selection of work spanning{" "}
-            <span className="text-primary-text">design</span>,{" "}
-            <span className="text-secondary-text">development</span>, and innovation
-            in the digital cosmos.
-          </p>
+          <Markdown
+            html={section.body}
+            className="text-foreground/70 text-xl md:text-2xl tracking-tight max-w-3xl mx-auto font-medium leading-relaxed"
+          />
         </motion.div>
 
         <motion.div
@@ -66,14 +68,14 @@ export function ProjectsGrid() {
           className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10 md:gap-14"
         >
           {projects.map((project) => (
-            <motion.div key={project.id} variants={itemVariants}>
+            <motion.div key={project.slug} variants={itemVariants}>
               <ProjectCard
                 title={project.title}
-                description={project.description}
+                summary={project.summary}
                 image={project.image}
                 tags={project.tags}
                 link={project.link}
-                isPrivate={project.isPrivate}
+                isPrivate={project.private}
               />
             </motion.div>
           ))}
