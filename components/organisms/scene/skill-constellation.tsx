@@ -5,13 +5,11 @@ import { useFrame } from "@react-three/fiber";
 import { Vector3 } from "three";
 import type { SceneLayout } from "@/lib/sky/layout";
 import { skillConstellation } from "@/lib/sky/skill-constellation";
-import { add, scale } from "@/lib/sky/vector";
-import type { Vec3 } from "@/lib/sky/coordinates";
-import { FadeGroup, type Visibility } from "./fade";
-import type { SceneLabel } from "./labels";
-import { StarPoints } from "./star-points";
+import { add, scale, type Vec3 } from "@/lib/sky/vector";
+import { FadeGroup } from "./fade";
+import { canvasPixels, type SceneLabel } from "./labels";
+import { StarPoints, starPointData } from "./star-points";
 
-const VISIBILITY: Visibility = { about: 1 };
 /** Half the width of the constellation, in scene units. */
 const HALF_WIDTH = 75;
 /** How close the pointer must be to a star to show its name, in CSS pixels. */
@@ -68,13 +66,15 @@ interface SkillConstellationProps {
  */
 export function SkillConstellation({ constellation, hoverable, onHover }: SkillConstellationProps) {
   const { stars, lines } = constellation;
-  const { positions, colors, sizes, linePositions } = useMemo(
+  const { points, linePositions } = useMemo(
     () => ({
-      positions: new Float32Array(stars.flatMap((s) => s.position)),
-      colors: new Float32Array(
-        stars.flatMap(({ brightness: b }) => [1.5 * b, 1.35 * b, 2.2 * b]),
+      points: starPointData(
+        stars.map(({ position, brightness: b }) => ({
+          position,
+          color: [1.5 * b, 1.35 * b, 2.2 * b],
+          size: 7 + 6 * b,
+        })),
       ),
-      sizes: new Float32Array(stars.map(({ brightness }) => 7 + 6 * brightness)),
       linePositions: new Float32Array(
         lines.flatMap(([a, b]) => [...stars[a].position, ...stars[b].position]),
       ),
@@ -85,14 +85,14 @@ export function SkillConstellation({ constellation, hoverable, onHover }: SkillC
   useHoveredStar(stars, hoverable, onHover);
 
   return (
-    <FadeGroup visibility={VISIBILITY}>
+    <FadeGroup part="skillConstellation">
       <lineSegments>
         <bufferGeometry>
           <bufferAttribute attach="attributes-position" args={[linePositions, 3]} />
         </bufferGeometry>
         <lineBasicMaterial color={[0.7, 0.6, 1.4]} transparent opacity={0.45} depthWrite={false} />
       </lineSegments>
-      <StarPoints positions={positions} colors={colors} sizes={sizes} />
+      <StarPoints points={points} />
     </FadeGroup>
   );
 }
@@ -131,9 +131,12 @@ function useHoveredStar(
       stars.forEach(({ position }, index) => {
         const point = projected.current.set(...position).project(camera);
         if (point.z > 1) return; // Behind the camera.
-        const x = ((point.x + 1) / 2) * size.width + size.left;
-        const y = ((1 - point.y) / 2) * size.height + size.top;
-        const distance = Math.hypot(x - pointer.current!.x, y - pointer.current!.y);
+        const { x, y } = canvasPixels(point, size);
+        // The pointer is in window pixels.
+        const distance = Math.hypot(
+          x + size.left - pointer.current!.x,
+          y + size.top - pointer.current!.y,
+        );
         if (distance < best) {
           best = distance;
           nearest = index;

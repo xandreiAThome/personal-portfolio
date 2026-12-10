@@ -5,11 +5,9 @@ import { Matrix4, Vector3 } from "three";
 import { seededRandom } from "@/lib/random";
 import { SCALE, type SceneLayout } from "@/lib/sky/layout";
 import { cross } from "@/lib/sky/vector";
-import { FadeGroup, type Visibility } from "./fade";
+import { FadeGroup } from "./fade";
 import type { SceneLabel } from "./labels";
-import { StarPoints } from "./star-points";
-
-const VISIBILITY: Visibility = { contact: 1, astrophotos: 0.1 };
+import { StarPoints, starPointData, type StarPoint } from "./star-points";
 
 const LY = SCALE.galaxyPerLightYear;
 const DISK_RADIUS = 50_000 * LY;
@@ -29,16 +27,17 @@ const ARMS = [
   { phase: 0.3 + (3 * Math.PI) / 2, weight: 0.55 },
 ];
 
+/** The label of the Sun in the Milky Way. The Sun is at the scene origin. */
+export const MILKY_WAY_LABELS: SceneLabel[] = [
+  { id: "you-are-here", position: [0, 0, 0], text: "You are here", offset: -22, strong: true },
+];
+
 /**
  * A procedural spiral galaxy, seen from outside, with no image texture. The
  * disk lies in the true galactic plane, and its center is in the true
  * direction of the galactic center (Sagittarius A*), about 26,000
  * light-years from the Sun. A marker shows where the Sun is.
  */
-export const MILKY_WAY_LABELS: SceneLabel[] = [
-  { id: "you-are-here", position: [0, 0, 0], text: "You are here", offset: -22, strong: true },
-];
-
 export function MilkyWay({ layout }: { layout: SceneLayout }) {
   const points = useMemo(() => galaxyPoints(), []);
 
@@ -57,9 +56,9 @@ export function MilkyWay({ layout }: { layout: SceneLayout }) {
   }, [layout]);
 
   return (
-    <FadeGroup visibility={VISIBILITY}>
+    <FadeGroup part="milkyWay">
       <group matrix={matrix} matrixAutoUpdate={false}>
-        <StarPoints {...points} worldSized />
+        <StarPoints points={points} worldSized />
       </group>
       <YouAreHere />
     </FadeGroup>
@@ -69,14 +68,10 @@ export function MilkyWay({ layout }: { layout: SceneLayout }) {
 /** The Sun, in the galaxy. */
 function YouAreHere() {
   const marker = useMemo(
-    () => ({
-      positions: new Float32Array([0, 0, 0]),
-      colors: new Float32Array([3, 2.4, 1.2]),
-      sizes: new Float32Array([16]),
-    }),
+    () => starPointData([{ position: [0, 0, 0], color: [3, 2.4, 1.2], size: 16 }]),
     [],
   );
-  return <StarPoints {...marker} />;
+  return <StarPoints points={marker} />;
 }
 
 /** A normal random number, by the Box-Muller method. */
@@ -86,9 +81,7 @@ function gaussian(random: () => number) {
 
 function galaxyPoints() {
   const random = seededRandom(7);
-  const positions = new Float32Array(POINTS * 3);
-  const colors = new Float32Array(POINTS * 3);
-  const sizes = new Float32Array(POINTS);
+  const points: StarPoint[] = [];
 
   for (let i = 0; i < POINTS; i++) {
     const kind = random();
@@ -132,9 +125,7 @@ function galaxyPoints() {
       size = 70 + random() * 60;
     }
 
-    positions.set([x, y, z], i * 3);
-    colors.set(color, i * 3);
-    sizes[i] = size;
+    points.push({ position: [x, y, z], color, size });
   }
-  return { positions, colors, sizes };
+  return starPointData(points);
 }

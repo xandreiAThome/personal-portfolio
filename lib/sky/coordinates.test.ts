@@ -19,6 +19,26 @@ describe("manilaHorizon", () => {
     }
   });
 
+  it("puts Polaris 14.6° above the horizon on average over a day, the latitude of Manila", () => {
+    const start = Date.parse("2026-12-10T00:00:00Z");
+    const altitudes = Array.from({ length: 144 }, (_, i) =>
+      manilaHorizon(POLARIS, new Date(start + i * 600_000)).altitude,
+    );
+    const mean = altitudes.reduce((sum, altitude) => sum + altitude, 0) / altitudes.length;
+
+    expect(Math.abs(mean - 14.6)).toBeLessThan(0.1);
+  });
+
+  it("lifts a star near the horizon by atmospheric refraction, as a planetarium app does", () => {
+    // Sirius rises at 19:45 Manila time on 10 December 2026. Its geometric
+    // altitude is 0.34°. Normal refraction (Saemundsson's formula, which
+    // astronomy-engine and Stellarium use) lifts it by 0.44° to 0.78°.
+    const { altitude, azimuth } = manilaHorizon(SIRIUS, new Date("2026-12-10T11:45:00Z"));
+
+    expect(Math.abs(altitude - 0.78)).toBeLessThan(0.03);
+    expect(Math.abs(azimuthDifference(azimuth, 107.41))).toBeLessThan(0.05);
+  });
+
   it("puts Sirius at altitude 30.46° and azimuth 119.90° at 22:00 Manila time on 10 December 2026", () => {
     // Reference values from Meeus, "Astronomical Algorithms": rigorous
     // precession (chapter 21) and mean sidereal time (chapter 12).

@@ -3,6 +3,7 @@
 import { useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { AdditiveBlending, PerspectiveCamera, type Points, type ShaderMaterial } from "three";
+import type { Vec3 } from "@/lib/sky/vector";
 
 const vertexShader = /* glsl */ `
   attribute float size;
@@ -35,12 +36,38 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
-interface StarPointsProps {
+/** One point of `StarPoints`. */
+export interface StarPoint {
+  position: Vec3;
+  /** Linear RGB. Values above 1 glow under the bloom. */
+  color: Vec3;
+  /** In CSS pixels, or in scene units if `worldSized`. */
+  size: number;
+}
+
+/** The vertex buffers of `StarPoints`: three numbers per point for positions and colors, one for sizes. */
+export interface StarPointData {
   positions: Float32Array;
-  /** Linear RGB for each point. Values above 1 glow under the bloom. */
   colors: Float32Array;
   sizes: Float32Array;
-  /** If true, `sizes` are in scene units. If false, in CSS pixels. */
+}
+
+/** Packs points into the vertex buffers of `StarPoints`. */
+export function starPointData(points: readonly StarPoint[]): StarPointData {
+  const positions = new Float32Array(points.length * 3);
+  const colors = new Float32Array(points.length * 3);
+  const sizes = new Float32Array(points.length);
+  points.forEach(({ position, color, size }, i) => {
+    positions.set(position, i * 3);
+    colors.set(color, i * 3);
+    sizes[i] = size;
+  });
+  return { positions, colors, sizes };
+}
+
+interface StarPointsProps {
+  points: StarPointData;
+  /** If true, the sizes are in scene units. If false, in CSS pixels. */
   worldSized?: boolean;
   renderOrder?: number;
 }
@@ -49,7 +76,8 @@ interface StarPointsProps {
  * Round, glowing points with their own color and size, such as stars. The
  * opacity follows the `opacity` of the material, so `FadeGroup` can fade them.
  */
-export function StarPoints({ positions, colors, sizes, worldSized = false, renderOrder }: StarPointsProps) {
+export function StarPoints({ points: data, worldSized = false, renderOrder }: StarPointsProps) {
+  const { positions, colors, sizes } = data;
   const gl = useThree((state) => state.gl);
   const points = useRef<Points>(null);
   const uniforms = useMemo(

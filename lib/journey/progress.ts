@@ -1,3 +1,5 @@
+import type { Vec3 } from "@/lib/sky/vector";
+
 /**
  * The scroll range where the camera holds at one Waypoint. Between the `end`
  * of one hold range and the `start` of the next, the camera flies to the next
@@ -43,8 +45,6 @@ export function sectionHoldRanges(
     return { start, end };
   });
 }
-
-export type Vec3 = readonly [number, number, number];
 
 /** Where the camera is, the point it looks at, and the direction that is up on the screen. */
 export interface CameraPose {

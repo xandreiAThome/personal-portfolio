@@ -3,11 +3,9 @@
 import { useMemo } from "react";
 import type { PlanetName } from "@/lib/sky/planets";
 import type { SceneLayout, ScenePlanet } from "@/lib/sky/layout";
-import type { Vec3 } from "@/lib/sky/coordinates";
-import { FadeGroup, type Visibility } from "./fade";
+import type { Vec3 } from "@/lib/sky/vector";
+import { FadeGroup } from "./fade";
 import type { SceneLabel } from "./labels";
-
-const VISIBILITY: Visibility = { about: 1, projects: 0.25 };
 
 /** Enlarged radii, in scene units (1 AU is 12 units). See docs/adr/0002. */
 const PLANETS: Record<PlanetName, { radius: number; color: Vec3 }> = {
@@ -30,7 +28,7 @@ const SUN_RADIUS = 2.4;
 export function SolarSystem({ layout }: { layout: SceneLayout }) {
 
   return (
-    <FadeGroup visibility={VISIBILITY}>
+    <FadeGroup part="solarSystem">
       <mesh position={layout.sun.position}>
         <sphereGeometry args={[SUN_RADIUS, 48, 48]} />
         <meshBasicMaterial color={[7, 4.4, 1.6]} toneMapped={false} />

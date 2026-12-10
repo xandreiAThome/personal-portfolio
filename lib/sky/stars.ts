@@ -15,15 +15,15 @@ export interface NearbyStar extends SkyPosition {
 /** The nearest named stars from the HYG database, nearest first. See data/sky/README.md. */
 export const NEARBY_STARS: readonly NearbyStar[] = nearbyStars;
 
-const normalize = (name: string) => name.trim().toLowerCase();
+const normalizeName = (name: string) => name.trim().toLowerCase();
 
 /** Finds a nearby star by name. Case and spaces at the ends do not matter. */
 export function findNearbyStar(
   name: string,
   catalog: readonly NearbyStar[] = NEARBY_STARS,
 ): NearbyStar | undefined {
-  const wanted = normalize(name);
-  return catalog.find((star) => normalize(star.name) === wanted);
+  const wanted = normalizeName(name);
+  return catalog.find((star) => normalizeName(star.name) === wanted);
 }
 
 /**

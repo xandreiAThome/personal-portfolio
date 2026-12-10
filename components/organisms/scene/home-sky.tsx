@@ -5,22 +5,18 @@ import { useFrame } from "@react-three/fiber";
 import { BackSide, type Group } from "three";
 import visibleStars from "@/data/sky/stars.json";
 import constellationLines from "@/data/sky/constellation-lines.json";
-import { horizonDirection, type Vec3 } from "@/lib/sky/coordinates";
+import { horizonDirection } from "@/lib/sky/coordinates";
 import { SCALE, type SceneLayout } from "@/lib/sky/layout";
 import { starBrightness, starColor, starPixelSize } from "@/lib/sky/star-color";
-import { scale } from "@/lib/sky/vector";
-import { FadeGroup, type Visibility } from "./fade";
+import { scale, type Vec3 } from "@/lib/sky/vector";
+import { FadeGroup } from "./fade";
 import type { SceneLabel } from "./labels";
-import { StarPoints } from "./star-points";
+import { StarPoints, starPointData } from "./star-points";
 
 /** One row of data/sky/stars.json. See data/sky/README.md. */
 type StarRow = [ra: number, dec: number, mag: number, ci: number | null, distance: number | null, name: string];
 
 const R = SCALE.skyRadius;
-
-// The stars stay as a far background until the Journey leaves the Milky Way.
-const STARS: Visibility = { home: 1, about: 0.55, projects: 0.55, astrophotos: 0.4 };
-const HOME_ONLY: Visibility = { home: 1 };
 
 /**
  * The real sky above Manila at the moment of the visit: the stars the eye can
@@ -36,10 +32,10 @@ export function HomeSky({ layout }: { layout: SceneLayout }) {
 
   return (
     <group ref={group}>
-      <FadeGroup visibility={STARS}>
+      <FadeGroup part="stars">
         <Stars layout={layout} />
       </FadeGroup>
-      <FadeGroup visibility={HOME_ONLY}>
+      <FadeGroup part="homeSky">
         <ConstellationLines layout={layout} />
         <SolarSystemMarkers layout={layout} />
         <Horizon />
@@ -49,21 +45,19 @@ export function HomeSky({ layout }: { layout: SceneLayout }) {
 }
 
 function Stars({ layout }: { layout: SceneLayout }) {
-  const { positions, colors, sizes } = useMemo(() => {
-    const rows = visibleStars as StarRow[];
-    const positions = new Float32Array(rows.length * 3);
-    const colors = new Float32Array(rows.length * 3);
-    const sizes = new Float32Array(rows.length);
-    rows.forEach(([ra, dec, mag, ci], i) => {
-      positions.set(scale(layout.direction({ ra, dec }), R), i * 3);
-      const brightness = starBrightness(mag);
-      colors.set(starColor(ci).map((c) => c * brightness), i * 3);
-      sizes[i] = starPixelSize(mag);
-    });
-    return { positions, colors, sizes };
-  }, [layout]);
+  const points = useMemo(
+    () =>
+      starPointData(
+        (visibleStars as StarRow[]).map(([ra, dec, mag, ci]) => ({
+          position: scale(layout.skyDirection({ ra, dec }), R),
+          color: scale(starColor(ci), starBrightness(mag)),
+          size: starPixelSize(mag),
+        })),
+      ),
+    [layout],
+  );
 
-  return <StarPoints positions={positions} colors={colors} sizes={sizes} renderOrder={0} />;
+  return <StarPoints points={points} renderOrder={0} />;
 }
 
 function ConstellationLines({ layout }: { layout: SceneLayout }) {
@@ -74,8 +68,8 @@ function ConstellationLines({ layout }: { layout: SceneLayout }) {
         for (let i = 1; i < line.length; i++) {
           const [ra0, dec0] = line[i - 1];
           const [ra1, dec1] = line[i];
-          points.push(...scale(layout.direction({ ra: ra0, dec: dec0 }), R * 0.999));
-          points.push(...scale(layout.direction({ ra: ra1, dec: dec1 }), R * 0.999));
+          points.push(...scale(layout.skyDirection({ ra: ra0, dec: dec0 }), R * 0.999));
+          points.push(...scale(layout.skyDirection({ ra: ra1, dec: dec1 }), R * 0.999));
         }
       }
     }
@@ -103,11 +97,11 @@ const PLANET_COLORS: Partial<Record<string, Vec3>> = {
 /** The Sun, the Moon and the planets the eye can see. */
 function skyMarkers(layout: SceneLayout) {
   return [
-    { name: "Sun", direction: layout.sun.direction, color: [6, 4.5, 2.2] as Vec3, size: 26 },
-    { name: "Moon", direction: layout.moonDirection, color: [2.2, 2.2, 2.3] as Vec3, size: 18 },
-    ...layout.planets.flatMap(({ name, direction }) => {
+    { name: "Sun", direction: layout.sun.skyDirection, color: [6, 4.5, 2.2] as Vec3, size: 26 },
+    { name: "Moon", direction: layout.moonSkyDirection, color: [2.2, 2.2, 2.3] as Vec3, size: 18 },
+    ...layout.planets.flatMap(({ name, skyDirection }) => {
       const color = PLANET_COLORS[name];
-      return color ? [{ name, direction, color, size: 7 }] : [];
+      return color ? [{ name, direction: skyDirection, color, size: 7 }] : [];
     }),
   ];
 }
@@ -141,17 +135,19 @@ export function homeSkyLabels(layout: SceneLayout): SceneLabel[] {
 
 /** The Sun, the Moon and the planets the eye can see, at their true places on the sky. */
 function SolarSystemMarkers({ layout }: { layout: SceneLayout }) {
-  const markers = useMemo(() => skyMarkers(layout), [layout]);
-  const { positions, colors, sizes } = useMemo(
-    () => ({
-      positions: new Float32Array(markers.flatMap((m) => scale(m.direction, R * 0.98))),
-      colors: new Float32Array(markers.flatMap((m) => m.color)),
-      sizes: new Float32Array(markers.map((m) => m.size)),
-    }),
-    [markers],
+  const points = useMemo(
+    () =>
+      starPointData(
+        skyMarkers(layout).map(({ direction, color, size }) => ({
+          position: scale(direction, R * 0.98),
+          color,
+          size,
+        })),
+      ),
+    [layout],
   );
 
-  return <StarPoints positions={positions} colors={colors} sizes={sizes} renderOrder={1} />;
+  return <StarPoints points={points} renderOrder={1} />;
 }
 
 /** The ground hides most of what is below the horizon. */

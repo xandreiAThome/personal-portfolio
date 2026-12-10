@@ -2,14 +2,15 @@ import type { CameraPose } from "@/lib/journey/progress";
 import type { WaypointId } from "@/lib/journey/waypoints";
 import {
   equatorialVector,
+  horizonAngles,
   horizonDirection,
+  refract,
   skyFrame,
   toScene,
   type SkyPosition,
-  type Vec3,
 } from "./coordinates";
 import { solarSystem, type PlanetName } from "./planets";
-import { add, cross, normalize, reject, scale, sub } from "./vector";
+import { add, cross, normalize, reject, scale, sub, type Vec3 } from "./vector";
 
 /**
  * The scale of the scene. Each Waypoint has its own compressed distances, and
@@ -45,17 +46,27 @@ export interface ScenePlanet {
   name: PlanetName;
   /** Scene position, in the Solar System scale. */
   position: Vec3;
-  /** Scene direction from Earth, for the Home Sky. */
-  direction: Vec3;
+  /** Where the planet appears on the sky from Manila, with refraction, for the Home Sky. */
+  skyDirection: Vec3;
   orbit: Vec3[];
 }
 
-/** Everything the scene needs to place the sky for one moment, in scene coordinates. */
+/**
+ * Everything the scene needs to place the sky for one moment, in scene
+ * coordinates.
+ *
+ * A "sky direction" is where an object appears from the ground in Manila:
+ * atmospheric refraction lifts it, most near the horizon, so the Home Sky
+ * matches a planetarium app. Objects placed out in space use the true,
+ * geometric direction.
+ */
 export interface SceneLayout {
-  /** The scene direction of a sky position. */
+  /** The true scene direction of a sky position, for objects placed in space. */
   direction: (position: SkyPosition) => Vec3;
-  sun: { position: Vec3; direction: Vec3 };
-  moonDirection: Vec3;
+  /** The scene direction where a sky position appears from Manila, for the Home Sky. */
+  skyDirection: (position: SkyPosition) => Vec3;
+  sun: { position: Vec3; skyDirection: Vec3 };
+  moonSkyDirection: Vec3;
   planets: ScenePlanet[];
   galaxy: {
     center: Vec3;
@@ -80,7 +91,7 @@ export function sceneLayout(date: Date): SceneLayout {
   const planets = system.planets.map(({ name, position, orbit }) => ({
     name,
     position: fromAu(position),
-    direction: normalize(toScene(frame, position)),
+    skyDirection: refract(toScene(frame, position)),
     orbit: orbit.map(fromAu),
   }));
 
@@ -102,15 +113,18 @@ export function sceneLayout(date: Date): SceneLayout {
     add(scale(galacticNorth, Math.sin(55 * DEG)), scale(towardCenter, -Math.cos(55 * DEG))),
   );
 
+  const sunSkyDirection = refract(sun);
+
   return {
     direction,
-    sun: { position: sun, direction: normalize(sun) },
-    moonDirection: normalize(toScene(frame, system.moon)),
+    skyDirection: (position) => refract(direction(position)),
+    sun: { position: sun, skyDirection: sunSkyDirection },
+    moonSkyDirection: refract(toScene(frame, system.moon)),
     planets,
     galaxy: { center: galacticCenter, towardCenter, north: galacticNorth },
     skillPlane: skillPlane(aboutPosition, sun, eclipticNorth),
     poses: {
-      home: { position: [0, 0, 0], target: homeTarget(normalize(sun)), up: [0, 1, 0] },
+      home: { position: [0, 0, 0], target: homeTarget(sunSkyDirection), up: [0, 1, 0] },
       about: { position: aboutPosition, target: sun, up: eclipticNorth },
       projects: { position: scale(overEcliptic, 2600), target: [0, 0, 0], up: eclipticNorth },
       // Ticket 05 points this Waypoint at the Astrophotos.
@@ -129,10 +143,9 @@ export function sceneLayout(date: Date): SceneLayout {
  * horizon. In daytime: toward the Sun, high enough to show it.
  */
 function homeTarget(sunDirection: Vec3): Vec3 {
-  const sunAltitude = Math.asin(sunDirection[1]) / DEG;
-  if (sunAltitude <= 0) return horizonDirection(26, 180);
-  const sunAzimuth = Math.atan2(sunDirection[0], -sunDirection[2]) / DEG;
-  return horizonDirection(Math.min(Math.max(sunAltitude - 12, 26), 60), sunAzimuth);
+  const sun = horizonAngles(sunDirection);
+  if (sun.altitude <= 0) return horizonDirection(26, 180);
+  return horizonDirection(Math.min(Math.max(sun.altitude - 12, 26), 60), sun.azimuth);
 }
 
 /** A plane facing the About camera, above and to the right of the Sun, beyond it. */
