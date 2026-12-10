@@ -40,8 +40,8 @@ export type Project = Omit<z.infer<typeof projectSchema>, "star"> & {
   body: string;
 };
 
-/** A text field. YAML reads a bare date such as 2026-01-05 as a date, so turn it back into text. */
-const text = z.union([
+/** A date as text. YAML reads a bare date such as 2026-01-05 as a date, so turn it back into text. */
+const dateText = z.union([
   z.string(),
   z.date().transform((date) => date.toISOString().slice(0, 10)),
 ]);
@@ -57,7 +57,7 @@ const astrophotoSchema = z.object({
     .string()
     .regex(/^\/astrophotos\/[^/]/, "must be a path under public/astrophotos/, such as /astrophotos/m42.jpg"),
   order: z.number(),
-  date: text.optional(),
+  date: dateText.optional(),
   location: z.string().optional(),
   equipment: z.string().optional(),
   exposure: z.string().optional(),

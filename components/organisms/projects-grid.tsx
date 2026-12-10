@@ -10,6 +10,7 @@ import { SectionHeading } from "@/components/molecules/section-heading";
 import { Markdown } from "@/components/atoms/markdown";
 import { ProjectPanel } from "@/components/organisms/project-panel";
 import type { Project, Section } from "@/lib/content";
+import { plateNumber } from "@/lib/plate-number";
 import { lightYears } from "@/lib/sky/readout";
 import {
   PROJECT_CARD_SCROLL_MARGIN,
@@ -98,7 +99,7 @@ export function ProjectsGrid({ section, projects }: ProjectsGridProps) {
             <motion.div key={project.slug} variants={itemVariants}>
               <ProjectCard
                 id={projectId(project.slug)}
-                plate={`Pl. ${String(index + 1).padStart(2, "0")}`}
+                plate={plateNumber("Pl.", index)}
                 title={project.title}
                 summary={project.summary}
                 image={project.image}

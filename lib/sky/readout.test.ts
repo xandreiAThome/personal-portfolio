@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deepSkyReadout, formatManilaTime, lightYearRange } from "./readout";
+import { catalogNames, deepSkyReadout, formatManilaTime, lightYearRange } from "./readout";
 
 describe("lightYearRange", () => {
   it("gives the nearest and the farthest distance, to one decimal", () => {
@@ -20,14 +20,24 @@ describe("formatManilaTime", () => {
 
 describe("deepSkyReadout", () => {
   it("gives the object name and its distance with thousands separators", () => {
-    expect(deepSkyReadout("M42", 1350)).toBe("M42 · 1,350 light-years");
+    expect(deepSkyReadout({ label: "M42", distance: { lightYears: 1350 } })).toBe("M42 · 1,350 light-years");
   });
 
   it("gives a distance of a million light-years or more in millions", () => {
-    expect(deepSkyReadout("M31", 2_560_000)).toBe("M31 · 2.56 million light-years");
+    expect(deepSkyReadout({ label: "M31", distance: { lightYears: 2_560_000 } })).toBe("M31 · 2.56 million light-years");
   });
 
   it("gives the object name alone when the distance is not known", () => {
-    expect(deepSkyReadout("NGC 281", undefined)).toBe("NGC 281");
+    expect(deepSkyReadout({ label: "NGC 281" })).toBe("NGC 281");
+  });
+});
+
+describe("catalogNames", () => {
+  it("gives the Messier name, then the catalog name", () => {
+    expect(catalogNames({ label: "M42", name: "NGC 1976" })).toEqual(["M42", "NGC 1976"]);
+  });
+
+  it("gives the name once when the object has no Messier name", () => {
+    expect(catalogNames({ label: "NGC 7000", name: "NGC 7000" })).toEqual(["NGC 7000"]);
   });
 });

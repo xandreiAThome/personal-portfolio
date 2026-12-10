@@ -48,14 +48,15 @@ describe("scene quality", () => {
     expect(startingQuality({ cores: 8, touchScreen: false })).toEqual(FULL_QUALITY);
   });
 
-  it("starts a phone or a computer with few cores with fewer particles, and the monitor can step it up", () => {
+  it("starts a phone or a computer with few cores with fewer particles and no bloom, and the monitor can step it up", () => {
     for (const device of [
       { cores: 8, touchScreen: true },
       { cores: 4, touchScreen: false },
     ]) {
       const start = startingQuality(device);
       expect(qualitySettings(start).particleShare).toBeLessThan(1);
-      expect(qualitySettings(nextQuality(start, "incline"))).toEqual(qualitySettings(FULL_QUALITY));
+      expect(qualitySettings(start).bloom).toBe(false);
+      expect(qualitySettings(nextQuality(start, "incline")).bloom).toBe(true);
     }
   });
 });

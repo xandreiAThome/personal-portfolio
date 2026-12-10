@@ -4,8 +4,7 @@ import { Component, useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import type { JourneySceneProps } from "@/components/organisms/journey-scene";
-import { useReducedMotion, useWebGL } from "@/lib/browser-support";
-import { sceneMode } from "@/lib/scene-mode";
+import { useJourney } from "@/components/organisms/journey-provider";
 import { cn } from "@/lib/utils";
 
 // The scene needs WebGL, so it renders only in the browser. Its code and the
@@ -14,12 +13,7 @@ const JourneyScene = dynamic(() => import("@/components/organisms/journey-scene"
   ssr: false,
 });
 
-/**
- * A picture of the live scene: the Home Sky above Manila at
- * `?sky-time=2026-12-10T14:00:00Z`, at full quality, 1920 × 1080. To make it
- * again, open that URL, hide everything but the canvas and its labels (also
- * the dimming layer below), take a screenshot, and save it as WebP.
- */
+/** A picture of the live scene at `FALLBACK_SKY_TIME`. See there how to make it again. */
 const FALLBACK_IMAGE = "/scene-fallback.webp";
 
 /**
@@ -29,12 +23,9 @@ const FALLBACK_IMAGE = "/scene-fallback.webp";
  * scene shows instead, and the camera never flies.
  */
 export function SceneBackdrop(props: JourneySceneProps) {
-  const webgl = useWebGL();
-  const reducedMotion = useReducedMotion();
-  const [failed, setFailed] = useState(false);
+  const { sceneMode: mode, reportSceneFailure } = useJourney();
   const [painted, setPainted] = useState(false);
   const [ready, setReady] = useState(false);
-  const mode = sceneMode({ webgl, reducedMotion, failed });
 
   // Wait until the browser has painted the page and is idle, so the scene
   // does not hold back the first paint.
@@ -57,8 +48,8 @@ export function SceneBackdrop(props: JourneySceneProps) {
             ready ? "opacity-100" : "opacity-0",
           )}
         >
-          <SceneErrorBoundary onError={() => setFailed(true)}>
-            <JourneyScene {...props} onReady={() => setReady(true)} onFail={() => setFailed(true)} />
+          <SceneErrorBoundary onError={reportSceneFailure}>
+            <JourneyScene {...props} onReady={() => setReady(true)} onFail={reportSceneFailure} />
           </SceneErrorBoundary>
         </div>
       )}

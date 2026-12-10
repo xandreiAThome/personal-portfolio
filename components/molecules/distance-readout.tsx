@@ -18,7 +18,7 @@ interface DistanceReadoutProps {
  * shows the object of the Astrophoto in view.
  */
 export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadoutProps) {
-  const { waypoints, current, visitTime, activeAstrophoto } = useJourney();
+  const { waypoints, current, skyTime, activeAstrophoto } = useJourney();
   const waypoint = waypoints[current];
   if (!waypoint) return null;
   const astrophotoReadout =
@@ -33,7 +33,7 @@ export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadou
       </div>
       {waypoint.sectionId === "home" && (
         <div className="mt-1 font-mono text-[11px] tabular-nums text-muted-foreground">
-          Sky above Manila at {formatManilaTime(visitTime)}
+          Sky above Manila at {formatManilaTime(skyTime)}
         </div>
       )}
     </div>

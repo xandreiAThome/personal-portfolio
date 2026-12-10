@@ -1,5 +1,7 @@
 /** Text for the distance readout and the Home Sky clock. */
 
+import type { DeepSkyDistance, DeepSkyObject } from "./deep-sky";
+
 const oneDecimal = (value: number) => value.toFixed(1);
 
 /** A distance such as "8.6 light-years". */
@@ -23,16 +25,34 @@ const MILLIONS = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
  * The readout for an Astrophoto's object, such as "M42 · 1,350 light-years"
  * or "M31 · 2.56 million light-years". Only the name if the distance is unknown.
  */
-export function deepSkyReadout(name: string, distance: number | undefined): string {
-  if (distance === undefined) return name;
+export function deepSkyReadout({
+  label,
+  distance,
+}: {
+  label: string;
+  distance?: Pick<DeepSkyDistance, "lightYears">;
+}): string {
+  if (distance === undefined) return label;
+  const { lightYears } = distance;
   const text =
-    distance >= 1_000_000
-      ? `${MILLIONS.format(distance / 1_000_000)} million light-years`
-      : `${WHOLE.format(distance)} light-years`;
-  return `${name} · ${text}`;
+    lightYears >= 1_000_000
+      ? `${MILLIONS.format(lightYears / 1_000_000)} million light-years`
+      : `${WHOLE.format(lightYears)} light-years`;
+  return `${label} · ${text}`;
 }
 
-const MANILA_TIME =new Intl.DateTimeFormat("en-US", {
+/**
+ * The names of a deep-sky object: the Messier name, then the catalog name,
+ * such as ["M42", "NGC 1976"]. Only one name if the object has no Messier name.
+ */
+export function catalogNames({
+  label,
+  name,
+}: Pick<DeepSkyObject, "label" | "name">): [string] | [string, string] {
+  return label === name ? [label] : [label, name];
+}
+
+const MANILA_TIME = new Intl.DateTimeFormat("en-US", {
   timeZone: "Asia/Manila",
   hour: "numeric",
   minute: "2-digit",

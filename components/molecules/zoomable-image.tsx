@@ -47,7 +47,7 @@ export function ZoomableImage({ src, alt, className }: ZoomableImageProps) {
   const view = frame ? (zoomed ?? fitView(frame)) : null;
 
   // Changes the view with the latest state, also from the wheel listener.
-  const change = useCallback(
+  const updateView = useCallback(
     (next: (view: ZoomView, frame: ZoomFrame) => ZoomView) => {
       if (!frame) return;
       setZoomed((current) => next(current ?? fitView(frame), frame));
@@ -75,11 +75,11 @@ export function ZoomableImage({ src, alt, className }: ZoomableImageProps) {
       event.preventDefault();
       const point = fromCenter(element, event);
       const factor = Math.exp(-event.deltaY * 0.0015);
-      change((current, frame) => zoomAt(current, point, current.scale * factor, frame));
+      updateView((current, frame) => zoomAt(current, point, current.scale * factor, frame));
     };
     element.addEventListener("wheel", onWheel, { passive: false });
     return () => element.removeEventListener("wheel", onWheel);
-  }, [change]);
+  }, [updateView]);
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -96,7 +96,7 @@ export function ZoomableImage({ src, alt, className }: ZoomableImageProps) {
     if (others.length === 0) {
       // One pointer drags the image.
       const delta = { x: next.x - previous.x, y: next.y - previous.y };
-      change((current, frame) => panBy(current, delta, frame));
+      updateView((current, frame) => panBy(current, delta, frame));
     } else if (others.length === 1) {
       // Two fingers pinch: zoom by the change of the distance between them, around their middle.
       const other = others[0][1];
@@ -106,7 +106,7 @@ export function ZoomableImage({ src, alt, className }: ZoomableImageProps) {
         x: (next.x - previous.x) / 2,
         y: (next.y - previous.y) / 2,
       };
-      change((current, frame) =>
+      updateView((current, frame) =>
         panBy(zoomAt(current, middle, current.scale * ratio, frame), moved, frame),
       );
     }
@@ -118,7 +118,7 @@ export function ZoomableImage({ src, alt, className }: ZoomableImageProps) {
 
   const onDoubleClick = (event: React.MouseEvent<HTMLDivElement>) => {
     const point = fromCenter(event.currentTarget, event);
-    change((current, frame) =>
+    updateView((current, frame) =>
       current.scale > fitScale(frame) * 1.05
         ? fitView(frame)
         : zoomAt(current, point, Math.max(1, fitScale(frame) * 2), frame),
@@ -126,7 +126,7 @@ export function ZoomableImage({ src, alt, className }: ZoomableImageProps) {
   };
 
   const zoomBy = (factor: number) =>
-    change((current, frame) => zoomAt(current, { x: 0, y: 0 }, current.scale * factor, frame));
+    updateView((current, frame) => zoomAt(current, { x: 0, y: 0 }, current.scale * factor, frame));
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const pans: Record<string, Point> = {
@@ -138,7 +138,7 @@ export function ZoomableImage({ src, alt, className }: ZoomableImageProps) {
     if (event.key === "+" || event.key === "=") zoomBy(ZOOM_STEP);
     else if (event.key === "-") zoomBy(1 / ZOOM_STEP);
     else if (event.key === "0") setZoomed(null);
-    else if (pans[event.key]) change((current, frame) => panBy(current, pans[event.key], frame));
+    else if (pans[event.key]) updateView((current, frame) => panBy(current, pans[event.key], frame));
     else return;
     event.preventDefault();
   };
@@ -156,7 +156,7 @@ export function ZoomableImage({ src, alt, className }: ZoomableImageProps) {
         role="img"
         aria-label={`${alt}. Use + and - to zoom, the arrow keys to move, and 0 to show the whole photo.`}
         tabIndex={0}
-        className="absolute inset-0 cursor-grab touch-none select-none outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent active:cursor-grabbing"
+        className="absolute inset-0 cursor-grab touch-none select-none outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-foreground active:cursor-grabbing"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -217,7 +217,7 @@ function ZoomButton({
       aria-label={label}
       title={label}
       onClick={onClick}
-      className="p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-accent"
+      className="p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
     >
       {children}
     </button>

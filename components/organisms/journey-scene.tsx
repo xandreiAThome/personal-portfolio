@@ -9,6 +9,7 @@ import { blendByWaypoint, cameraPose } from "@/lib/journey/progress";
 import type { WaypointId } from "@/lib/journey/waypoints";
 import { lookFromEarth, sceneLayout, type SceneLayout } from "@/lib/sky/layout";
 import { turnToward, type Vec3 } from "@/lib/sky/vector";
+import { BACKGROUND_HEX } from "@/lib/theme";
 import { useJourney } from "@/components/organisms/journey-provider";
 import { useCurrentWaypointId } from "@/components/organisms/scene/fade";
 import {
@@ -91,9 +92,9 @@ export default function JourneyScene({
   onReady,
   onFail,
 }: JourneySceneProps & JourneySceneEvents) {
-  const { visitTime, activeAstrophoto } = useJourney();
+  const { skyTime, activeAstrophoto } = useJourney();
   const current = useCurrentWaypointId();
-  const layout = useMemo(() => sceneLayout(visitTime), [visitTime]);
+  const layout = useMemo(() => sceneLayout(skyTime), [skyTime]);
   const constellation = useMemo(() => placeSkillConstellation(layout, skills), [layout, skills]);
   const [hoveredSkill, setHoveredSkill] = useState<number | null>(null);
 
@@ -140,7 +141,7 @@ export default function JourneyScene({
           onIncline={() => setQuality((q) => nextQuality(q, "incline"))}
           onFallback={() => setQuality((q) => nextQuality(q, "settle"))}
         />
-        <color attach="background" args={[SCENE_BACKGROUND]} />
+        <color attach="background" args={[BACKGROUND_HEX]} />
         <CameraRig layout={layout} deepSkyTargets={deepSkyTargets} />
         <HomeSky layout={layout} particleShare={particleShare} />
         <SolarSystem layout={layout} />
@@ -164,15 +165,16 @@ export default function JourneyScene({
   );
 }
 
-/** The color of space behind the scene. Close to the page background. */
-const SCENE_BACKGROUND = "#05060c";
-
 /** How fast the camera turns from one Astrophoto object to the next, per second. */
 const TURN_RATE = 2.5;
 /** How far the camera turns left at the Astrophotos on a wide screen, in radians (about 20°). */
 const ASTROPHOTO_SIDE_TURN = 0.35;
-/** The width, in CSS pixels, where the Astrophoto cards move to the left. Tailwind `lg`. */
-const WIDE_SCREEN = 1024;
+/**
+ * Tailwind's `lg` breakpoint, in CSS pixels. From this width the Astrophoto
+ * cards are on the left (`lg:w-1/2` in astrophotos-section.tsx). Keep the two
+ * the same.
+ */
+const TAILWIND_LG = 1024;
 
 /**
  * Moves the camera to the pose for the current Journey progress, every
@@ -212,7 +214,7 @@ function CameraRig({
     camera.lookAt(...target);
     // On a wide screen (Tailwind `lg`) the Astrophoto cards are on the left.
     // Turn the camera left, so the object shows on the right, next to its card.
-    if (size.width >= WIDE_SCREEN) {
+    if (size.width >= TAILWIND_LG) {
       const atAstrophotos = waypoints.map(({ sectionId }) => (sectionId === "astrophotos" ? 1 : 0));
       camera.rotateY(ASTROPHOTO_SIDE_TURN * blendByWaypoint(atAstrophotos, progress.current));
     }

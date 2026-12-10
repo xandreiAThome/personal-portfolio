@@ -71,7 +71,7 @@ export function ProjectCard({
       </div>
 
       <div className="flex grow flex-col p-6">
-        <H3 className="mb-2 transition-colors group-hover:text-accent">{title}</H3>
+        <H3 className="mb-2">{title}</H3>
         <p className="data-label mb-4 text-muted-foreground">{star}</p>
         <p className="mb-8 line-clamp-4 text-sm leading-relaxed text-muted-foreground">{summary}</p>
         <div className="mt-auto flex flex-wrap gap-2">
