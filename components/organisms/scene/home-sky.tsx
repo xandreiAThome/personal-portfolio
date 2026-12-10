@@ -26,14 +26,14 @@ const R = SCALE.skyRadius;
  * The stars are so far away that they look the same from every Waypoint, so
  * the sky sphere moves with the camera.
  */
-export function HomeSky({ layout }: { layout: SceneLayout }) {
+export function HomeSky({ layout, particleShare }: { layout: SceneLayout; particleShare: number }) {
   const group = useRef<Group>(null);
   useFrame(({ camera }) => group.current?.position.copy(camera.position));
 
   return (
     <group ref={group}>
       <FadeGroup part="stars">
-        <Stars layout={layout} />
+        <Stars layout={layout} share={particleShare} />
       </FadeGroup>
       <FadeGroup part="homeSky">
         <ConstellationLines layout={layout} />
@@ -44,17 +44,21 @@ export function HomeSky({ layout }: { layout: SceneLayout }) {
   );
 }
 
-function Stars({ layout }: { layout: SceneLayout }) {
+/**
+ * The stars the eye can see. At a lower quality, only the brightest `share`
+ * of them: the file lists the stars brightest first.
+ */
+function Stars({ layout, share }: { layout: SceneLayout; share: number }) {
   const points = useMemo(
     () =>
       starPointData(
-        (visibleStars as StarRow[]).map(([ra, dec, mag, ci]) => ({
+        (visibleStars as StarRow[]).slice(0, Math.round(visibleStars.length * share)).map(([ra, dec, mag, ci]) => ({
           position: scale(layout.skyDirection({ ra, dec }), R),
           color: scale(starColor(ci), starBrightness(mag)),
           size: starPixelSize(mag),
         })),
       ),
-    [layout],
+    [layout, share],
   );
 
   return <StarPoints points={points} renderOrder={0} />;

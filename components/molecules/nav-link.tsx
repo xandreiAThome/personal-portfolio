@@ -21,15 +21,12 @@ export function NavLink({
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "relative py-1 text-sm font-semibold tracking-tight transition-all duration-300 block cursor-pointer",
-        "hover:text-primary-text text-foreground/60",
-        active ? "text-primary-text" : "text-foreground/60",
+        "data-label relative block py-1 cursor-pointer transition-colors duration-300 hover:text-accent",
+        active ? "text-foreground" : "text-muted-foreground",
       )}
     >
       {label}
-      {active && (
-        <span className="absolute -bottom-1 left-0 w-full h-0.5 bg-primary shadow-[0_0_12px_var(--primary)] rounded-full" />
-      )}
+      {active && <span className="absolute -bottom-1 left-0 h-px w-full bg-foreground" />}
     </a>
   );
 }

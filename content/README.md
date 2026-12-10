@@ -81,11 +81,11 @@ The distance in the readout comes from `data/sky/deep-sky-distances.json`. If th
 
 If every Astrophoto is a draft, the built site hides the Astrophotos Section, its Waypoint, its side-rail entry and its navigation link.
 
-## Accent colors
+## Highlights
 
-In a body, asterisks do not make italic or bold text. They change the color:
+In a body, asterisks highlight words against the dimmer body text:
 
-- `*text*` shows the text in the primary accent color.
-- `**text**` shows the text in the secondary accent color.
+- `*text*` shows the text in the italic heading font, in full white.
+- `**text**` shows the text in full white, a little bolder.
 
-In the `heading` of `hero.md`, put asterisks around a word to give it the gradient highlight. For example: `Welcome to my *Digital* *Cosmos*`.
+In the `heading` of `hero.md`, put asterisks around a word to set it in italic. For example: `Welcome to my *Digital* *Cosmos*`.

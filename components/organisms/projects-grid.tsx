@@ -6,7 +6,7 @@ import { useLenis } from "lenis/react";
 import { REVEAL_TRANSITION } from "@/lib/motion";
 import type { Variants } from "motion/react";
 import { ProjectCard } from "@/components/molecules/project-card";
-import { H2 } from "@/components/atoms/heading";
+import { SectionHeading } from "@/components/molecules/section-heading";
 import { Markdown } from "@/components/atoms/markdown";
 import { ProjectPanel } from "@/components/organisms/project-panel";
 import type { Project, Section } from "@/lib/content";
@@ -80,20 +80,10 @@ export function ProjectsGrid({ section, projects }: ProjectsGridProps) {
           transition={REVEAL_TRANSITION}
           className="mb-24 text-center"
         >
-          <div className="flex flex-col items-center gap-4 mb-8">
-            <div className="flex items-center gap-2">
-              <span className="text-secondary-text tracking-widest text-xs uppercase font-mono font-bold">
-                Showcase
-              </span>
-              <div className="w-12 h-px bg-primary/30" />
-            </div>
-            <H2 className="text-5xl md:text-8xl tracking-tighter font-black">
-              {section.heading}
-            </H2>
-          </div>
+          <SectionHeading eyebrow="Showcase" heading={section.heading} className="mb-8" />
           <Markdown
             html={section.body}
-            className="text-foreground/70 text-xl md:text-2xl tracking-tight max-w-3xl mx-auto font-medium leading-relaxed"
+            className="text-muted-foreground text-xl md:text-2xl max-w-3xl mx-auto leading-relaxed"
           />
         </motion.div>
 
@@ -102,12 +92,13 @@ export function ProjectsGrid({ section, projects }: ProjectsGridProps) {
           initial="hidden"
           whileInView="visible"
           viewport={{ once: true, margin: "-100px" }}
-          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10 md:gap-14"
+          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10 md:gap-12"
         >
-          {projects.map((project) => (
+          {projects.map((project, index) => (
             <motion.div key={project.slug} variants={itemVariants}>
               <ProjectCard
                 id={projectId(project.slug)}
+                plate={`Pl. ${String(index + 1).padStart(2, "0")}`}
                 title={project.title}
                 summary={project.summary}
                 image={project.image}

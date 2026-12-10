@@ -7,14 +7,16 @@ interface MarkdownProps {
 }
 
 /**
- * Shows a rendered markdown body. In the body, `*text*` gets the primary
- * accent color and `**text**` gets the secondary accent color.
+ * Shows a rendered markdown body. In the body, `*text*` is set in the
+ * italic display serif and `**text**` in full-strength ink, both on muted
+ * body text. Links turn amber on hover.
  */
 export function Markdown({ html, className }: MarkdownProps) {
   return (
     <div
       className={cn(
-        "[&_em]:not-italic [&_em]:text-primary-text [&_strong]:font-[inherit] [&_strong]:text-secondary-text",
+        "[&_em]:font-display [&_em]:text-[1.15em] [&_em]:italic [&_em]:text-foreground [&_strong]:font-medium [&_strong]:text-foreground",
+        "[&_a]:underline [&_a]:decoration-hairline [&_a]:underline-offset-4 [&_a:hover]:text-accent",
         className,
       )}
       dangerouslySetInnerHTML={{ __html: html }}

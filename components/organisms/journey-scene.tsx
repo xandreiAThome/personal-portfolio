@@ -2,7 +2,9 @@
 
 import { useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
+import { PerformanceMonitor } from "@react-three/drei";
 import { Bloom, EffectComposer } from "@react-three/postprocessing";
+import { nextQuality, qualitySettings, startingQuality, type Quality } from "@/lib/scene-quality";
 import { blendByWaypoint, cameraPose } from "@/lib/journey/progress";
 import type { WaypointId } from "@/lib/journey/waypoints";
 import { lookFromEarth, sceneLayout, type SceneLayout } from "@/lib/sky/layout";
@@ -70,12 +72,25 @@ export interface JourneySceneProps {
   deepSkyTargets: readonly DeepSkyTarget[];
 }
 
+interface JourneySceneEvents {
+  /** The scene has made its WebGL context and can draw. */
+  onReady: () => void;
+  /** The browser took the WebGL context away, so the scene can no longer draw. */
+  onFail: () => void;
+}
+
 /**
  * The 3D scene behind the page: the real sky for the moment of the visit. The
  * camera flies between the Waypoints as the visitor scrolls. This module
  * touches WebGL, so load it only in the browser.
  */
-export default function JourneyScene({ projectStars, skills, deepSkyTargets }: JourneySceneProps) {
+export default function JourneyScene({
+  projectStars,
+  skills,
+  deepSkyTargets,
+  onReady,
+  onFail,
+}: JourneySceneProps & JourneySceneEvents) {
   const { visitTime, activeAstrophoto } = useJourney();
   const current = useCurrentWaypointId();
   const layout = useMemo(() => sceneLayout(visitTime), [visitTime]);
@@ -99,16 +114,35 @@ export default function JourneyScene({ projectStars, skills, deepSkyTargets }: J
   );
   const labelElements = useLabelElements();
 
+  // The performance monitor lowers the quality on a low frame rate.
+  const [quality, setQuality] = useState<Quality>(() =>
+    startingQuality({
+      cores: navigator.hardwareConcurrency ?? 4,
+      touchScreen: window.matchMedia("(pointer: coarse)").matches,
+    }),
+  );
+  const { particleShare, bloom, maxPixelRatio } = qualitySettings(quality);
+
   return (
     <div className="absolute inset-0">
       <Canvas
         camera={{ fov: 60, near: 0.5, far: 60_000, position: [0, 0, 0] }}
-        dpr={[1, 2]}
+        dpr={[1, maxPixelRatio]}
         gl={{ antialias: false, powerPreference: "high-performance" }}
+        onCreated={({ gl }) => {
+          gl.domElement.addEventListener("webglcontextlost", onFail);
+          onReady();
+        }}
       >
-        <color attach="background" args={["#05060c"]} />
+        <PerformanceMonitor
+          flipflops={3}
+          onDecline={() => setQuality((q) => nextQuality(q, "decline"))}
+          onIncline={() => setQuality((q) => nextQuality(q, "incline"))}
+          onFallback={() => setQuality((q) => nextQuality(q, "settle"))}
+        />
+        <color attach="background" args={[SCENE_BACKGROUND]} />
         <CameraRig layout={layout} deepSkyTargets={deepSkyTargets} />
-        <HomeSky layout={layout} />
+        <HomeSky layout={layout} particleShare={particleShare} />
         <SolarSystem layout={layout} />
         <SkillConstellation
           constellation={constellation}
@@ -117,16 +151,21 @@ export default function JourneyScene({ projectStars, skills, deepSkyTargets }: J
         />
         <NearbyStars layout={layout} projectStars={projectStars} />
         <DeepSky layout={layout} targets={deepSkyTargets} />
-        <MilkyWay layout={layout} />
+        <MilkyWay layout={layout} particleShare={particleShare} />
         <LabelProjector labels={labels} elements={labelElements} />
-        <EffectComposer>
-          <Bloom mipmapBlur luminanceThreshold={1} intensity={1.2} />
-        </EffectComposer>
+        {bloom && (
+          <EffectComposer>
+            <Bloom mipmapBlur luminanceThreshold={1} intensity={1.2} />
+          </EffectComposer>
+        )}
       </Canvas>
       <LabelLayer labels={labels} elements={labelElements} />
     </div>
   );
 }
+
+/** The color of space behind the scene. Close to the page background. */
+const SCENE_BACKGROUND = "#05060c";
 
 /** How fast the camera turns from one Astrophoto object to the next, per second. */
 const TURN_RATE = 2.5;

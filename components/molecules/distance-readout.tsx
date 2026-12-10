@@ -1,5 +1,6 @@
 "use client";
 
+import { FrameCorners } from "@/components/atoms/frame";
 import { useJourney } from "@/components/organisms/journey-provider";
 import type { WaypointId } from "@/lib/journey/waypoints";
 import { formatManilaTime } from "@/lib/sky/readout";
@@ -24,17 +25,14 @@ export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadou
     waypoint.sectionId === "astrophotos" ? astrophotoReadouts?.[activeAstrophoto] : undefined;
 
   return (
-    <div
-      className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 pointer-events-none rounded-md border border-white/10 bg-background/50 px-3 py-2 backdrop-blur-md font-mono"
-    >
-      <div className="text-[9px] uppercase tracking-[0.25em] text-foreground/50">
-        Distance from Earth
-      </div>
-      <div className="text-sm text-foreground/90 tabular-nums">
+    <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 pointer-events-none border border-hairline bg-background/80 px-4 py-3">
+      <FrameCorners />
+      <div className="data-label text-[10px] text-muted-foreground">Distance from Earth</div>
+      <div className="mt-1 font-mono text-sm tabular-nums text-accent">
         {astrophotoReadout ?? readouts?.[waypoint.sectionId] ?? waypoint.readout}
       </div>
       {waypoint.sectionId === "home" && (
-        <div className="mt-1 text-[11px] text-foreground/60 tabular-nums">
+        <div className="mt-1 font-mono text-[11px] tabular-nums text-muted-foreground">
           Sky above Manila at {formatManilaTime(visitTime)}
         </div>
       )}

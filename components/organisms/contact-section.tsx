@@ -4,7 +4,8 @@ import type React from "react";
 import { CiLinkedin } from "react-icons/ci";
 import { motion } from "motion/react";
 import { REVEAL_TRANSITION } from "@/lib/motion";
-import { H2 } from "@/components/atoms/heading";
+import { FrameCorners } from "@/components/atoms/frame";
+import { SectionHeading } from "@/components/molecules/section-heading";
 import { Markdown } from "@/components/atoms/markdown";
 import { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import { FaGithub } from "react-icons/fa";
@@ -170,18 +171,15 @@ export function ContactSection({ contact }: ContactSectionProps) {
           viewport={{ once: true, margin: "-100px" }}
           transition={REVEAL_TRANSITION}
         >
-          <div className="flex items-center gap-2 mb-4">
-            <span className="text-secondary-text tracking-widest text-[10px] uppercase font-mono">
-              Engagement
-            </span>
-            <div className="w-8 h-px bg-white/10" />
-          </div>
-          <H2 className="mb-6 text-4xl md:text-5xl tracking-tighter">
-            {contact.heading}
-          </H2>
+          <SectionHeading
+            eyebrow="Engagement"
+            heading={contact.heading}
+            align="left"
+            className="mb-6"
+          />
           <Markdown
             html={contact.body}
-            className="mb-16 text-lg md:text-xl text-foreground/60 max-w-2xl leading-relaxed tracking-tight"
+            className="mb-16 text-lg md:text-xl text-muted-foreground max-w-2xl leading-relaxed"
           />
         </motion.div>
 
@@ -193,11 +191,12 @@ export function ContactSection({ contact }: ContactSectionProps) {
             viewport={{ once: true, margin: "-100px" }}
             transition={{ ...REVEAL_TRANSITION, delay: 0.2 }}
             onSubmit={handleSubmit}
-            className="space-y-6"
+            className="relative space-y-6 border border-hairline bg-card backdrop-blur-sm p-6 sm:p-8"
           >
+            <FrameCorners />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-              <div className="space-y-2">
-                <label htmlFor="contact-name" className="text-[10px] uppercase font-mono tracking-widest text-foreground/40 px-1">
+              <div className="flex flex-col gap-2">
+                <label htmlFor="contact-name" className="data-label text-muted-foreground">
                   Name
                 </label>
                 <input
@@ -208,12 +207,12 @@ export function ContactSection({ contact }: ContactSectionProps) {
                   onChange={(e) =>
                     setFormState({ ...formState, name: e.target.value })
                   }
-                  className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-foreground placeholder:text-foreground/20 focus:outline-none focus:border-primary/50 focus:bg-white/8 transition-all"
+                  className="w-full px-4 py-3 bg-transparent border border-hairline text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus:border-accent transition-colors"
                   required
                 />
               </div>
-              <div className="space-y-2">
-                <label htmlFor="contact-email" className="text-[10px] uppercase font-mono tracking-widest text-foreground/40 px-1">
+              <div className="flex flex-col gap-2">
+                <label htmlFor="contact-email" className="data-label text-muted-foreground">
                   Email
                 </label>
                 <input
@@ -224,13 +223,13 @@ export function ContactSection({ contact }: ContactSectionProps) {
                   onChange={(e) =>
                     setFormState({ ...formState, email: e.target.value })
                   }
-                  className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-foreground placeholder:text-foreground/20 focus:outline-none focus:border-primary/50 focus:bg-white/8 transition-all"
+                  className="w-full px-4 py-3 bg-transparent border border-hairline text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus:border-accent transition-colors"
                   required
                 />
               </div>
             </div>
-            <div className="space-y-2">
-              <label htmlFor="contact-message" className="text-[10px] uppercase font-mono tracking-widest text-foreground/40 px-1">
+            <div className="flex flex-col gap-2">
+              <label htmlFor="contact-message" className="data-label text-muted-foreground">
                 Message
               </label>
               <textarea
@@ -241,7 +240,7 @@ export function ContactSection({ contact }: ContactSectionProps) {
                 onChange={(e) =>
                   setFormState({ ...formState, message: e.target.value })
                 }
-                className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-foreground placeholder:text-foreground/20 focus:outline-none focus:border-primary/50 focus:bg-white/8 transition-all resize-none"
+                className="w-full px-4 py-3 bg-transparent border border-hairline text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus:border-accent transition-colors resize-none"
                 required
               />
             </div>
@@ -275,7 +274,7 @@ export function ContactSection({ contact }: ContactSectionProps) {
                 id="contact-submit-button"
                 type="submit"
                 disabled={status === "sending"}
-                className="w-full sm:w-max px-10 py-4 bg-primary text-primary-foreground rounded-full hover:bg-primary/90 transition-all hover:scale-[1.02] font-semibold text-sm tracking-tight disabled:opacity-60 disabled:cursor-not-allowed shadow-lg shadow-primary/20"
+                className="data-label w-full sm:w-max px-10 py-4 bg-foreground text-background hover:bg-accent transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
               >
                 {status === "sending" ? "Dispatching..." : "Send Message"}
               </button>
@@ -284,8 +283,8 @@ export function ContactSection({ contact }: ContactSectionProps) {
                 <p
                   id="contact-feedback-message"
                   role="status"
-                  className={`text-sm px-1 font-medium ${
-                    status === "success" ? "text-secondary-text" : "text-destructive"
+                  className={`text-sm ${
+                    status === "success" ? "text-foreground" : "text-destructive"
                   }`}
                 >
                   {feedback}
@@ -302,10 +301,8 @@ export function ContactSection({ contact }: ContactSectionProps) {
             transition={{ ...REVEAL_TRANSITION, delay: 0.4 }}
             className="space-y-8"
           >
-            <h3 className="text-xs font-mono uppercase tracking-[0.2em] text-foreground/40">
-              Orbital Links
-            </h3>
-            <div className="flex flex-col gap-4">
+            <h3 className="data-label text-muted-foreground">Orbital Links</h3>
+            <div className="flex flex-col border-t border-hairline">
               {contact.socialLinks.map((link) => {
                 const isMail = link.url.startsWith("mailto:");
                 return (
@@ -314,25 +311,27 @@ export function ContactSection({ contact }: ContactSectionProps) {
                     href={link.url}
                     target={isMail ? undefined : "_blank"}
                     rel={isMail ? undefined : "noopener noreferrer"}
-                    className="flex items-center justify-between p-5 rounded-2xl bg-white/5 border border-white/5 hover:border-primary/30 hover:bg-white/8 transition-all group"
+                    className="group flex items-center justify-between border-b border-hairline py-4 text-foreground transition-colors hover:text-accent"
                   >
                     <div className="flex items-center gap-4">
-                      <span className="p-2.5 rounded-lg bg-white/5 text-primary group-hover:scale-110 transition-transform">
+                      <span className="text-muted-foreground transition-colors group-hover:text-accent" aria-hidden="true">
                         {iconMap[link.icon]}
                       </span>
-                      <span className="text-sm font-medium tracking-tight group-hover:text-primary-text transition-colors">
+                      <span className="text-sm">
                         {link.label}
                         {!isMail && <span className="sr-only"> (opens in a new tab)</span>}
                       </span>
                     </div>
-                    <div className="w-1.5 h-1.5 rounded-full bg-white/10 group-hover:bg-primary transition-colors shadow-[0_0_8px_transparent] group-hover:shadow-primary/50" />
+                    <span className="data-label text-muted-foreground transition-colors group-hover:text-accent" aria-hidden="true">
+                      ↗
+                    </span>
                   </a>
                 );
               })}
             </div>
 
-            <div className="pt-8 border-t border-white/5">
-              <p className="sm:text-lg text-base text-foreground/40 font-mono leading-loose">
+            <div>
+              <p className="data-label leading-loose text-muted-foreground">
                 LOC: MANILA, PH <br />
                 TIME:{" "}
                 {clockSeconds !== null

@@ -10,7 +10,7 @@ export function Tag({ label, className }: TagProps) {
   return (
     <span
       className={cn(
-        "px-3 py-1.5 rounded-lg text-[10px] font-bold font-mono uppercase tracking-[0.2em] bg-primary/5 border border-primary/10 text-primary-text/90",
+        "data-label inline-block border border-hairline px-2 py-0.5 text-muted-foreground",
         className,
       )}
     >
