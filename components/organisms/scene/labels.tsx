@@ -9,6 +9,7 @@ import {
   resolveLabelOverlaps,
   type ProjectedLabelBox,
 } from "@/lib/journey/label-overlap";
+import { NARROW_SCREEN } from "@/lib/browser-support";
 import type { Vec3 } from "@/lib/sky/vector";
 
 /** A name next to a point of the scene. */
@@ -140,7 +141,7 @@ export function LabelProjector({
       });
     }
 
-    const isNarrow = size.width < 768;
+    const isNarrow = size.width < NARROW_SCREEN;
     const safeBounds = isNarrow
       ? { left: 12, top: 136, right: size.width - 42, bottom: size.height - 20 }
       : { left: 16, top: 76, right: size.width - 72, bottom: size.height - 16 };

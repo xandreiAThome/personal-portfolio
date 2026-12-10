@@ -2,12 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { useJourney } from "@/components/organisms/journey-provider";
-import {
-  astrophotoStopId,
-  astrophotoStopIndex,
-  projectStopId,
-  projectStopIndex,
-} from "@/lib/journey/step-scroll";
+import { itemHoldId, itemIndexIn } from "@/lib/journey/step-scroll";
 
 interface WaypointRailProps {
   /** The title of each Project, in `order`: one small tick under Projects for each. */
@@ -19,15 +14,15 @@ interface WaypointRailProps {
 /**
  * A thin rail on the side of the screen with one tick for each Waypoint,
  * like the scale on the edge of a star chart. The current Waypoint has a
- * longer amber tick, and sub-stops (Skill Constellation under About, each
- * Project under Projects and each Astrophoto under Astrophotos) appear as
- * shorter clickable sub-ticks that highlight in dim amber.
+ * longer amber tick. The Holds inside a Waypoint (Skill Constellation under
+ * About, each Project under Projects and each Astrophoto under Astrophotos)
+ * appear as shorter clickable sub-ticks that highlight in dim amber.
  */
 export function WaypointRail({ projectTitles = [], astrophotoNames = [] }: WaypointRailProps) {
   const { waypoints, current, activeStop, flyToStop, sceneMode } = useJourney();
   if (waypoints.length === 0) return null;
-  const activeProject = projectStopIndex(activeStop);
-  const activeAstrophoto = astrophotoStopIndex(activeStop);
+  const activeProject = itemIndexIn(activeStop, "projects");
+  const activeAstrophoto = itemIndexIn(activeStop, "astrophotos");
 
   return (
     <nav
@@ -92,7 +87,7 @@ export function WaypointRail({ projectTitles = [], astrophotoNames = [] }: Waypo
                         label={title}
                         active={activeProject === i}
                         compact
-                        onSelect={() => flyToStop(projectStopId(i))}
+                        onSelect={() => flyToStop(itemHoldId("projects", i))}
                       />
                     </li>
                   ))}
@@ -107,7 +102,7 @@ export function WaypointRail({ projectTitles = [], astrophotoNames = [] }: Waypo
                         label={name}
                         active={activeAstrophoto === i}
                         compact
-                        onSelect={() => flyToStop(astrophotoStopId(i))}
+                        onSelect={() => flyToStop(itemHoldId("astrophotos", i))}
                       />
                     </li>
                   ))}
@@ -121,7 +116,7 @@ export function WaypointRail({ projectTitles = [], astrophotoNames = [] }: Waypo
   );
 }
 
-/** A short clickable tick under a Waypoint, for a stop inside it. */
+/** A short clickable tick under a Waypoint, for a Hold inside it. */
 function SubTick({
   label,
   active,
@@ -130,7 +125,7 @@ function SubTick({
 }: {
   label: string;
   active: boolean;
-  /** A tighter tick, for a run of many stops such as the Projects. */
+  /** A tighter tick, for a run of many Holds such as the Projects. */
   compact?: boolean;
   onSelect: () => void;
 }) {

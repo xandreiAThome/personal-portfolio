@@ -35,14 +35,14 @@ export function nearbyStarLabels(
       text: star.name,
       offset: 18,
       strong: index === activeProject,
-      priority: index === activeProject ? LABEL_PRIORITY.planet + 5 : LABEL_PRIORITY.planet,
+      priority: index === activeProject ? LABEL_PRIORITY.activeProjectStar : LABEL_PRIORITY.projectStar,
     })),
     ...NEARBY_STARS.filter((star) => !projectNames.has(star.name)).map((star) => ({
       id: `nearby-${star.name}`,
       position: nearbyStarPosition(layout, star),
       text: star.name,
       offset: 12,
-      priority: LABEL_PRIORITY.cardinal,
+      priority: LABEL_PRIORITY.nearbyStar,
     })),
     { id: "nearby-Sun", position: [0, 0, 0], text: "Sun", offset: 16, priority: LABEL_PRIORITY.planet },
   ];

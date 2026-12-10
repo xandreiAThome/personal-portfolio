@@ -2,22 +2,16 @@ import type { CameraPose } from "./progress";
 import {
   earthToSunPath,
   interpolateKeys,
-  orthogonalUp,
   prepareKeys,
   type PoseKey,
   type PreparedKeys,
   type ScenePart,
 } from "./earth-to-sun";
-import {
-  isAboutToProjectsFlight,
-  isProjectToProjectFlight,
-  piecewiseStops,
-  projectHoldIndex,
-  type TimelineSample,
-} from "./timeline";
+import { flightAt, itemHoldIndex, piecewiseStops, type TimelineSample } from "./timeline";
 import { nearbyStarPosition, type SceneLayout } from "@/lib/sky/layout";
 import type { SkyPosition } from "@/lib/sky/coordinates";
-import { add, cross, length, normalize, scale, sub, type Vec3 } from "@/lib/sky/vector";
+import { add, length, normalize, scale, sub } from "@/lib/sky/vector";
+import { holdFrame, holdPose, type HoldFrame } from "./hold-frame";
 
 /** A Project's star: a sky position and its distance from Earth in light-years. */
 export type ProjectStarPosition = SkyPosition & { distance: number };
@@ -39,63 +33,19 @@ const STAR_ON_SCREEN = {
 /** How far the camera drifts toward and past the star during a Hold, per unit of depth. */
 const HOLD_DRIFT = { forward: 0.04, right: 0.02 } as const;
 
-/** The camera frame at the start of one Project Hold. */
-export interface StarHoldFrame {
-  /** The star, in scene coordinates. */
-  star: Vec3;
-  /** The camera position at the start of the Hold. */
-  position: Vec3;
-  /** Unit vectors of the camera: forward (into the screen), right and up on the screen. */
-  forward: Vec3;
-  right: Vec3;
-  up: Vec3;
-  /** The star's depth in front of the camera, in scene units. */
-  depth: number;
-}
-
 /**
  * The camera frame at a Project star's Hold. The camera sits on the line
  * from Earth to the star, so the star shows against its true background sky
  * (ADR 0002: move the camera, never the star).
  */
-export function starHoldFrame(
-  layout: SceneLayout,
-  star: ProjectStarPosition,
-  narrow: boolean,
-): StarHoldFrame {
-  const starPos = nearbyStarPosition(layout, star);
-  const towardStar = normalize(starPos);
+export function starHoldFrame(layout: SceneLayout, star: ProjectStarPosition, narrow: boolean): HoldFrame {
   const eclipticNorth = normalize(layout.poses.about.up);
   const offset = narrow ? STAR_ON_SCREEN.narrow : STAR_ON_SCREEN.wide;
-
-  const roughUp = orthogonalUp(towardStar, eclipticNorth);
-  const roughRight = normalize(cross(towardStar, roughUp));
-  const forward = normalize(
-    sub(sub(towardStar, scale(roughRight, offset.right)), scale(roughUp, offset.up)),
-  );
-  const up = orthogonalUp(forward, eclipticNorth);
-  const right = normalize(cross(forward, up));
-  const depth = STAR_HOLD_DEPTH;
-  const toStar = add(add(forward, scale(right, offset.right)), scale(up, offset.up));
-  const position = sub(starPos, scale(toStar, depth));
-  return { star: starPos, position, forward, right, up, depth };
+  return holdFrame(nearbyStarPosition(layout, star), offset, eclipticNorth, STAR_HOLD_DEPTH);
 }
 
-/** A point in front of a Hold camera: `x` right and `y` up, as tangent offsets per unit of `depth`. */
-export function pointInFrame(frame: StarHoldFrame, x: number, y: number, depth = frame.depth): Vec3 {
-  return add(
-    add(add(frame.position, scale(frame.forward, depth)), scale(frame.right, x * depth)),
-    scale(frame.up, y * depth),
-  );
-}
-
-function holdPoseOf(frame: StarHoldFrame, t: number): CameraPose {
-  const clamped = Math.min(Math.max(t, 0), 1);
-  const position = add(
-    add(frame.position, scale(frame.forward, HOLD_DRIFT.forward * frame.depth * clamped)),
-    scale(frame.right, HOLD_DRIFT.right * frame.depth * clamped),
-  );
-  return { position, target: add(position, scale(frame.forward, frame.depth)), up: frame.up };
+function holdPoseOf(frame: HoldFrame, t: number): CameraPose {
+  return holdPose(frame, t, HOLD_DRIFT);
 }
 
 function poseKey(t: number, pose: CameraPose): PoseKey {
@@ -110,8 +60,6 @@ export interface StarFlightPath {
   poseAt: (sample: TimelineSample) => CameraPose | null;
   /** The pose at the end of the last Project Hold, where the next Waypoint takes over. */
   exitPose: CameraPose;
-  /** The camera frame at the start of each Project Hold, in `order`. */
-  frames: readonly StarHoldFrame[];
 }
 
 /**
@@ -132,7 +80,7 @@ export function starFlightPath(
     ? (() => {
         const arrival = holdPoseOf(frames[0], 0);
         const outward = sub(arrival.position, departure.position);
-        const firstStar = frames[0].star;
+        const firstStar = frames[0].object;
         return prepareKeys([
           poseKey(0, departure),
           {
@@ -158,11 +106,11 @@ export function starFlightPath(
     // Arc back toward the Sun, away from the shell of stars, so the camera
     // never brushes past a star on the way, even between close neighbours.
     const middle = scale(add(from.position, to.position), 0.5);
-    const separation = length(sub(next.star, frames[i].star));
+    const separation = length(sub(next.object, frames[i].object));
     const arced = sub(middle, scale(normalize(middle), 0.2 * separation + 15));
     return prepareKeys([
       poseKey(0, from),
-      { t: 0.5, position: arced, target: next.star, up: eclipticNorth },
+      { t: 0.5, position: arced, target: next.object, up: eclipticNorth },
       poseKey(1, to),
     ]);
   });
@@ -170,19 +118,18 @@ export function starFlightPath(
   const exitPose = frames.length ? holdPoseOf(frames[frames.length - 1], 1) : departure;
 
   const poseAt = (sample: TimelineSample): CameraPose | null => {
-    const hold = projectHoldIndex(sample);
+    const hold = itemHoldIndex(sample, "projects");
     if (hold !== null) return frames[hold] ? holdPoseOf(frames[hold], sample.t) : null;
-    if (isAboutToProjectsFlight(sample)) {
-      return longFlight ? interpolateKeys(longFlight, sample.t) : null;
-    }
-    if (isProjectToProjectFlight(sample) && sample.span.kind === "flight") {
-      const keys = shortFlights[sample.span.fromItemIndex ?? 0];
-      return keys ? interpolateKeys(keys, sample.t) : null;
+    const flight = flightAt(sample);
+    if (flight?.kind === "about-to-projects") return longFlight ? interpolateKeys(longFlight, flight.t) : null;
+    if (flight?.kind === "project-to-project") {
+      const keys = shortFlights[flight.span.fromItemIndex ?? 0];
+      return keys ? interpolateKeys(keys, flight.t) : null;
     }
     return null;
   };
 
-  return { poseAt, exitPose, frames };
+  return { poseAt, exitPose };
 }
 
 /**
@@ -191,8 +138,9 @@ export function starFlightPath(
  * `VISIBILITY.projects` in `fade.tsx`, where the next Waypoint takes over.
  */
 export function starFlightVisibility(part: ScenePart, sample: TimelineSample): number | null {
-  if (isAboutToProjectsFlight(sample)) {
-    const { t } = sample;
+  const flight = flightAt(sample);
+  if (flight?.kind === "about-to-projects") {
+    const { t } = flight;
     switch (part) {
       case "stars":
         return piecewiseStops(t, [[0, 0.55], [0.5, 0.8]]);
@@ -206,7 +154,7 @@ export function starFlightVisibility(part: ScenePart, sample: TimelineSample): n
         return 0;
     }
   }
-  if (projectHoldIndex(sample) !== null || isProjectToProjectFlight(sample)) {
+  if (itemHoldIndex(sample, "projects") !== null || flight?.kind === "project-to-project") {
     return PROJECTS_VISIBILITY[part] ?? 0;
   }
   return null;

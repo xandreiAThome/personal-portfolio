@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { PerspectiveCamera, Vector3 } from "three";
-import { deepSkyPosition, sceneLayout } from "@/lib/sky/layout";
+import { deepSkyPosition, nearbyStarPosition, sceneLayout } from "@/lib/sky/layout";
 import { findNearbyStar } from "@/lib/sky/stars";
-import { length, normalize, sub, type Vec3 } from "@/lib/sky/vector";
+import { dot, length, normalize, sub, type Vec3 } from "@/lib/sky/vector";
 import type { CameraPose } from "./progress";
 import { astrophotoContentLayout } from "./anchors";
 import { orthogonalUp } from "./earth-to-sun";
@@ -36,6 +36,17 @@ function onScreen(point: Vec3, pose: CameraPose, width: number, height: number) 
   };
 }
 
+/** True when `point` is inside the camera's view on a `width` x `height` screen. */
+function onScreenInView(point: Vec3, pose: CameraPose, width: number, height: number) {
+  const seen = onScreen(point, pose, width, height);
+  return seen.inFront && seen.x >= 0 && seen.x <= width && seen.y >= 0 && seen.y <= height;
+}
+
+/** The angle between two directions, in degrees. */
+function angleBetween(a: Vec3, b: Vec3) {
+  return (Math.acos(Math.min(Math.max(dot(normalize(a), normalize(b)), -1), 1)) * 180) / Math.PI;
+}
+
 /** Compares where the camera is and how it is turned: position, view direction and screen up. */
 function expectPoseClose(actual: CameraPose, expected: CameraPose) {
   for (let i = 0; i < 3; i++) expect(actual.position[i]).toBeCloseTo(expected.position[i], 3);
@@ -61,20 +72,45 @@ describe("deepSkyFlightPath", () => {
     expect(desktop.poseAt(sampleTimeline(timeline, timeline.holdOf("projects", 1)!.start + 0.5))).toBeNull();
   });
 
-  it("looks from Earth at each object in its true direction, in the middle of a wide screen", () => {
+  it("holds on the line from Earth to each object, beyond the nearby stars, with the object in the middle of a wide screen", () => {
+    const lastStar = nearbyStarPosition(layout, stars[stars.length - 1]);
     targets.forEach((target, index) => {
       const hold = timeline.holdOf("astrophotos", index)!;
       const object = deepSkyPosition(layout, target);
       for (const t of [0, 0.5, 0.99]) {
         const pose = at(desktop, hold.start + t * hold.length);
-        // The camera stays near Earth, so the direction to the object is its true direction from Earth.
-        expect(length(pose.position)).toBeLessThan(0.05 * length(object));
+        // On the ray from Earth, so the object shows in its true direction from Earth.
+        expect(angleBetween(pose.position, object)).toBeLessThan(0.5);
+        expect(length(pose.position)).toBeGreaterThan(length(lastStar));
+        expect(length(pose.position)).toBeLessThan(length(object));
         const seen = onScreen(object, pose, 1440, 900);
         expect(seen.inFront).toBe(true);
         expect(Math.abs(seen.x - 720)).toBeLessThan(40);
         expect(Math.abs(seen.y - 450)).toBeLessThan(80);
       }
     });
+  });
+
+  it("flies outward from the last Project star to the first object, looking where it goes", () => {
+    const toDeepSky = timeline.flightBetween("projects", "astrophotos")!;
+    const steps = 200;
+    for (const [path, width, height] of [[desktop, 1440, 900], [phone, 390, 844]] as const) {
+      let previous = at(path, toDeepSky.start);
+      for (let i = 1; i <= steps; i++) {
+        const pose = at(path, toDeepSky.start + (i / steps) * toDeepSky.length);
+        // Never back toward Earth: the distance from Earth only grows, as the readout counts outward.
+        expect(length(pose.position)).toBeGreaterThanOrEqual(length(previous.position) - 1e-6);
+        // Earth and the Sun stay out of view.
+        expect(onScreenInView([0, 0, 0], pose, width, height)).toBe(false);
+        // The camera never travels backward.
+        const step = sub(pose.position, previous.position);
+        if (length(step) > 1e-6) {
+          const forward = normalize(sub(pose.target, pose.position));
+          expect(dot(normalize(step), forward)).toBeGreaterThan(0);
+        }
+        previous = pose;
+      }
+    }
   });
 
   it("puts the object in the upper middle of a phone screen, above the bottom caption", () => {
@@ -85,11 +121,16 @@ describe("deepSkyFlightPath", () => {
     expect(seen.y).toBeLessThan(380);
   });
 
-  it("turns the camera from one object to the next on a short Flight, without leaving Earth", () => {
-    const turn = timeline.flightBetween("astrophotos", "astrophotos")!;
-    for (let t = 0; t <= 1; t += 0.1) {
-      const pose = at(desktop, turn.start + t * turn.length);
-      expect(length(pose.position)).toBeLessThan(100);
+  it("never flies back toward Earth on a short Flight between two objects", () => {
+    for (const span of timeline.spans) {
+      if (span.kind !== "flight" || span.from !== "astrophotos" || span.to !== "astrophotos") continue;
+      const from = length(at(desktop, span.start).position);
+      const to = length(at(desktop, span.end - 1e-9).position);
+      for (let t = 0; t <= 1; t += 0.05) {
+        const distance = length(at(desktop, span.start + t * span.length).position);
+        expect(distance).toBeGreaterThanOrEqual(Math.min(from, to) - 1e-6);
+        expect(distance).toBeLessThanOrEqual(Math.max(from, to) + 1e-6);
+      }
     }
   });
 

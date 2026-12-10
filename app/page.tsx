@@ -27,13 +27,14 @@ export default async function Home() {
   // With no Astrophotos, the Section is left out. Its Holds, Waypoint, side-rail entry
   // and readout go with it, because the Journey visits only the Sections on the page.
   const showAstrophotos = astrophotos.length > 0;
+  // Each object has one name everywhere: the readout, the 3D name and the side rail.
   const astrophotoNames = astrophotos.map(({ target }) => target.commonName ?? target.label);
 
   return (
     <JourneyProvider
       projectStars={projects.map(({ star }) => ({ name: star.name, distance: star.distance }))}
-      astrophotoTargets={astrophotos.map(({ target }) => ({
-        name: target.label,
+      astrophotoTargets={astrophotos.map(({ target }, index) => ({
+        objectName: astrophotoNames[index],
         distance: target.distance?.lightYears,
       }))}
     >
@@ -70,7 +71,9 @@ export default async function Home() {
       />
       <DistanceReadout
         readouts={{ projects: lightYearRange(projects.map(({ star }) => star.distance)) }}
-        astrophotoReadouts={astrophotos.map(({ target }) => deepSkyReadout(target))}
+        astrophotoReadouts={astrophotos.map(({ target }, index) =>
+          deepSkyReadout({ label: astrophotoNames[index], distance: target.distance }),
+        )}
       />
     </JourneyProvider>
   );

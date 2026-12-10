@@ -3,14 +3,13 @@ import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from "three";
 import { buildTimeline, sampleTimeline } from "./timeline";
 import {
   aboutPlateState,
-  astrophotoPlateState,
   cameraCssMatrix,
   heroPlateState,
   isInFrontOfCamera,
   objectCssMatrix,
   plateBasis,
   plateWorldScale,
-  projectPlateState,
+  itemPlateState,
 } from "./plate";
 
 describe("plateWorldScale", () => {
@@ -133,7 +132,7 @@ describe("Project Plate motion states", () => {
   const toStars = timeline.flightById("flight-about-to-projects")!;
   const between = timeline.flightById("flight-projects-0-to-projects-1")!;
   const leaving = timeline.flightById("flight-projects-to-contact")!;
-  const at = (screens: number, index: number) => projectPlateState(sampleTimeline(timeline, screens), index);
+  const at = (screens: number, index: number) => itemPlateState(sampleTimeline(timeline, screens), "projects", index);
 
   it("faces the visitor at full opacity throughout its own Hold only", () => {
     const hold1 = timeline.holdOf("projects", 1)!;
@@ -173,8 +172,8 @@ describe("Project Plate motion states", () => {
 describe("Astrophoto Plate motion states", () => {
   const timeline = buildTimeline({ projectCount: 2, astrophotoCount: 3 });
   const toDeepSky = timeline.flightBetween("projects", "astrophotos")!;
-  const turn = timeline.flightById("flight-astrophotos-0-to-astrophotos-1")!;
-  const at = (screens: number, index: number) => astrophotoPlateState(sampleTimeline(timeline, screens), index);
+  const between = timeline.flightById("flight-astrophotos-0-to-astrophotos-1")!;
+  const at = (screens: number, index: number) => itemPlateState(sampleTimeline(timeline, screens), "astrophotos", index);
 
   it("faces the visitor at full opacity throughout its own Hold only", () => {
     const hold = timeline.holdOf("astrophotos", 1)!;
@@ -190,10 +189,10 @@ describe("Astrophoto Plate motion states", () => {
     expect(at(toDeepSky.start + 0.9 * toDeepSky.length, 0).opacity).toBeGreaterThan(0);
   });
 
-  it("hands over on a turn between two objects: the old Plate tilts away while the next one turns in", () => {
-    expect(at(turn.start + 0.15 * turn.length, 0).opacity).toBeGreaterThan(0);
-    expect(at(turn.start + 0.15 * turn.length, 1)).toEqual({ opacity: 0, faceWeight: 0 });
-    expect(at(turn.start + 0.85 * turn.length, 0)).toEqual({ opacity: 0, faceWeight: 0 });
-    expect(at(turn.start + 0.85 * turn.length, 1).opacity).toBeGreaterThan(0);
+  it("hands over on a short Flight between two objects: the old Plate tilts away while the next one turns in", () => {
+    expect(at(between.start + 0.15 * between.length, 0).opacity).toBeGreaterThan(0);
+    expect(at(between.start + 0.15 * between.length, 1)).toEqual({ opacity: 0, faceWeight: 0 });
+    expect(at(between.start + 0.85 * between.length, 0)).toEqual({ opacity: 0, faceWeight: 0 });
+    expect(at(between.start + 0.85 * between.length, 1).opacity).toBeGreaterThan(0);
   });
 });

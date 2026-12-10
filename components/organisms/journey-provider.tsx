@@ -24,22 +24,26 @@ import {
   anchoredStretchEnd,
   buildTimeline,
   sampleTimeline,
-  type AstrophotoTargetDistance,
   type JourneyTimeline,
-  type ProjectStarDistance,
 } from "@/lib/journey/timeline";
 import {
-  astrophotoStopIndex,
+  flightDistanceOptions,
+  type AstrophotoTargetDistance,
+  type FlightDistanceOptions,
+  type ProjectStarDistance,
+} from "@/lib/journey/readout-text";
+import {
+  itemIndexIn,
   buildControlledStops,
   canScrollInDirection,
   completeFlight,
-  controlledStopFor,
+  flightTargetOf,
   createStepScrollState,
   flightDurationSec,
   flightEasing,
   handleStepGesture,
   HANDOFF_TOLERANCE_PX,
-  projectStopIndex,
+  parseItemHoldId,
   requestDirectFlight,
   resolveActiveStop,
   SETTLE_COOLDOWN_MS,
@@ -97,10 +101,8 @@ interface Journey {
    * (`skills`), each Project (`projects-<i>`) and each Astrophoto (`astrophotos-<i>`).
    */
   activeStop: JourneyStopId;
-  /** The star of each Project, in `order`, for the readout and the Flight captions. */
-  projectStars: readonly ProjectStarDistance[];
-  /** The object of each Astrophoto, in `order`, for the readout and the Flight captions. */
-  astrophotoTargets: readonly AstrophotoTargetDistance[];
+  /** The live distances, the Project stars and the Astrophoto objects that the readout and the Flight captions count between. */
+  distances: FlightDistanceOptions;
   /** Where the anchored stretch hands off to free scrolling, in screen heights. See `anchoredStretchEnd`. */
   anchoredEnd: number;
   /** Scrolls to the Hold of a Waypoint by index, so the camera flies there. */
@@ -205,6 +207,10 @@ export function JourneyProvider({
   const layout = useMemo(
     () => (mode === "live" ? sceneLayout(skyTime) : null),
     [mode, skyTime],
+  );
+  const distances = useMemo(
+    () => flightDistanceOptions(layout, projectStars, astrophotoTargets),
+    [layout, projectStars, astrophotoTargets],
   );
 
   const holdRanges = useRef<HoldRange[]>([]);
@@ -635,13 +641,7 @@ export function JourneyProvider({
       const onArrive = options?.onArrive;
       if (mode !== "live") {
         const sectionId: WaypointId =
-          stopId === "skills"
-            ? "about"
-            : projectStopIndex(stopId) !== null
-              ? "projects"
-              : astrophotoStopIndex(stopId) !== null
-                ? "astrophotos"
-                : (stopId as WaypointId);
+          stopId === "skills" ? "about" : (parseItemHoldId(stopId)?.waypoint ?? (stopId as WaypointId));
         const idx = waypointsRef.current.findIndex((w) => w.sectionId === sectionId);
         const holdRange = idx >= 0 ? holdRanges.current[idx] : undefined;
         if (holdRange) {
@@ -654,10 +654,10 @@ export function JourneyProvider({
         return;
       }
 
-      const controlledId = controlledStopFor(stopId);
-      if (controlledStopsRef.current.some((stop) => stop.id === controlledId)) {
+      const target = flightTargetOf(stopId);
+      if (controlledStopsRef.current.some((stop) => stop.id === target)) {
         const plan = requestDirectFlight(stepStateRef.current, controlledStopsRef.current, {
-          targetId: controlledId,
+          targetId: target,
           scrollY: window.scrollY,
           nowMs: performance.now(),
         });
@@ -719,8 +719,7 @@ export function JourneyProvider({
       frame,
       current,
       activeStop,
-      projectStars,
-      astrophotoTargets,
+      distances,
       anchoredEnd,
       flyTo,
       flyToSection,
@@ -734,15 +733,14 @@ export function JourneyProvider({
       sceneReady: effectiveSceneReady,
       markSceneReady,
       reportSceneFailure,
-      activeAstrophoto: astrophotoStopIndex(activeStop),
+      activeAstrophoto: itemIndexIn(activeStop, "astrophotos"),
     }),
     [
       waypoints,
       timeline,
       current,
       activeStop,
-      projectStars,
-      astrophotoTargets,
+      distances,
       anchoredEnd,
       flyTo,
       flyToSection,

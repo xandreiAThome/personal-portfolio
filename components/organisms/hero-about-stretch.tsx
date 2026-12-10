@@ -13,9 +13,9 @@ import { useJourney } from "@/components/organisms/journey-provider";
 import { Plate, usePlateStage } from "@/components/organisms/scene/plate-stage";
 import type { Section } from "@/lib/content";
 import { anchoredContentLayout } from "@/lib/journey/anchors";
+import { flightCaptionAt } from "@/lib/journey/readout-text";
 import { aboutPlateState, heroPlateState } from "@/lib/journey/plate";
 import {
-  flightCaptionAt,
   isAboutHold,
   isAboutToSkillsFlight,
   isHoldAt,
@@ -23,7 +23,6 @@ import {
   ramp,
   sampleTimeline,
 } from "@/lib/journey/timeline";
-import { planetDistanceKm } from "@/lib/sky/layout";
 import { formatCoordinates, MANILA } from "@/lib/sky/place";
 import { cn } from "@/lib/utils";
 
@@ -445,22 +444,13 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
  * during every Hold.
  */
 function FlightCaptionOverlay() {
-  const { timeline, layout, frame, projectStars, astrophotoTargets } = useJourney();
+  const { timeline, frame, distances } = useJourney();
   const containerRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLSpanElement>(null);
   const dotRef = useRef<HTMLSpanElement>(null);
   const detailRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    const distances = {
-      projectStars,
-      astrophotoTargets,
-      ...(layout && {
-        moonDistanceKm: layout.moonDistanceKm,
-        sunDistanceKm: layout.sunDistanceKm,
-        neptuneDistanceKm: planetDistanceKm(layout, "Neptune"),
-      }),
-    };
     let raf = 0;
     const tick = () => {
       const el = containerRef.current;
@@ -497,7 +487,7 @@ function FlightCaptionOverlay() {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [timeline, layout, frame, projectStars, astrophotoTargets]);
+  }, [timeline, frame, distances]);
 
   return (
     <div

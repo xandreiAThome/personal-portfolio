@@ -24,7 +24,7 @@ const VISIBILITY: Record<WaypointId, Partial<Record<ScenePart, number>>> = {
   about: { stars: 0.55, solarSystem: 1, skillConstellation: 1, nearbyStars: 0.15 },
   // Matches the Project Holds, where the anchored stretch hands off to this table.
   projects: PROJECTS_VISIBILITY,
-  // Matches the Astrophoto Holds: the camera looks from Earth, so the real stars frame each object.
+  // Matches the Astrophoto Holds: the real stars frame each object.
   astrophotos: ASTROPHOTOS_VISIBILITY,
   contact: { milkyWay: 1 },
 };

@@ -1,22 +1,19 @@
 "use client";
 
 import type React from "react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { useLenis } from "lenis/react";
-import { FrameCorners, FrameLabel } from "@/components/atoms/frame";
+import { FrameLabel } from "@/components/atoms/frame";
 import { Markdown } from "@/components/atoms/markdown";
 import { AstrophotoCard } from "@/components/molecules/astrophoto-card";
 import { SectionHeading } from "@/components/molecules/section-heading";
 import { AstrophotoViewer } from "@/components/organisms/astrophoto-viewer";
+import { ItemHold } from "@/components/organisms/item-hold";
 import { useJourney } from "@/components/organisms/journey-provider";
-import { Plate, usePlateStage } from "@/components/organisms/scene/plate-stage";
 import { useIsMobile } from "@/lib/browser-support";
 import type { Astrophoto, Section } from "@/lib/content";
-import { astrophotoContentLayout, type AstrophotoAnchors } from "@/lib/journey/anchors";
-import { astrophotoPlateState } from "@/lib/journey/plate";
-import { astrophotoStopId } from "@/lib/journey/step-scroll";
-import { sampleTimeline } from "@/lib/journey/timeline";
+import { astrophotoContentLayout, type ItemAnchors } from "@/lib/journey/anchors";
 import { plateNumber } from "@/lib/plate-number";
 import { catalogNames, deepSkyReadout } from "@/lib/sky/readout";
 
@@ -29,12 +26,12 @@ interface AstrophotosStretchProps {
 /**
  * The owner's Astrophotos, hung in the sky.
  *
- * - Live scene: one Hold per Astrophoto, in `order`. The camera looks from
- *   Earth and turns to each object. On wide screens each photograph hangs on
+ * - Live scene: one Hold per Astrophoto, in `order`. The camera flies out
+ *   along the line from Earth to each object. On wide screens each photograph hangs on
  *   a framed Plate over its glowing object, in the object's true direction;
  *   on phones (`< 768px`) the details show in the fixed bottom caption area,
  *   joined to the object by a leader line. The 3D object names live in the
- *   scene (`AstrophotoHeadings` in journey-scene.tsx); the same names stay
+ *   scene (`ItemHeadings` in journey-scene.tsx); the same names stay
  *   here as visually hidden headings, in reading order.
  * - Static fallback (no WebGL or accessible mode): the Astrophotos stacked in
  *   reading order over the static image.
@@ -128,7 +125,7 @@ export function AstrophotosStretch({ section, astrophotos }: AstrophotosStretchP
         <Markdown html={section.body} className="sr-only" />
         <ol>
           {astrophotos.map((astrophoto, index) => (
-            <AstrophotoStop
+            <AstrophotoHold
               key={astrophoto.slug}
               astrophoto={astrophoto}
               index={index}
@@ -144,173 +141,84 @@ export function AstrophotosStretch({ section, astrophotos }: AstrophotosStretchP
   );
 }
 
-interface AstrophotoStopProps {
+interface AstrophotoHoldProps {
   astrophoto: Astrophoto;
   index: number;
   /** The Astrophoto's 3D anchors, or `null` before the live scene is ready. */
-  anchors: AstrophotoAnchors | null;
+  anchors: ItemAnchors | null;
   isMobile: boolean;
   onOpen: () => void;
 }
 
 /** One Astrophoto at its object: a framed Plate on wide screens, the bottom caption on phones. */
-function AstrophotoStop({ astrophoto, index, anchors, isMobile, onOpen }: AstrophotoStopProps) {
-  const { timeline, frame, sceneMode, flyToStop } = useJourney();
-  const stage = usePlateStage();
-  const captionRef = useRef<HTMLDivElement>(null);
-  const lineRef = useRef<SVGLineElement>(null);
-  const dotRef = useRef<SVGCircleElement>(null);
+function AstrophotoHold({ astrophoto, index, anchors, isMobile, onOpen }: AstrophotoHoldProps) {
   const titleId = `astrophoto-title-${astrophoto.slug}`;
   const { target } = astrophoto;
-  const name = target.commonName ?? target.label;
-
-  const getState = () => {
-    if (sceneMode !== "live") return { opacity: 0, faceWeight: 0 };
-    return astrophotoPlateState(sampleTimeline(timeline, frame.current.scrollScreens), index);
-  };
-  const latestState = useRef(getState);
-  useLayoutEffect(() => {
-    latestState.current = getState;
-  });
-
-  // Phones: the bottom caption fades with the Plate state, and a leader line joins it to the object.
-  useEffect(() => {
-    if (!isMobile || !anchors) return;
-    let raf = 0;
-    const tick = () => {
-      const el = captionRef.current;
-      if (el) {
-        const { opacity } = latestState.current();
-        el.style.opacity = opacity.toFixed(3);
-        el.style.pointerEvents = opacity > 0.25 ? "auto" : "none";
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [isMobile, anchors]);
-
-  useEffect(() => {
-    if (!isMobile || !anchors || !stage || !lineRef.current || !dotRef.current) return;
-    const id = `mobile-astrophoto-${astrophoto.slug}`;
-    return stage.registerLeader(id, lineRef.current, dotRef.current, {
-      id,
-      anchor: anchors.mobileLeaderAnchor,
-      getOpacity: () => latestState.current().opacity,
-      getOrigin: (size) => {
-        const rect = captionRef.current?.getBoundingClientRect();
-        return { x: size.width / 2, y: rect ? rect.top : size.height - 220 };
-      },
-    });
-  }, [isMobile, anchors, stage, astrophoto.slug]);
-
-  // A keyboard visitor who tabs to an Astrophoto turns the camera to its object, so the Plate is in view.
-  const handleFocus = (event: React.FocusEvent<HTMLButtonElement>) => {
-    if (sceneMode === "live" && event.currentTarget.matches(":focus-visible")) {
-      flyToStop(astrophotoStopId(index));
-    }
-  };
-
   const figure = astrophotoFigure(index, astrophoto);
-  const readout = deepSkyReadout(target);
+  const name = target.commonName ?? target.label;
+  const readout = deepSkyReadout({ label: name, distance: target.distance });
   const details = [astrophoto.date, astrophoto.location, astrophoto.equipment, astrophoto.exposure].filter(
     (detail): detail is string => detail !== undefined,
   );
+  const button = {
+    type: "button" as const,
+    "aria-haspopup": "dialog" as const,
+    "aria-labelledby": titleId,
+    onClick: onOpen,
+  };
 
   return (
-    <li>
-      <h3 id={titleId} className="sr-only">
-        {name}
-      </h3>
-      {!isMobile ? (
-        <Plate
-          id={`astrophoto-plate-${astrophoto.slug}`}
-          projection={
-            anchors
-              ? {
-                  anchor: anchors.plateAnchor,
-                  restQuaternion: anchors.plateRestQuaternion,
-                  holdDistance: anchors.plateHoldDistance,
-                }
-              : null
-          }
-          backing="framed"
-          className="w-[440px] px-4 py-4 text-left"
-          getState={() => latestState.current()}
-        >
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            aria-labelledby={titleId}
-            onClick={onOpen}
-            onFocus={handleFocus}
-            className="group block w-full cursor-pointer text-left focus-visible:outline-none"
-          >
-            <FrameLabel className="bg-background/90 text-[10px]">{figure}</FrameLabel>
-            <div className="relative aspect-[3/2] w-full overflow-hidden bg-muted">
-              <Image
-                src={astrophoto.image}
-                alt=""
-                fill
-                sizes="440px"
-                className="object-cover opacity-95 transition-opacity duration-500 group-hover:opacity-100"
-              />
+    <ItemHold
+      waypoint="astrophotos"
+      index={index}
+      id={`astrophoto-${astrophoto.slug}`}
+      title={name}
+      titleId={titleId}
+      anchors={anchors}
+      isMobile={isMobile}
+      plateClassName="w-[440px] px-4 py-4 text-left"
+      plate={
+        <button {...button} className="group block w-full cursor-pointer text-left focus-visible:outline-none">
+          <FrameLabel className="bg-background/90 text-[10px]">{figure}</FrameLabel>
+          <div className="relative aspect-[3/2] w-full overflow-hidden bg-muted">
+            <Image
+              src={astrophoto.image}
+              alt=""
+              fill
+              sizes="440px"
+              className="object-cover opacity-95 transition-opacity duration-500 group-hover:opacity-100"
+            />
+          </div>
+          <p className="data-label mt-3 flex items-center justify-between gap-3 text-[10px]">
+            <span className="text-accent">{readout}</span>
+            {astrophoto.date && <span className="text-muted-foreground">{astrophoto.date}</span>}
+          </p>
+          <p className="data-label mt-3 flex items-center gap-2 text-[10px] text-accent transition-colors group-hover:text-foreground group-focus-visible:text-foreground">
+            <span className="inline-block h-px w-5 bg-accent" aria-hidden="true" />
+            View full image
+          </p>
+        </button>
+      }
+      caption={
+        <button {...button} className="block w-full text-left focus-visible:outline-none">
+          <p className="data-label mb-2 text-[10px] text-muted-foreground">{figure}</p>
+          <div className="flex gap-3">
+            <div className="relative h-16 w-24 shrink-0 overflow-hidden bg-muted">
+              <Image src={astrophoto.image} alt="" fill sizes="96px" className="object-cover" />
             </div>
-            <p className="data-label mt-3 flex items-center justify-between gap-3 text-[10px]">
-              <span className="text-accent">{readout}</span>
-              {astrophoto.date && <span className="text-muted-foreground">{astrophoto.date}</span>}
-            </p>
-            <p className="data-label mt-3 flex items-center gap-2 text-[10px] text-accent transition-colors group-hover:text-foreground group-focus-visible:text-foreground">
-              <span className="inline-block h-px w-5 bg-accent" aria-hidden="true" />
-              View full image
-            </p>
-          </button>
-        </Plate>
-      ) : (
-        <div
-          ref={captionRef}
-          data-lenis-prevent
-          className="pointer-events-none fixed inset-x-3 bottom-3 z-30 max-h-[42dvh] overflow-y-auto border border-hairline bg-background/70 px-3.5 py-3 opacity-0 backdrop-blur-[2px]"
-        >
-          <FrameCorners />
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            aria-labelledby={titleId}
-            onClick={onOpen}
-            className="block w-full text-left focus-visible:outline-none"
-          >
-            <p className="data-label mb-2 text-[10px] text-muted-foreground">{figure}</p>
-            <div className="flex gap-3">
-              <div className="relative h-16 w-24 shrink-0 overflow-hidden bg-muted">
-                <Image src={astrophoto.image} alt="" fill sizes="96px" className="object-cover" />
-              </div>
-              <div className="min-w-0 space-y-1">
-                <p className="data-label text-[10px] text-accent">{readout}</p>
-                {details.map((detail) => (
-                  <p key={detail} className="text-[12px] leading-snug text-foreground/85">
-                    {detail}
-                  </p>
-                ))}
-              </div>
+            <div className="min-w-0 space-y-1">
+              <p className="data-label text-[10px] text-accent">{readout}</p>
+              {details.map((detail) => (
+                <p key={detail} className="text-[12px] leading-snug text-foreground/85">
+                  {detail}
+                </p>
+              ))}
             </div>
-            <p className="data-label mt-2.5 text-[10px] text-accent">View full image</p>
-          </button>
-        </div>
-      )}
-      {isMobile && anchors && (
-        <svg aria-hidden="true" className="pointer-events-none fixed inset-0 z-20 h-full w-full overflow-visible">
-          <line
-            ref={lineRef}
-            stroke="var(--tick)"
-            strokeWidth="1"
-            strokeOpacity="0.65"
-            style={{ opacity: 0 }}
-          />
-          <circle ref={dotRef} r="2.5" fill="var(--accent)" style={{ opacity: 0 }} />
-        </svg>
-      )}
-    </li>
+          </div>
+          <p className="data-label mt-2.5 text-[10px] text-accent">View full image</p>
+        </button>
+      }
+    />
   );
 }
 

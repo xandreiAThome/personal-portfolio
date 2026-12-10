@@ -4,10 +4,10 @@ import {
   EARTH_SURFACE_POS,
   earthToSunPath,
 } from "./earth-to-sun";
-import { pointInFrame, starHoldFrame, type ProjectStarPosition } from "./star-flight";
+import { pointInFrame, type HoldFrame } from "./hold-frame";
+import { starHoldFrame, type ProjectStarPosition } from "./star-flight";
 import {
   deepSkyHoldFrame,
-  pointInDeepSkyFrame,
   type DeepSkyObjectPosition,
 } from "./deep-sky-flight";
 import { horizonAngles, horizonDirection } from "@/lib/sky/coordinates";
@@ -136,120 +136,87 @@ export function anchoredContentLayout(layout: SceneLayout): AnchoredContentLayou
   };
 }
 
-/** The 3D anchors of one Project at its star. */
-export interface ProjectAnchors {
-  /** The 3D title on a wide screen: above the Plate, left of the star. */
+/** The 3D anchors of one Project at its star, or one Astrophoto at its object. */
+export interface ItemAnchors {
+  /** The 3D title or object name on a wide screen: above the Plate. */
   headingDesktopPosition: Vec3;
-  /** The 3D title on a phone: centered above the star. */
+  /** The 3D title or object name on a phone: above the star or object. */
   headingMobilePosition: Vec3;
-  /** Cap height of the 3D title in scene units, on a wide screen and on a phone. */
+  /** Cap height of the 3D heading in scene units, on a wide screen and on a phone. */
   headingDesktopSize: number;
   headingMobileSize: number;
   plateAnchor: Vec3;
   plateRestQuaternion: Quaternion;
   plateHoldDistance: number;
-  /** The star, where the phone caption's leader line points. */
+  /** The star or object, where the phone caption's leader line points. */
   mobileLeaderAnchor: Vec3;
 }
 
-/** Where a Plate's center sits at its Hold on a wide screen, as tangent offsets (right, up) per unit of depth. */
-const PROJECT_PLATE_ON_SCREEN = { x: -0.4, y: -0.06 } as const;
-/** Where the 3D title sits above the Plate on a wide screen, and above the star on a phone. */
-const PROJECT_HEADING_ON_SCREEN = {
-  wide: { x: PROJECT_PLATE_ON_SCREEN.x, y: 0.3 },
-  narrow: { x: 0, y: 0.3 },
-} as const;
+/** Where an item's content sits at its Hold, as tangent offsets (x right, y up) per unit of depth. */
+interface ItemPlacement {
+  /** The Plate's center on a wide screen, or right over the star or object. */
+  plate: { x: number; y: number } | "over-object";
+  /** The 3D heading on a wide screen and on a phone. */
+  heading: { wide: { x: number; y: number }; narrow: { x: number; y: number } };
+  /** The 3D heading's cap height, per unit of depth, on a wide screen and on a phone. */
+  headingSize: { wide: number; narrow: number };
+}
 
 /**
- * The 3D anchors of each Project, in `order`: its title and its Plate beside
- * its star, placed in the camera frame of the Project's Hold so both read
- * cleanly when the camera arrives.
+ * The anchors of one item, placed in the camera frames of its Hold on a wide
+ * screen and on a phone, so its content reads cleanly when the camera arrives.
  */
-export function projectContentLayout(
-  layout: SceneLayout,
-  stars: readonly ProjectStarPosition[],
-): ProjectAnchors[] {
-  return stars.map((star) => {
-    const wide = starHoldFrame(layout, star, false);
-    const narrow = starHoldFrame(layout, star, true);
-    const plateAnchor = pointInFrame(wide, PROJECT_PLATE_ON_SCREEN.x, PROJECT_PLATE_ON_SCREEN.y);
-    // Resting orientation turned away from the camera, so the Plate turns to face the visitor on arrival.
-    const restTarget = add(wide.position, scale(wide.right, wide.depth * 0.55));
-    return {
-      headingDesktopPosition: pointInFrame(
-        wide,
-        PROJECT_HEADING_ON_SCREEN.wide.x,
-        PROJECT_HEADING_ON_SCREEN.wide.y,
-      ),
-      headingMobilePosition: pointInFrame(
-        narrow,
-        PROJECT_HEADING_ON_SCREEN.narrow.x,
-        PROJECT_HEADING_ON_SCREEN.narrow.y,
-      ),
-      headingDesktopSize: wide.depth * 0.06,
-      headingMobileSize: narrow.depth * 0.045,
-      plateAnchor,
-      plateRestQuaternion: facingQuaternion(plateAnchor, restTarget, wide.up),
-      plateHoldDistance: wide.depth,
-      mobileLeaderAnchor: wide.star,
-    };
-  });
+function itemAnchors(wide: HoldFrame, narrow: HoldFrame, placement: ItemPlacement): ItemAnchors {
+  const { plate } = placement;
+  const plateAnchor = plate === "over-object" ? wide.object : pointInFrame(wide, plate.x, plate.y);
+  // Resting orientation turned away from the camera, so the Plate turns to face the visitor on arrival.
+  const restTarget = add(wide.position, scale(wide.right, wide.depth * 0.55));
+  return {
+    headingDesktopPosition: pointInFrame(wide, placement.heading.wide.x, placement.heading.wide.y),
+    headingMobilePosition: pointInFrame(narrow, placement.heading.narrow.x, placement.heading.narrow.y),
+    headingDesktopSize: wide.depth * placement.headingSize.wide,
+    headingMobileSize: narrow.depth * placement.headingSize.narrow,
+    plateAnchor,
+    plateRestQuaternion: facingQuaternion(plateAnchor, restTarget, wide.up),
+    plateHoldDistance: wide.depth,
+    mobileLeaderAnchor: wide.object,
+  };
 }
 
-/** The 3D anchors of one Astrophoto at its object. */
-export interface AstrophotoAnchors {
-  /** The 3D object name on a wide screen: above the Plate. */
-  headingDesktopPosition: Vec3;
-  /** The 3D object name on a phone: above the object. */
-  headingMobilePosition: Vec3;
-  /** Cap height of the 3D name in scene units, on a wide screen and on a phone. */
-  headingDesktopSize: number;
-  headingMobileSize: number;
-  /** The object itself: the framed Plate hangs over the glowing object. */
-  plateAnchor: Vec3;
-  plateRestQuaternion: Quaternion;
-  plateHoldDistance: number;
-  /** The object, where the phone caption's leader line points. */
-  mobileLeaderAnchor: Vec3;
-}
+/** A Project's Plate sits left of its star on a wide screen, with the 3D title above it. */
+const PROJECT_PLACEMENT: ItemPlacement = {
+  plate: { x: -0.4, y: -0.06 },
+  heading: { wide: { x: -0.4, y: 0.3 }, narrow: { x: 0, y: 0.3 } },
+  headingSize: { wide: 0.06, narrow: 0.045 },
+};
 
-/** Where the 3D object name sits at the Hold, as tangent offsets (right, up) per unit of depth. */
-const ASTROPHOTO_HEADING_ON_SCREEN = {
-  wide: { x: 0, y: 0.3 },
-  narrow: { x: 0, y: 0.32 },
-} as const;
+/** An Astrophoto's framed Plate hangs over its glowing object, with the 3D object name above it. */
+const ASTROPHOTO_PLACEMENT: ItemPlacement = {
+  plate: "over-object",
+  heading: { wide: { x: 0, y: 0.3 }, narrow: { x: 0, y: 0.32 } },
+  headingSize: { wide: 0.055, narrow: 0.042 },
+};
+
+/** The 3D anchors of each Project, in `order`: its title and its Plate beside its star. */
+export function projectContentLayout(layout: SceneLayout, stars: readonly ProjectStarPosition[]): ItemAnchors[] {
+  return stars.map((star) =>
+    itemAnchors(starHoldFrame(layout, star, false), starHoldFrame(layout, star, true), PROJECT_PLACEMENT),
+  );
+}
 
 /**
  * The 3D anchors of each Astrophoto, in `order`: the framed Plate over its
- * object, in the object's true direction from Earth, and the object name
- * above it, placed in the camera frame of the Astrophoto's Hold.
+ * object, in the object's true direction from Earth, and the object name above it.
  */
 export function astrophotoContentLayout(
   layout: SceneLayout,
   targets: readonly DeepSkyObjectPosition[],
-): AstrophotoAnchors[] {
-  return targets.map((target) => {
-    const wide = deepSkyHoldFrame(layout, target, false);
-    const narrow = deepSkyHoldFrame(layout, target, true);
-    // Resting orientation turned away from the camera, so the Plate turns to face the visitor on arrival.
-    const restTarget = add(wide.position, scale(wide.right, wide.depth * 0.55));
-    return {
-      headingDesktopPosition: pointInDeepSkyFrame(
-        wide,
-        ASTROPHOTO_HEADING_ON_SCREEN.wide.x,
-        ASTROPHOTO_HEADING_ON_SCREEN.wide.y,
-      ),
-      headingMobilePosition: pointInDeepSkyFrame(
-        narrow,
-        ASTROPHOTO_HEADING_ON_SCREEN.narrow.x,
-        ASTROPHOTO_HEADING_ON_SCREEN.narrow.y,
-      ),
-      headingDesktopSize: wide.depth * 0.055,
-      headingMobileSize: narrow.depth * 0.042,
-      plateAnchor: wide.object,
-      plateRestQuaternion: facingQuaternion(wide.object, restTarget, wide.up),
-      plateHoldDistance: wide.depth,
-      mobileLeaderAnchor: wide.object,
-    };
-  });
+): ItemAnchors[] {
+  return targets.map((target) =>
+    itemAnchors(
+      deepSkyHoldFrame(layout, target, false),
+      deepSkyHoldFrame(layout, target, true),
+      ASTROPHOTO_PLACEMENT,
+    ),
+  );
 }

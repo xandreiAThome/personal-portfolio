@@ -98,19 +98,25 @@ export function useAccessibleMode(): readonly [boolean, (enabled: boolean) => vo
   return [enabled, setAccessibleMode] as const;
 }
 
-const NARROW_SCREEN = "(max-width: 767px)";
+/**
+ * Screens narrower than this, in CSS pixels, are phones: the bottom caption
+ * replaces the Plates, and the 3D scene frames its objects for a tall screen.
+ */
+export const NARROW_SCREEN = 768;
+
+const NARROW_SCREEN_QUERY = `(max-width: ${NARROW_SCREEN - 1}px)`;
 
 function subscribeToNarrowScreen(onChange: () => void) {
-  const query = window.matchMedia(NARROW_SCREEN);
+  const query = window.matchMedia(NARROW_SCREEN_QUERY);
   query.addEventListener("change", onChange);
   return () => query.removeEventListener("change", onChange);
 }
 
-/** True on screens narrower than 768 px, where the bottom caption replaces the Plates. */
+/** True on screens narrower than `NARROW_SCREEN`, where the bottom caption replaces the Plates. */
 export function useIsMobile(): boolean {
   return useSyncExternalStore(
     subscribeToNarrowScreen,
-    () => window.matchMedia(NARROW_SCREEN).matches,
+    () => window.matchMedia(NARROW_SCREEN_QUERY).matches,
     () => false,
   );
 }
