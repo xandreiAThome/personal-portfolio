@@ -3,7 +3,7 @@
 import { NavLink } from "@/components/molecules/nav-link";
 import { useState, useEffect, useMemo } from "react";
 import { motion } from "motion/react";
-import { CLICK_SCROLL, REVEAL_TRANSITION } from "@/lib/motion";
+import { clickScrollTo, REVEAL_TRANSITION } from "@/lib/motion";
 import { IoIosMenu } from "react-icons/io";
 import { useLenis } from "lenis/react";
 import {
@@ -35,13 +35,7 @@ export function Navigation() {
     const targetId = href.replace("#", "");
     const elem = document.getElementById(targetId);
     if (elem) {
-      if (lenis) {
-        lenis.scrollTo(elem, CLICK_SCROLL);
-      } else {
-        elem.scrollIntoView({
-          behavior: "smooth",
-        });
-      }
+      clickScrollTo(lenis, elem);
       // Update hash in URL without jumping
       window.history.pushState(null, "", href);
       setActiveSection(href);

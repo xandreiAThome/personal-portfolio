@@ -1,9 +1,9 @@
 /**
  * The scroll range where the camera holds at one Waypoint. Between the `end`
- * of one Stop and the `start` of the next, the camera flies to the next
+ * of one hold range and the `start` of the next, the camera flies to the next
  * Waypoint.
  */
-export interface Stop {
+export interface HoldRange {
   start: number;
   end: number;
 }
@@ -25,18 +25,18 @@ export interface SectionBox {
 }
 
 /**
- * The Stop of each Section. The camera holds at a Waypoint from the moment its
+ * The hold range of each Section. The camera holds at a Waypoint from the moment its
  * Section's top reaches the top of the screen until its bottom reaches the
  * bottom of the screen. So the flight to the next Waypoint takes one screen of
  * scrolling, while the next Section scrolls in.
  *
  * @param maxScroll The largest scroll position of the page.
  */
-export function sectionStops(
+export function sectionHoldRanges(
   sections: readonly SectionBox[],
   viewportHeight: number,
   maxScroll: number,
-): Stop[] {
+): HoldRange[] {
   return sections.map(({ top, height }) => {
     const start = Math.min(top, maxScroll);
     const end = Math.min(Math.max(start, top + height - viewportHeight), maxScroll);
@@ -44,7 +44,7 @@ export function sectionStops(
   });
 }
 
-export type Vec3 =readonly [number, number, number];
+export type Vec3 = readonly [number, number, number];
 
 /** Where the camera is and the point it looks at. */
 export interface CameraPose {
@@ -78,14 +78,13 @@ function curvePoint(points: Vec3[], from: number, to: number, t: number): Vec3 {
   const p3 = points[to + 1] ?? mirror(p1, p2);
   const t2 = t * t;
   const t3 = t2 * t;
-  return [0, 1, 2].map(
-    (i) =>
-      0.5 *
-      (2 * p1[i] +
-        (p2[i] - p0[i]) * t +
-        (2 * p0[i] - 5 * p1[i] + 4 * p2[i] - p3[i]) * t2 +
-        (3 * p1[i] - p0[i] - 3 * p2[i] + p3[i]) * t3),
-  ) as unknown as Vec3;
+  const axis = (i: 0 | 1 | 2) =>
+    0.5 *
+    (2 * p1[i] +
+      (p2[i] - p0[i]) * t +
+      (2 * p0[i] - 5 * p1[i] + 4 * p2[i] - p3[i]) * t2 +
+      (3 * p1[i] - p0[i] - 3 * p2[i] + p3[i]) * t3);
+  return [axis(0), axis(1), axis(2)];
 }
 
 /** Reflects `point` through `center`. */
@@ -94,16 +93,16 @@ function mirror(point: Vec3, center: Vec3): Vec3 {
 }
 
 /** Turns a scroll position into Journey progress. */
-export function journeyProgress(scroll: number, stops: Stop[]): JourneyProgress {
-  for (let i = 0; i < stops.length - 1; i++) {
-    const leave = stops[i].end;
-    const arrive = stops[i + 1].start;
+export function journeyProgress(scroll: number, holdRanges: HoldRange[]): JourneyProgress {
+  for (let i = 0; i < holdRanges.length - 1; i++) {
+    const leave = holdRanges[i].end;
+    const arrive = holdRanges[i + 1].start;
     if (scroll < arrive) {
       if (scroll <= leave) return { from: i, to: i, t: 0 };
       return { from: i, to: i + 1, t: (scroll - leave) / (arrive - leave) };
     }
   }
-  const last = Math.max(stops.length - 1, 0);
+  const last = Math.max(holdRanges.length - 1, 0);
   return { from: last, to: last, t: 0 };
 }
 

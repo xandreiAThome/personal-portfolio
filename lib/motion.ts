@@ -1,3 +1,5 @@
+import type Lenis from "lenis";
+
 /** The ease-out curve that every Section uses for its entrance animations. */
 export const EASE_OUT = [0.25, 1, 0.5, 1] as const;
 
@@ -13,3 +15,13 @@ export const CLICK_SCROLL = {
   // easeOutExpo
   easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
 } as const;
+
+/**
+ * Scrolls to `target`, a scroll position or an element, after a click. It
+ * uses Lenis when it is ready, or else the browser's smooth scroll.
+ */
+export function clickScrollTo(lenis: Lenis | undefined, target: number | HTMLElement) {
+  if (lenis) lenis.scrollTo(target, CLICK_SCROLL);
+  else if (typeof target === "number") window.scrollTo({ top: target, behavior: "smooth" });
+  else target.scrollIntoView({ behavior: "smooth" });
+}
