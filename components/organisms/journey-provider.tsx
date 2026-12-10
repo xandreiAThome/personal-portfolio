@@ -24,10 +24,14 @@ import {
   anchoredStretchEnd,
   buildTimeline,
   sampleTimeline,
-  type AstrophotoTargetDistance,
   type JourneyTimeline,
-  type ProjectStarDistance,
 } from "@/lib/journey/timeline";
+import {
+  flightDistanceOptions,
+  type AstrophotoTargetDistance,
+  type FlightDistanceOptions,
+  type ProjectStarDistance,
+} from "@/lib/journey/readout-text";
 import {
   astrophotoStopIndex,
   buildControlledStops,
@@ -97,10 +101,8 @@ interface Journey {
    * (`skills`), each Project (`projects-<i>`) and each Astrophoto (`astrophotos-<i>`).
    */
   activeStop: JourneyStopId;
-  /** The star of each Project, in `order`, for the readout and the Flight captions. */
-  projectStars: readonly ProjectStarDistance[];
-  /** The object of each Astrophoto, in `order`, for the readout and the Flight captions. */
-  astrophotoTargets: readonly AstrophotoTargetDistance[];
+  /** The live distances, the Project stars and the Astrophoto objects that the readout and the Flight captions count between. */
+  distances: FlightDistanceOptions;
   /** Where the anchored stretch hands off to free scrolling, in screen heights. See `anchoredStretchEnd`. */
   anchoredEnd: number;
   /** Scrolls to the Hold of a Waypoint by index, so the camera flies there. */
@@ -205,6 +207,10 @@ export function JourneyProvider({
   const layout = useMemo(
     () => (mode === "live" ? sceneLayout(skyTime) : null),
     [mode, skyTime],
+  );
+  const distances = useMemo(
+    () => flightDistanceOptions(layout, projectStars, astrophotoTargets),
+    [layout, projectStars, astrophotoTargets],
   );
 
   const holdRanges = useRef<HoldRange[]>([]);
@@ -719,8 +725,7 @@ export function JourneyProvider({
       frame,
       current,
       activeStop,
-      projectStars,
-      astrophotoTargets,
+      distances,
       anchoredEnd,
       flyTo,
       flyToSection,
@@ -741,8 +746,7 @@ export function JourneyProvider({
       timeline,
       current,
       activeStop,
-      projectStars,
-      astrophotoTargets,
+      distances,
       anchoredEnd,
       flyTo,
       flyToSection,
