@@ -34,7 +34,7 @@ Each item in `socialLinks` has these fields:
 - `url`: the link address. Use `mailto:` for an email address.
 - `icon`: one of `FaGithub`, `CiLinkedin` or `MdOutlineEmail`. Other names stop the build. To add an icon, add its name in `lib/content/social-icons.ts` and its icon in `components/organisms/contact-section.tsx`.
 
-The `photo` in `about.md` is also the sun in the Hero.
+The `photo` in `about.md` shows in the About Section.
 
 ## Project files
 
@@ -50,7 +50,7 @@ Each file in `projects/` is one Project. The file name, without `.md`, is the Pr
 | `link` | no | The public web address of the Project |
 | `private` | no | `true` if the code is private. The default is `false` |
 
-The body is the full description of the Project.
+The body is the full description of the Project. It shows in the Project panel, which opens when a visitor clicks the card. The panel has its own link, `#project-<id>`, for example `#project-pyscribe`.
 
 ## Accent colors
 
