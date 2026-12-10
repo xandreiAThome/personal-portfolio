@@ -37,6 +37,16 @@ function subscribeToClock(onTick: () => void) {
 const getClockSeconds = () => Math.floor(Date.now() / 1000);
 const getServerClockSeconds = () => null;
 
+function formatManilaTime(seconds: number) {
+  return new Date(seconds * 1000).toLocaleString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+    timeZone: "Asia/Manila",
+  });
+}
+
 export function ContactSection() {
   const [formState, setFormState] = useState({
     name: "",
@@ -321,13 +331,9 @@ export function ContactSection() {
               <p className="sm:text-lg text-base text-foreground/40 font-mono leading-loose">
                 LOC: MANILA, PH <br />
                 TIME:{" "}
-                {clockSeconds !== null ? new Date(clockSeconds * 1000).toLocaleString("en-US", {
-                  hour: "numeric",
-                  minute: "2-digit",
-                  second: "2-digit",
-                  hour12: true,
-                  timeZone: "Asia/Manila",
-                }) : "--:--:--"}{" "}
+                {clockSeconds !== null
+                  ? formatManilaTime(clockSeconds)
+                  : "--:--:--"}{" "}
                 PHT
               </p>
             </div>
