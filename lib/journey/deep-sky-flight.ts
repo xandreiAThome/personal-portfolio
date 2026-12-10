@@ -7,14 +7,7 @@ import {
   type PreparedKeys,
   type ScenePart,
 } from "./earth-to-sun";
-import {
-  astrophotoHoldIndex,
-  isAstrophotoToAstrophotoFlight,
-  isProjectsToAstrophotosFlight,
-  isProjectsToContactFlight,
-  piecewiseStops,
-  type TimelineSample,
-} from "./timeline";
+import { flightAt, itemHoldIndex, piecewiseStops, type TimelineSample } from "./timeline";
 import { deepSkyPosition, type SceneLayout } from "@/lib/sky/layout";
 import type { SkyPosition } from "@/lib/sky/coordinates";
 import { add, length, normalize, scale, sub, turnToward, type Vec3 } from "@/lib/sky/vector";
@@ -188,21 +181,27 @@ export function deepSkyFlightPath(
   const exitPose = frames.length ? holdPoseOf(frames[frames.length - 1], 1) : contact;
 
   const poseAt = (sample: TimelineSample): CameraPose | null => {
-    const hold = astrophotoHoldIndex(sample);
+    const hold = itemHoldIndex(sample, "astrophotos");
     if (hold !== null) return frames[hold] ? holdPoseOf(frames[hold], sample.t) : null;
-    if (isProjectsToAstrophotosFlight(sample)) return toFirstObject ? toFirstObject(sample.t) : null;
-    if (isProjectsToContactFlight(sample)) return frames.length ? null : interpolateKeys(toGalaxy, sample.t);
-    if (isAstrophotoToAstrophotoFlight(sample) && sample.span.kind === "flight") {
-      const flight = shortFlights[sample.span.fromItemIndex ?? 0];
-      return flight ? flight(sample.t) : null;
+    const flight = flightAt(sample);
+    switch (flight?.kind) {
+      case "projects-to-astrophotos":
+        return toFirstObject ? toFirstObject(flight.t) : null;
+      case "projects-to-contact":
+        return frames.length ? null : interpolateKeys(toGalaxy, flight.t);
+      case "astrophoto-to-astrophoto": {
+        const next = shortFlights[flight.span.fromItemIndex ?? 0];
+        return next ? next(flight.t) : null;
+      }
+      default:
+        return null;
     }
-    return null;
   };
 
   return { poseAt, exitPose };
 }
 
-/** How visible each part of the scene is at the Astrophoto Holds: the real stars frame each object, and the nearby stars are behind the camera. */
+/** How visible each part of the scene is at the Astrophoto Holds: the real stars frame each object. */
 export const ASTROPHOTOS_VISIBILITY: Partial<Record<ScenePart, number>> = {
   stars: 0.8,
   deepSky: 1,
@@ -216,7 +215,8 @@ export const ASTROPHOTOS_VISIBILITY: Partial<Record<ScenePart, number>> = {
  */
 export function deepSkyFlightVisibility(part: ScenePart, sample: TimelineSample): number | null {
   const { t } = sample;
-  if (isProjectsToAstrophotosFlight(sample)) {
+  const flight = flightAt(sample);
+  if (flight?.kind === "projects-to-astrophotos") {
     switch (part) {
       case "stars":
         return 0.8;
@@ -232,7 +232,7 @@ export function deepSkyFlightVisibility(part: ScenePart, sample: TimelineSample)
         return 0;
     }
   }
-  if (isProjectsToContactFlight(sample)) {
+  if (flight?.kind === "projects-to-contact") {
     switch (part) {
       case "stars":
         return piecewiseStops(t, [[0, 0.8], [0.75, 0]]);
@@ -246,7 +246,7 @@ export function deepSkyFlightVisibility(part: ScenePart, sample: TimelineSample)
         return 0;
     }
   }
-  if (astrophotoHoldIndex(sample) !== null || isAstrophotoToAstrophotoFlight(sample)) {
+  if (itemHoldIndex(sample, "astrophotos") !== null || flight?.kind === "astrophoto-to-astrophoto") {
     return ASTROPHOTOS_VISIBILITY[part] ?? 0;
   }
   return null;

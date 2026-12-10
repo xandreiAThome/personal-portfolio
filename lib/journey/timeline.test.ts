@@ -8,7 +8,8 @@ import {
   isHoldAt,
   isHomeToAboutFlight,
   isSkillsHold,
-  projectIndexAt,
+  flightAt,
+  itemIndexAt,
   sampleTimeline,
 } from "./timeline";
 import { loadAstrophotos } from "@/lib/content";
@@ -148,7 +149,7 @@ describe("Project Holds", () => {
 
   it("names the Project in view: at its Hold, and the nearer Project during a short Flight", () => {
     const timeline = buildTimeline({ projectCount: 3, astrophotoCount: 0 });
-    const at = (screens: number) => projectIndexAt(sampleTimeline(timeline, screens));
+    const at = (screens: number) => itemIndexAt(sampleTimeline(timeline, screens), "projects");
 
     expect(at(6.5)).toBeNull(); // Skill Constellation Hold
     expect(at(8.0)).toBeNull(); // first half of the Flight from the Sun
@@ -160,6 +161,39 @@ describe("Project Holds", () => {
     expect(at(13.0)).toBe(2);
     expect(at(14.5)).toBe(2); // first half of the Flight away from the last Project
     expect(at(15.5)).toBeNull();
+  });
+
+  it("names the Astrophoto in view the same way", () => {
+    const timeline = buildTimeline({ projectCount: 1, astrophotoCount: 2 });
+    const at = (screens: number) => itemIndexAt(sampleTimeline(timeline, screens), "astrophotos");
+
+    expect(at(10.0)).toBeNull(); // the Project Hold
+    expect(at(11.0)).toBeNull(); // first half of the Flight out to the deep sky
+    expect(at(12.5)).toBe(0); // second half of it
+    expect(at(13.5)).toBe(0); // the first Astrophoto Hold
+    expect(at(14.1)).toBe(0); // short Flight 0 -> 1, first half
+    expect(at(14.4)).toBe(1); // short Flight 0 -> 1, second half
+  });
+});
+
+describe("flightAt", () => {
+  it("tells each Flight apart, and nothing during a Hold", () => {
+    const withPhotos = buildTimeline({ projectCount: 2, astrophotoCount: 2 });
+    const kinds = withPhotos.spans.flatMap((span) =>
+      span.kind === "flight" ? [flightAt({ span, t: 0.5, scrollScreens: span.start })?.kind] : [],
+    );
+    expect(kinds).toEqual([
+      "home-to-about",
+      "about-to-skills",
+      "about-to-projects",
+      "project-to-project",
+      "projects-to-astrophotos",
+      "astrophoto-to-astrophoto",
+      "astrophotos-to-contact",
+    ]);
+    const noPhotos = buildTimeline({ projectCount: 1, astrophotoCount: 0 });
+    expect(flightAt(sampleTimeline(noPhotos, 11.0))?.kind).toBe("projects-to-contact");
+    expect(flightAt(sampleTimeline(noPhotos, 10.0))).toBeNull();
   });
 });
 

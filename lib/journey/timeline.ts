@@ -221,86 +221,74 @@ export function isEarthToSunFlight(sample: TimelineSample): boolean {
   return isHomeToAboutFlight(sample) || isAboutToSkillsFlight(sample);
 }
 
-/** True when `sample` is inside the long Flight from the Sun to the first Project star (`flight-about-to-projects`). */
-export function isAboutToProjectsFlight(sample: TimelineSample): boolean {
-  return sample.span.kind === "flight" && sample.span.id === "flight-about-to-projects";
+/** A Waypoint with one Hold for each of its items: each Project or each Astrophoto. */
+export type ItemWaypointId = "projects" | "astrophotos";
+
+/**
+ * Which Flight a Flight span is, for the camera, the readout and the Flight
+ * captions:
+ *
+ * - `home-to-about`: Manila to Earth orbit.
+ * - `about-to-skills`: Earth orbit past the Moon to the Solar System.
+ * - `about-to-projects`: the Sun to the first Project star.
+ * - `project-to-project`: a short Flight between two Project stars.
+ * - `projects-to-astrophotos`: the last Project star out to the first deep-sky object.
+ * - `astrophoto-to-astrophoto`: a short Flight between two deep-sky objects.
+ * - `projects-to-contact`: the last Project star straight to the Milky Way, without Astrophotos.
+ * - `astrophotos-to-contact`: the last deep-sky object to the Milky Way.
+ */
+export type FlightKind =
+  | "home-to-about"
+  | "about-to-skills"
+  | "about-to-projects"
+  | "project-to-project"
+  | "projects-to-astrophotos"
+  | "astrophoto-to-astrophoto"
+  | "projects-to-contact"
+  | "astrophotos-to-contact";
+
+/** The Flight at a sample: which Flight it is, its span, and the progress `t` along it. */
+export interface FlightAt {
+  kind: FlightKind;
+  span: FlightSpan;
+  t: number;
 }
 
-/** The index of the Project whose Hold holds `sample`, or `null` outside the Project Holds. */
-export function projectHoldIndex(sample: TimelineSample): number | null {
+const FLIGHT_KINDS: Record<string, FlightKind> = {
+  "home->about": "home-to-about",
+  "about->projects": "about-to-projects",
+  "projects->projects": "project-to-project",
+  "projects->astrophotos": "projects-to-astrophotos",
+  "astrophotos->astrophotos": "astrophoto-to-astrophoto",
+  "projects->contact": "projects-to-contact",
+  "astrophotos->contact": "astrophotos-to-contact",
+};
+
+/** Tells which Flight holds `sample`, or `null` during a Hold. */
+export function flightAt(sample: TimelineSample): FlightAt | null {
+  const { span, t } = sample;
+  if (span.kind !== "flight") return null;
+  const kind = span.id === "flight-about-to-skills" ? "about-to-skills" : FLIGHT_KINDS[`${span.from}->${span.to}`];
+  return kind ? { kind, span, t } : null;
+}
+
+/** The index of the item (Project or Astrophoto) whose Hold holds `sample`, or `null` outside that Waypoint's Holds. */
+export function itemHoldIndex(sample: TimelineSample, waypoint: ItemWaypointId): number | null {
   const { span } = sample;
-  if (span.kind !== "hold" || span.waypoint !== "projects") return null;
+  if (span.kind !== "hold" || span.waypoint !== waypoint) return null;
   return span.itemIndex ?? 0;
 }
 
-/** True when `sample` is inside a short Flight between two Project stars. */
-export function isProjectToProjectFlight(sample: TimelineSample): boolean {
-  return sample.span.kind === "flight" && sample.span.from === "projects" && sample.span.to === "projects";
-}
-
-/** True when `sample` is inside the long Flight that leaves the last Project star. */
-export function isLeavingProjectsFlight(sample: TimelineSample): boolean {
-  return sample.span.kind === "flight" && sample.span.from === "projects" && sample.span.to !== "projects";
-}
-
 /**
- * The index of the Project in view at `sample`: the Project of the Hold, or
- * the nearer Project during a Flight to, between or away from the Project
- * stars. `null` when no Project is in view.
+ * The index of the item (Project or Astrophoto) in view at `sample`: the
+ * item of the Hold, or the nearer item during a Flight to, between or away
+ * from that Waypoint's items. `null` when none of them is in view.
  */
-export function projectIndexAt(sample: TimelineSample): number | null {
-  const hold = projectHoldIndex(sample);
-  if (hold !== null) return hold;
+export function itemIndexAt(sample: TimelineSample, waypoint: ItemWaypointId): number | null {
   const { span, t } = sample;
-  if (span.kind !== "flight") return null;
-  if (isAboutToProjectsFlight(sample)) return t >= 0.5 ? 0 : null;
-  if (isProjectToProjectFlight(sample)) {
-    return t < 0.5 ? (span.fromItemIndex ?? 0) : (span.toItemIndex ?? 0);
-  }
-  if (isLeavingProjectsFlight(sample)) {
-    return t < 0.5 ? (span.fromItemIndex ?? 0) : null;
-  }
-  return null;
-}
-
-/** True when `sample` is inside the long Flight from the last Project star to the first deep-sky object. */
-export function isProjectsToAstrophotosFlight(sample: TimelineSample): boolean {
-  return sample.span.kind === "flight" && sample.span.from === "projects" && sample.span.to === "astrophotos";
-}
-
-/** True when `sample` is inside the long Flight from the last Project star straight to the Milky Way (no Astrophotos). */
-export function isProjectsToContactFlight(sample: TimelineSample): boolean {
-  return sample.span.kind === "flight" && sample.span.from === "projects" && sample.span.to === "contact";
-}
-
-/** The index of the Astrophoto whose Hold holds `sample`, or `null` outside the Astrophoto Holds. */
-export function astrophotoHoldIndex(sample: TimelineSample): number | null {
-  const { span } = sample;
-  if (span.kind !== "hold" || span.waypoint !== "astrophotos") return null;
-  return span.itemIndex ?? 0;
-}
-
-/** True when `sample` is inside a short Flight (a camera turn) between two Astrophoto objects. */
-export function isAstrophotoToAstrophotoFlight(sample: TimelineSample): boolean {
-  return sample.span.kind === "flight" && sample.span.from === "astrophotos" && sample.span.to === "astrophotos";
-}
-
-/**
- * The index of the Astrophoto in view at `sample`: the Astrophoto of the
- * Hold, or the nearer object during a Flight to, between or away from the
- * deep-sky objects. `null` when no Astrophoto is in view.
- */
-export function astrophotoIndexAt(sample: TimelineSample): number | null {
-  const hold = astrophotoHoldIndex(sample);
-  if (hold !== null) return hold;
-  const { span, t } = sample;
-  if (span.kind !== "flight") return null;
-  if (isProjectsToAstrophotosFlight(sample)) return t >= 0.5 ? 0 : null;
-  if (isAstrophotoToAstrophotoFlight(sample)) {
-    return t < 0.5 ? (span.fromItemIndex ?? 0) : (span.toItemIndex ?? 0);
-  }
-  if (span.from === "astrophotos") return t < 0.5 ? (span.fromItemIndex ?? null) : null;
-  return null;
+  if (span.kind === "hold") return itemHoldIndex(sample, waypoint);
+  if (t < 0.5) return span.from === waypoint ? (span.fromItemIndex ?? 0) : null;
+  return span.to === waypoint ? (span.toItemIndex ?? 0) : null;
 }
 
 /** Evaluates which Hold or Flight is active at a scroll position in screen heights. */

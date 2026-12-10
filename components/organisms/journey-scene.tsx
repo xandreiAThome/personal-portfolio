@@ -10,8 +10,7 @@ import {
   anchoredContentLayout,
   astrophotoContentLayout,
   projectContentLayout,
-  type AstrophotoAnchors,
-  type ProjectAnchors,
+  type ItemAnchors,
 } from "@/lib/journey/anchors";
 import {
   aboutFramingWeight,
@@ -19,28 +18,25 @@ import {
   EARTH_RADIUS,
   earthToSunPath,
 } from "@/lib/journey/earth-to-sun";
-import { astrophotoPlateState, projectPlateState } from "@/lib/journey/plate";
+import { itemPlateState } from "@/lib/journey/plate";
 import { cameraPose } from "@/lib/journey/progress";
 import { deepSkyFlightPath } from "@/lib/journey/deep-sky-flight";
-import { projectStopIndex } from "@/lib/journey/step-scroll";
+import { itemIndexIn } from "@/lib/journey/step-scroll";
 import { STAR_HOLD_DEPTH, starFlightPath } from "@/lib/journey/star-flight";
 import {
+  flightAt,
   isAboutHold,
-  isAboutToProjectsFlight,
   isAboutToSkillsFlight,
-  isAstrophotoToAstrophotoFlight,
   isHoldAt,
   isHomeToAboutFlight,
-  isProjectsToAstrophotosFlight,
-  isProjectsToContactFlight,
-  isProjectToProjectFlight,
   isSkillsHold,
   ramp,
   sampleTimeline,
+  type ItemWaypointId,
 } from "@/lib/journey/timeline";
+import { NARROW_SCREEN } from "@/lib/browser-support";
 import type { WaypointId } from "@/lib/journey/waypoints";
 import { sceneLayout, type SceneLayout } from "@/lib/sky/layout";
-import type { Vec3 } from "@/lib/sky/vector";
 import { BACKGROUND_HEX } from "@/lib/theme";
 import type { HeadingPart } from "@/lib/content";
 import { useJourney } from "@/components/organisms/journey-provider";
@@ -181,7 +177,7 @@ export default function JourneyScene({
     () => deepSkyTargets.map(({ name }): HeadingLine[] => [{ runs: [{ text: name, italic: false }] }]),
     [deepSkyTargets],
   );
-  const activeProject = projectStopIndex(activeStop);
+  const activeProject = itemIndexIn(activeStop, "projects");
   const [hoveredSkill, setHoveredSkill] = useState<number | null>(null);
   const labelLayerRef = useRef<HTMLDivElement>(null);
 
@@ -229,16 +225,20 @@ export default function JourneyScene({
     if (isAboutToSkillsFlight(sample)) return ramp(sample.t, 0.88, 0.99);
     if (isSkillsHold(sample)) return 1;
     // On each long Flight the old names leave with the place, and the new names arrive with the next.
-    if (isAboutToProjectsFlight(sample) || isProjectsToAstrophotosFlight(sample)) {
-      return sample.t < 0.5 ? 1 - ramp(sample.t, 0.02, 0.2) : ramp(sample.t, 0.72, 0.92);
+    const flight = flightAt(sample);
+    const t = flight?.t ?? 0;
+    switch (flight?.kind) {
+      case "about-to-projects":
+      case "projects-to-astrophotos":
+        return t < 0.5 ? 1 - ramp(t, 0.02, 0.2) : ramp(t, 0.72, 0.92);
+      case "projects-to-contact":
+        return t < 0.5 ? 1 - ramp(t, 0.02, 0.2) : ramp(t, 0.82, 0.98);
+      case "project-to-project":
+      case "astrophoto-to-astrophoto":
+        return 1 - 0.6 * Math.sin(Math.PI * t);
+      default:
+        return 1;
     }
-    if (isProjectsToContactFlight(sample)) {
-      return sample.t < 0.5 ? 1 - ramp(sample.t, 0.02, 0.2) : ramp(sample.t, 0.82, 0.98);
-    }
-    if (isProjectToProjectFlight(sample) || isAstrophotoToAstrophotoFlight(sample)) {
-      return 1 - 0.6 * Math.sin(Math.PI * sample.t);
-    }
-    return 1;
   };
 
   return (
@@ -269,8 +269,8 @@ export default function JourneyScene({
           aboutLines={aboutLines}
           skillsLines={skillsLines}
         />
-        <ProjectHeadings anchors={projectAnchors} lines={projectLines} />
-        <AstrophotoHeadings anchors={astrophotoAnchors} lines={astrophotoLines} />
+        <ItemHeadings waypoint="projects" anchors={projectAnchors} lines={projectLines} maxWideFraction={0.34} />
+        <ItemHeadings waypoint="astrophotos" anchors={astrophotoAnchors} lines={astrophotoLines} maxWideFraction={0.5} />
         <SolarSystem layout={layout} />
         <SkillConstellation
           constellation={constellation}
@@ -311,7 +311,7 @@ function AnchoredHeadings({
 }) {
   const { timeline, frame } = useJourney();
   const { size } = useThree();
-  const isNarrow = size.width < 768;
+  const isNarrow = size.width < NARROW_SCREEN;
   const skillsHoldEnd = timeline.holdById("hold-skills")?.end ?? 7.0;
 
   const getHeroOpacity = () => {
@@ -353,7 +353,7 @@ function AnchoredHeadings({
     if (isSkillsHold(sample)) {
       return 1;
     }
-    if (isAboutToProjectsFlight(sample)) {
+    if (flightAt(sample)?.kind === "about-to-projects") {
       return 1 - ramp(sample.t, 0.02, 0.14);
     }
     return 0;
@@ -393,115 +393,44 @@ function AnchoredHeadings({
   );
 }
 
-/** The 3D title of each Project beside its star, facing the camera. */
-function ProjectHeadings({
+/**
+ * The 3D heading of each item, facing the camera: each Project's title beside
+ * its star, or each Astrophoto's object name above its Plate. It shows with
+ * the item's Plate.
+ */
+function ItemHeadings({
+  waypoint,
   anchors,
   lines,
+  maxWideFraction,
 }: {
-  anchors: readonly ProjectAnchors[];
+  waypoint: ItemWaypointId;
+  anchors: readonly ItemAnchors[];
   lines: readonly (readonly HeadingLine[])[];
+  /** How much of a wide screen's width a heading may take. */
+  maxWideFraction: number;
 }) {
+  const { timeline, frame, sceneMode } = useJourney();
   const { size } = useThree();
-  const isNarrow = size.width < 768;
+  const isNarrow = size.width < NARROW_SCREEN;
   return (
     <>
       {anchors.map((anchor, index) => (
-        <ProjectHeading
+        <Heading3D
           key={index}
-          index={index}
           lines={lines[index]}
           position={isNarrow ? anchor.headingMobilePosition : anchor.headingDesktopPosition}
+          faceCamera
           size={isNarrow ? anchor.headingMobileSize : anchor.headingDesktopSize}
-          isNarrow={isNarrow}
+          maxViewportWidthFraction={isNarrow ? 0.84 : maxWideFraction}
+          getOpacity={() =>
+            sceneMode === "live"
+              ? itemPlateState(sampleTimeline(timeline, frame.current.scrollScreens), waypoint, index).opacity
+              : 0
+          }
         />
       ))}
     </>
-  );
-}
-
-function ProjectHeading({
-  index,
-  lines,
-  position,
-  size,
-  isNarrow,
-}: {
-  index: number;
-  lines: readonly HeadingLine[];
-  position: Vec3;
-  size: number;
-  isNarrow: boolean;
-}) {
-  const { timeline, frame, sceneMode } = useJourney();
-  return (
-    <Heading3D
-      lines={lines}
-      position={position}
-      faceCamera
-      size={size}
-      maxViewportWidthFraction={isNarrow ? 0.84 : 0.34}
-      getOpacity={() =>
-        sceneMode === "live"
-          ? projectPlateState(sampleTimeline(timeline, frame.current.scrollScreens), index).opacity
-          : 0
-      }
-    />
-  );
-}
-
-/** The 3D name of each Astrophoto's object above its Plate, facing the camera. */
-function AstrophotoHeadings({
-  anchors,
-  lines,
-}: {
-  anchors: readonly AstrophotoAnchors[];
-  lines: readonly (readonly HeadingLine[])[];
-}) {
-  const { size } = useThree();
-  const isNarrow = size.width < 768;
-  return (
-    <>
-      {anchors.map((anchor, index) => (
-        <AstrophotoHeading
-          key={index}
-          index={index}
-          lines={lines[index]}
-          position={isNarrow ? anchor.headingMobilePosition : anchor.headingDesktopPosition}
-          size={isNarrow ? anchor.headingMobileSize : anchor.headingDesktopSize}
-          isNarrow={isNarrow}
-        />
-      ))}
-    </>
-  );
-}
-
-function AstrophotoHeading({
-  index,
-  lines,
-  position,
-  size,
-  isNarrow,
-}: {
-  index: number;
-  lines: readonly HeadingLine[];
-  position: Vec3;
-  size: number;
-  isNarrow: boolean;
-}) {
-  const { timeline, frame, sceneMode } = useJourney();
-  return (
-    <Heading3D
-      lines={lines}
-      position={position}
-      faceCamera
-      size={size}
-      maxViewportWidthFraction={isNarrow ? 0.84 : 0.5}
-      getOpacity={() =>
-        sceneMode === "live"
-          ? astrophotoPlateState(sampleTimeline(timeline, frame.current.scrollScreens), index).opacity
-          : 0
-      }
-    />
   );
 }
 
@@ -557,8 +486,8 @@ function CameraRig({
     driftWeight.current += (targetDrift - driftWeight.current) * Math.min(dt * driftRate, 1);
     if (driftWeight.current < 1e-4 && targetDrift === 0) driftWeight.current = 0;
 
-    const starPath = size.width < 768 ? narrowPath : widePath;
-    const deepSkyPath = size.width < 768 ? narrowDeepSky : wideDeepSky;
+    const starPath = size.width < NARROW_SCREEN ? narrowPath : widePath;
+    const deepSkyPath = size.width < NARROW_SCREEN ? narrowDeepSky : wideDeepSky;
 
     const applyAmbientDrift = () => {
       const w = driftWeight.current;
@@ -599,7 +528,7 @@ function CameraRig({
       const { position, target, up } = applyAboutViewportFraming(
         rawPose,
         aboutFramingWeight(sample),
-        size.width < 768,
+        size.width < NARROW_SCREEN,
       );
       camera.position.set(...position);
       camera.up.set(...up);

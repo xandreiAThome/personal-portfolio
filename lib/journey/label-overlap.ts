@@ -1,11 +1,17 @@
 /** Priority tiers for projected scene labels. Higher priority stays visible on overlap. */
 export const LABEL_PRIORITY = {
+  /** The star of the Project in view wins over every other label. */
+  activeProjectStar: 25,
   /** Sun, Moon, and planet names always win over skill labels. */
   planet: 20,
+  /** The stars of the Projects: as important as the planets. */
+  projectStar: 20,
   /** Skill Constellation star labels. */
   skill: 10,
   /** Compass cardinal points and subtle reference marks. */
   cardinal: 5,
+  /** The other real stars near the Sun: reference marks, like the compass points. */
+  nearbyStar: 5,
 } as const;
 
 export interface ProjectedLabelBox {

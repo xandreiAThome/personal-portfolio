@@ -208,7 +208,7 @@ export function sceneLayout(date: Date): SceneLayout {
       home: { position: [0, 0, 0], target: homeTarget(sunSkyDirection), up: [0, 1, 0] },
       about: { position: aboutPosition, target: aboutEndTarget, up: eclipticNorth },
       projects: { position: scale(overEcliptic, 2600), target: [0, 0, 0], up: eclipticNorth },
-      // The camera turns toward the Astrophoto in view. See `CameraRig` in journey-scene.tsx.
+      // In the live scene the camera flies out toward the Astrophoto in view. See `CameraRig` in journey-scene.tsx.
       astrophotos: lookFromEarth(towardCenter, celestialNorth),
       contact: {
         position: add(contactTarget, scale(overDisk, 16_000)),

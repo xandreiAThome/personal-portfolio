@@ -4,7 +4,10 @@ import {
   buildControlledStops,
   canScrollInDirection,
   completeFlight,
-  controlledStopFor,
+  flightTargetOf,
+  itemHoldId,
+  itemIndexIn,
+  parseItemHoldId,
   createStepScrollState,
   flightDurationSec,
   flightEasing,
@@ -61,13 +64,22 @@ describe("step-scroll stops and flight durations", () => {
   });
 
   it("maps the Projects and Astrophotos Waypoints to their first item", () => {
-    expect(controlledStopFor("projects")).toBe("projects-0");
-    expect(controlledStopFor("projects-3")).toBe("projects-3");
-    expect(controlledStopFor("astrophotos")).toBe("astrophotos-0");
-    expect(controlledStopFor("astrophotos-2")).toBe("astrophotos-2");
-    expect(controlledStopFor("skills")).toBe("skills");
-    expect(controlledStopFor("home")).toBe("home");
-    expect(controlledStopFor("contact")).toBe("contact");
+    expect(flightTargetOf("projects")).toBe("projects-0");
+    expect(flightTargetOf("projects-3")).toBe("projects-3");
+    expect(flightTargetOf("astrophotos")).toBe("astrophotos-0");
+    expect(flightTargetOf("astrophotos-2")).toBe("astrophotos-2");
+    expect(flightTargetOf("skills")).toBe("skills");
+    expect(flightTargetOf("home")).toBe("home");
+    expect(flightTargetOf("contact")).toBe("contact");
+  });
+
+  it("reads the Project or Astrophoto that a Hold id names", () => {
+    expect(parseItemHoldId(itemHoldId("projects", 3))).toEqual({ waypoint: "projects", index: 3 });
+    expect(parseItemHoldId("astrophotos-12")).toEqual({ waypoint: "astrophotos", index: 12 });
+    expect(parseItemHoldId("projects")).toBeNull();
+    expect(parseItemHoldId("skills")).toBeNull();
+    expect(itemIndexIn("astrophotos-2", "astrophotos")).toBe(2);
+    expect(itemIndexIn("astrophotos-2", "projects")).toBeNull();
   });
 
   it("uses tuned durations for adjacent stops and caps direct multi-stop jumps", () => {
@@ -81,7 +93,7 @@ describe("step-scroll stops and flight durations", () => {
     // A short Flight between two neighbouring Project stars.
     expect(flightDurationSec("projects-2", "projects-3")).toBeCloseTo(1.2, 2);
     expect(flightDurationSec("projects-3", "projects-2")).toBeCloseTo(1.2, 2);
-    // The long Flight out to the deep sky, a camera turn between two objects, and the Flight to the Milky Way.
+    // The long Flight out to the deep sky, a short Flight between two objects, and the Flight to the Milky Way.
     expect(flightDurationSec("projects-6", "astrophotos-0")).toBeCloseTo(1.8, 2);
     expect(flightDurationSec("astrophotos-0", "projects-6")).toBeCloseTo(1.8, 2);
     expect(flightDurationSec("astrophotos-0", "astrophotos-1")).toBeCloseTo(1.2, 2);
@@ -362,7 +374,7 @@ describe("step-scroll state machine transitions", () => {
       handleStepGesture(state, stops, { direction: -1, scrollY: 23300, nowMs: 1200 }).action,
     ).toBe("pass-through");
 
-    // Back at the last Astrophoto Hold (stop + 6): scrolling UP turns to the Astrophoto before it.
+    // Back at the last Astrophoto Hold (stop + 6): scrolling UP flies to the Astrophoto before it.
     const backUp = handleStepGesture(state, stops, { direction: -1, scrollY: 22506, nowMs: 1300 });
     expect(backUp.action).toBe("fly");
     if (backUp.action !== "fly") return;

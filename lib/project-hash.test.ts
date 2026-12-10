@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildControlledStops, itemHoldId } from "./journey/step-scroll";
 import { buildTimeline, sampleTimeline } from "./journey/timeline";
 import { projectHashTarget, projectSlug } from "./project-hash";
 
@@ -24,19 +25,21 @@ describe("projectHashTarget", () => {
   const ordered = ["betterallen", "grain-disease-vision-model", "lscs-website"];
   const timeline = buildTimeline({ projectCount: ordered.length, astrophotoCount: 0 });
 
-  it("scrolls to a position inside the Hold of the Project that the hash names", () => {
+  it("flies to a scroll position inside the Hold of the Project that the hash names", () => {
     for (const viewportHeight of [900, 844, 777]) {
+      const stops = buildControlledStops({ timeline, viewportHeight, maxScrollPx: 100_000 });
       ordered.forEach((slug, index) => {
-        const target = projectHashTarget(`#project-${slug}`, ordered, timeline, viewportHeight)!;
-        expect(target).toMatchObject({ slug, index });
-        const sample = sampleTimeline(timeline, target.scrollPx / viewportHeight);
+        const target = projectHashTarget(`#project-${slug}`, ordered)!;
+        expect(target).toEqual({ slug, index });
+        const stop = stops.find(({ id }) => id === itemHoldId("projects", target.index))!;
+        const sample = sampleTimeline(timeline, stop.targetPx / viewportHeight);
         expect(sample.span.id).toBe(`hold-projects-${index}`);
       });
     }
   });
 
   it("is null for a hash that names no known Project", () => {
-    expect(projectHashTarget("#project-unknown", ordered, timeline, 900)).toBeNull();
-    expect(projectHashTarget("#about", ordered, timeline, 900)).toBeNull();
+    expect(projectHashTarget("#project-unknown", ordered)).toBeNull();
+    expect(projectHashTarget("#about", ordered)).toBeNull();
   });
 });

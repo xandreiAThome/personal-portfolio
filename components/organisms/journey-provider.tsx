@@ -33,17 +33,17 @@ import {
   type ProjectStarDistance,
 } from "@/lib/journey/readout-text";
 import {
-  astrophotoStopIndex,
+  itemIndexIn,
   buildControlledStops,
   canScrollInDirection,
   completeFlight,
-  controlledStopFor,
+  flightTargetOf,
   createStepScrollState,
   flightDurationSec,
   flightEasing,
   handleStepGesture,
   HANDOFF_TOLERANCE_PX,
-  projectStopIndex,
+  parseItemHoldId,
   requestDirectFlight,
   resolveActiveStop,
   SETTLE_COOLDOWN_MS,
@@ -641,13 +641,7 @@ export function JourneyProvider({
       const onArrive = options?.onArrive;
       if (mode !== "live") {
         const sectionId: WaypointId =
-          stopId === "skills"
-            ? "about"
-            : projectStopIndex(stopId) !== null
-              ? "projects"
-              : astrophotoStopIndex(stopId) !== null
-                ? "astrophotos"
-                : (stopId as WaypointId);
+          stopId === "skills" ? "about" : (parseItemHoldId(stopId)?.waypoint ?? (stopId as WaypointId));
         const idx = waypointsRef.current.findIndex((w) => w.sectionId === sectionId);
         const holdRange = idx >= 0 ? holdRanges.current[idx] : undefined;
         if (holdRange) {
@@ -660,10 +654,10 @@ export function JourneyProvider({
         return;
       }
 
-      const controlledId = controlledStopFor(stopId);
-      if (controlledStopsRef.current.some((stop) => stop.id === controlledId)) {
+      const target = flightTargetOf(stopId);
+      if (controlledStopsRef.current.some((stop) => stop.id === target)) {
         const plan = requestDirectFlight(stepStateRef.current, controlledStopsRef.current, {
-          targetId: controlledId,
+          targetId: target,
           scrollY: window.scrollY,
           nowMs: performance.now(),
         });
@@ -739,7 +733,7 @@ export function JourneyProvider({
       sceneReady: effectiveSceneReady,
       markSceneReady,
       reportSceneFailure,
-      activeAstrophoto: astrophotoStopIndex(activeStop),
+      activeAstrophoto: itemIndexIn(activeStop, "astrophotos"),
     }),
     [
       waypoints,

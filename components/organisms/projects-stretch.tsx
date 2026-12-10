@@ -1,23 +1,21 @@
 "use client";
 
 import type React from "react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { useLenis } from "lenis/react";
 import { Badge } from "@/components/atoms/badge";
-import { FrameCorners, FrameLabel } from "@/components/atoms/frame";
+import { FrameLabel } from "@/components/atoms/frame";
 import { Markdown } from "@/components/atoms/markdown";
 import { Tag } from "@/components/atoms/tag";
 import { ProjectCard } from "@/components/molecules/project-card";
 import { SectionHeading } from "@/components/molecules/section-heading";
+import { ItemHold } from "@/components/organisms/item-hold";
 import { useJourney } from "@/components/organisms/journey-provider";
 import { ProjectPanel } from "@/components/organisms/project-panel";
-import { Plate, usePlateStage } from "@/components/organisms/scene/plate-stage";
 import type { Project, Section } from "@/lib/content";
-import { projectContentLayout, type ProjectAnchors } from "@/lib/journey/anchors";
-import { projectPlateState } from "@/lib/journey/plate";
-import { projectStopId } from "@/lib/journey/step-scroll";
-import { sampleTimeline } from "@/lib/journey/timeline";
+import { projectContentLayout, type ItemAnchors } from "@/lib/journey/anchors";
+import { itemHoldId } from "@/lib/journey/step-scroll";
 import { plateNumber } from "@/lib/plate-number";
 import {
   PROJECT_CARD_SCROLL_MARGIN,
@@ -28,7 +26,6 @@ import {
 } from "@/lib/project-hash";
 import { lightYears } from "@/lib/sky/readout";
 import { useIsMobile } from "@/lib/browser-support";
-import { cn } from "@/lib/utils";
 
 interface ProjectsStretchProps {
   section: Section<"projects">;
@@ -43,7 +40,7 @@ interface ProjectsStretchProps {
  *   screens each Project's image, tags and summary sit on a Plate beside its
  *   star; on phones (`< 768px`) they show in the fixed bottom caption area,
  *   joined to the star by a leader line. The 3D titles live in the scene
- *   (`ProjectHeadings` in journey-scene.tsx); the same titles stay here as
+ *   (`ItemHeadings` in journey-scene.tsx); the same titles stay here as
  *   visually hidden headings, in reading order.
  * - Static fallback (no WebGL or accessible mode): the Projects stacked in
  *   reading order over the static image.
@@ -79,7 +76,7 @@ export function ProjectsStretch({ section, projects }: ProjectsStretchProps) {
     if (deepLinkStarted.current || !lenis || sceneMode === "pending") return;
     if (sceneMode === "live" && !sceneReady) return;
     deepLinkStarted.current = true;
-    const target = projectHashTarget(window.location.hash, slugs, timeline, window.innerHeight);
+    const target = projectHashTarget(window.location.hash, slugs);
     if (!target) return;
     const arrive = () => {
       setArrivingSlug(null);
@@ -91,8 +88,8 @@ export function ProjectsStretch({ section, projects }: ProjectsStretchProps) {
       requestAnimationFrame(arrive);
       return;
     }
-    flyToStop(projectStopId(target.index), { onArrive: arrive });
-  }, [lenis, sceneMode, sceneReady, slugs, timeline, flyToStop, open]);
+    flyToStop(itemHoldId("projects", target.index), { onArrive: arrive });
+  }, [lenis, sceneMode, sceneReady, slugs, flyToStop, open]);
 
   // Hold the page still while the panel is open.
   useEffect(() => {
@@ -164,7 +161,7 @@ export function ProjectsStretch({ section, projects }: ProjectsStretchProps) {
         <Markdown html={section.body} className="sr-only" />
         <ol>
           {projects.map((project, index) => (
-            <ProjectStop
+            <ProjectHold
               key={project.slug}
               project={project}
               index={index}
@@ -181,187 +178,95 @@ export function ProjectsStretch({ section, projects }: ProjectsStretchProps) {
   );
 }
 
-interface ProjectStopProps {
+interface ProjectHoldProps {
   project: Project;
   index: number;
   total: number;
   /** The Project's 3D anchors, or `null` before the live scene is ready. */
-  anchors: ProjectAnchors | null;
+  anchors: ItemAnchors | null;
   isMobile: boolean;
   onOpen: () => void;
 }
 
 /** One Project at its star: a Plate on wide screens, the bottom caption on phones. */
-function ProjectStop({ project, index, total, anchors, isMobile, onOpen }: ProjectStopProps) {
-  const { timeline, frame, sceneMode, flyToStop } = useJourney();
-  const stage = usePlateStage();
-  const captionRef = useRef<HTMLDivElement>(null);
-  const lineRef = useRef<SVGLineElement>(null);
-  const dotRef = useRef<SVGCircleElement>(null);
+function ProjectHold({ project, index, total, anchors, isMobile, onOpen }: ProjectHoldProps) {
   const titleId = `project-title-${project.slug}`;
-
-  const getState = () => {
-    if (sceneMode !== "live") return { opacity: 0, faceWeight: 0 };
-    return projectPlateState(sampleTimeline(timeline, frame.current.scrollScreens), index);
-  };
-  const latestState = useRef(getState);
-  useLayoutEffect(() => {
-    latestState.current = getState;
-  });
-
-  // Phones: the bottom caption fades with the Plate state, and a leader line joins it to the star.
-  useEffect(() => {
-    if (!isMobile || !anchors) return;
-    let raf = 0;
-    const tick = () => {
-      const el = captionRef.current;
-      if (el) {
-        const { opacity } = latestState.current();
-        el.style.opacity = opacity.toFixed(3);
-        el.style.pointerEvents = opacity > 0.25 ? "auto" : "none";
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [isMobile, anchors]);
-
-  useEffect(() => {
-    if (!isMobile || !anchors || !stage || !lineRef.current || !dotRef.current) return;
-    const id = `mobile-project-${project.slug}`;
-    return stage.registerLeader(id, lineRef.current, dotRef.current, {
-      id,
-      anchor: anchors.mobileLeaderAnchor,
-      getOpacity: () => latestState.current().opacity,
-      getOrigin: (size) => {
-        const rect = captionRef.current?.getBoundingClientRect();
-        return { x: size.width / 2, y: rect ? rect.top : size.height - 220 };
-      },
-    });
-  }, [isMobile, anchors, stage, project.slug]);
-
   const handleOpen = (event: React.MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();
     onOpen();
   };
-  // A keyboard visitor who tabs to a Project flies to its star, so the Plate is in view.
-  const handleFocus = (event: React.FocusEvent<HTMLAnchorElement>) => {
-    if (sceneMode === "live" && event.currentTarget.matches(":focus-visible")) {
-      flyToStop(projectStopId(index));
-    }
-  };
-
   const plate = plateNumber("Pl.", index);
   const starText = `${project.star.name} · ${lightYears(project.star.distance)}`;
+  const link = {
+    href: `#${projectId(project.slug)}`,
+    "aria-haspopup": "dialog" as const,
+    "aria-labelledby": titleId,
+    onClick: handleOpen,
+  };
 
   return (
-    <li>
-      <h3 id={titleId} className="sr-only">
-        {project.title}
-      </h3>
-      {!isMobile ? (
-        <Plate
-          id={`project-plate-${project.slug}`}
-          projection={
-            anchors
-              ? {
-                  anchor: anchors.plateAnchor,
-                  restQuaternion: anchors.plateRestQuaternion,
-                  holdDistance: anchors.plateHoldDistance,
-                }
-              : null
-          }
-          backing="framed"
-          className="w-[360px] text-left"
-          getState={() => latestState.current()}
-        >
-          <a
-            href={`#${projectId(project.slug)}`}
-            aria-haspopup="dialog"
-            aria-labelledby={titleId}
-            onClick={handleOpen}
-            onFocus={handleFocus}
-            className="group block focus-visible:outline-none"
-          >
-            <FrameLabel className="bg-background/90 text-[10px]">
-              {plate} / {String(total).padStart(2, "0")}
-            </FrameLabel>
-            <p className="data-label mb-3 text-[10px] text-accent">{starText}</p>
-            <div className="relative mb-4 h-44 overflow-hidden bg-muted">
-              <Image
-                src={project.image}
-                alt=""
-                fill
-                sizes="360px"
-                className="object-cover opacity-90 transition-opacity duration-500 group-hover:opacity-100"
-              />
-              {project.private && (
-                <div className="absolute right-2 top-2">
-                  <Badge label="Private" />
-                </div>
-              )}
-            </div>
-            <p className="mb-4 text-sm leading-relaxed text-foreground/90">{project.summary}</p>
-            <div className="flex flex-wrap gap-1.5">
-              {project.tags.map((tag) => (
-                <Tag key={tag} label={tag} className="text-[10px]" />
-              ))}
-            </div>
-            <p className="data-label mt-5 flex items-center gap-2 text-[10px] text-accent transition-colors group-hover:text-foreground group-focus-visible:text-foreground">
-              <span className="inline-block h-px w-5 bg-accent" aria-hidden="true" />
-              Open project
-            </p>
-          </a>
-        </Plate>
-      ) : (
-        <div
-          ref={captionRef}
-          data-lenis-prevent
-          className="pointer-events-none fixed inset-x-3 bottom-3 z-30 max-h-[42dvh] overflow-y-auto border border-hairline bg-background/70 px-3.5 py-3 opacity-0 backdrop-blur-[2px]"
-        >
-          <FrameCorners />
-          <a
-            href={`#${projectId(project.slug)}`}
-            aria-haspopup="dialog"
-            aria-labelledby={titleId}
-            onClick={handleOpen}
-            className="block focus-visible:outline-none"
-          >
-            <p className="data-label mb-2 flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
-              <span>{plate}</span>
-              <span className="text-accent">{starText}</span>
-            </p>
-            <div className="mb-2 flex gap-3">
-              <div className="relative h-16 w-24 shrink-0 overflow-hidden bg-muted">
-                <Image src={project.image} alt="" fill sizes="96px" className="object-cover" />
+    <ItemHold
+      waypoint="projects"
+      index={index}
+      id={`project-${project.slug}`}
+      title={project.title}
+      titleId={titleId}
+      anchors={anchors}
+      isMobile={isMobile}
+      plateClassName="w-[360px] text-left"
+      plate={
+        <a {...link} className="group block focus-visible:outline-none">
+          <FrameLabel className="bg-background/90 text-[10px]">
+            {plate} / {String(total).padStart(2, "0")}
+          </FrameLabel>
+          <p className="data-label mb-3 text-[10px] text-accent">{starText}</p>
+          <div className="relative mb-4 h-44 overflow-hidden bg-muted">
+            <Image
+              src={project.image}
+              alt=""
+              fill
+              sizes="360px"
+              className="object-cover opacity-90 transition-opacity duration-500 group-hover:opacity-100"
+            />
+            {project.private && (
+              <div className="absolute right-2 top-2">
+                <Badge label="Private" />
               </div>
-              <p className="text-[12.5px] leading-snug text-foreground/90">{project.summary}</p>
+            )}
+          </div>
+          <p className="mb-4 text-sm leading-relaxed text-foreground/90">{project.summary}</p>
+          <div className="flex flex-wrap gap-1.5">
+            {project.tags.map((tag) => (
+              <Tag key={tag} label={tag} className="text-[10px]" />
+            ))}
+          </div>
+          <p className="data-label mt-5 flex items-center gap-2 text-[10px] text-accent transition-colors group-hover:text-foreground group-focus-visible:text-foreground">
+            <span className="inline-block h-px w-5 bg-accent" aria-hidden="true" />
+            Open project
+          </p>
+        </a>
+      }
+      caption={
+        <a {...link} className="block focus-visible:outline-none">
+          <p className="data-label mb-2 flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+            <span>{plate}</span>
+            <span className="text-accent">{starText}</span>
+          </p>
+          <div className="mb-2 flex gap-3">
+            <div className="relative h-16 w-24 shrink-0 overflow-hidden bg-muted">
+              <Image src={project.image} alt="" fill sizes="96px" className="object-cover" />
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {project.private && <Badge label="Private" className="text-[10px]" />}
-              {project.tags.map((tag) => (
-                <Tag key={tag} label={tag} className="text-[10px]" />
-              ))}
-            </div>
-            <p className="data-label mt-2.5 text-[10px] text-accent">Open project</p>
-          </a>
-        </div>
-      )}
-      {isMobile && anchors && (
-        <svg
-          aria-hidden="true"
-          className={cn("pointer-events-none fixed inset-0 z-20 h-full w-full overflow-visible")}
-        >
-          <line
-            ref={lineRef}
-            stroke="var(--tick)"
-            strokeWidth="1"
-            strokeOpacity="0.65"
-            style={{ opacity: 0 }}
-          />
-          <circle ref={dotRef} r="2.5" fill="var(--accent)" style={{ opacity: 0 }} />
-        </svg>
-      )}
-    </li>
+            <p className="text-[12.5px] leading-snug text-foreground/90">{project.summary}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {project.private && <Badge label="Private" className="text-[10px]" />}
+            {project.tags.map((tag) => (
+              <Tag key={tag} label={tag} className="text-[10px]" />
+            ))}
+          </div>
+          <p className="data-label mt-2.5 text-[10px] text-accent">Open project</p>
+        </a>
+      }
+    />
   );
 }

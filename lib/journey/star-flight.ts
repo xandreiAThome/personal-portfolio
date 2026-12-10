@@ -7,13 +7,7 @@ import {
   type PreparedKeys,
   type ScenePart,
 } from "./earth-to-sun";
-import {
-  isAboutToProjectsFlight,
-  isProjectToProjectFlight,
-  piecewiseStops,
-  projectHoldIndex,
-  type TimelineSample,
-} from "./timeline";
+import { flightAt, itemHoldIndex, piecewiseStops, type TimelineSample } from "./timeline";
 import { nearbyStarPosition, type SceneLayout } from "@/lib/sky/layout";
 import type { SkyPosition } from "@/lib/sky/coordinates";
 import { add, length, normalize, scale, sub } from "@/lib/sky/vector";
@@ -124,14 +118,13 @@ export function starFlightPath(
   const exitPose = frames.length ? holdPoseOf(frames[frames.length - 1], 1) : departure;
 
   const poseAt = (sample: TimelineSample): CameraPose | null => {
-    const hold = projectHoldIndex(sample);
+    const hold = itemHoldIndex(sample, "projects");
     if (hold !== null) return frames[hold] ? holdPoseOf(frames[hold], sample.t) : null;
-    if (isAboutToProjectsFlight(sample)) {
-      return longFlight ? interpolateKeys(longFlight, sample.t) : null;
-    }
-    if (isProjectToProjectFlight(sample) && sample.span.kind === "flight") {
-      const keys = shortFlights[sample.span.fromItemIndex ?? 0];
-      return keys ? interpolateKeys(keys, sample.t) : null;
+    const flight = flightAt(sample);
+    if (flight?.kind === "about-to-projects") return longFlight ? interpolateKeys(longFlight, flight.t) : null;
+    if (flight?.kind === "project-to-project") {
+      const keys = shortFlights[flight.span.fromItemIndex ?? 0];
+      return keys ? interpolateKeys(keys, flight.t) : null;
     }
     return null;
   };
@@ -145,8 +138,9 @@ export function starFlightPath(
  * `VISIBILITY.projects` in `fade.tsx`, where the next Waypoint takes over.
  */
 export function starFlightVisibility(part: ScenePart, sample: TimelineSample): number | null {
-  if (isAboutToProjectsFlight(sample)) {
-    const { t } = sample;
+  const flight = flightAt(sample);
+  if (flight?.kind === "about-to-projects") {
+    const { t } = flight;
     switch (part) {
       case "stars":
         return piecewiseStops(t, [[0, 0.55], [0.5, 0.8]]);
@@ -160,7 +154,7 @@ export function starFlightVisibility(part: ScenePart, sample: TimelineSample): n
         return 0;
     }
   }
-  if (projectHoldIndex(sample) !== null || isProjectToProjectFlight(sample)) {
+  if (itemHoldIndex(sample, "projects") !== null || flight?.kind === "project-to-project") {
     return PROJECTS_VISIBILITY[part] ?? 0;
   }
   return null;
