@@ -1,6 +1,8 @@
 import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { formatCoordinates, MANILA } from "@/lib/sky/place";
+import { BACKGROUND_HEX } from "@/lib/theme";
 
 // Image metadata
 export const alt = "Ellexandrei Esponilla | Cosmic Portfolio";
@@ -12,7 +14,7 @@ export const contentType = "image/png";
 
 /** The "Star chart" colors of app/globals.css, in sRGB, because the image renderer has no oklch. */
 const COLORS = {
-  background: "#05060c",
+  background: BACKGROUND_HEX,
   foreground: "#f2efe6",
   muted: "#b5b1a4",
   hairline: "rgba(242, 239, 230, 0.18)",
@@ -103,7 +105,7 @@ export default async function Image() {
               background: COLORS.background,
             }}
           >
-            Fig. 00 · Manila · 14.5995° N 120.9842° E
+            {`Fig. 00 · Manila · ${formatCoordinates(MANILA)}`}
           </div>
           <div
             style={{

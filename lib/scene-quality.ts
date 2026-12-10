@@ -59,8 +59,11 @@ export interface Device {
 
 /**
  * The quality to start with, before the performance monitor has measured the
- * frame rate. Phones and computers with few cores start with fewer particles.
+ * frame rate. Phones and computers with few cores start at the lowest level:
+ * fewer particles and no bloom. The monitor can step them up.
  */
 export function startingQuality({ cores, touchScreen }: Device): Quality {
-  return touchScreen || cores <= 4 ? nextQuality(FULL_QUALITY, "decline") : FULL_QUALITY;
+  if (!touchScreen && cores > 4) return FULL_QUALITY;
+  const lowest = LEVELS.length - 1;
+  return { level: lowest, lowest, settled: false };
 }

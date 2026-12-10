@@ -10,7 +10,8 @@ import { AstrophotoViewer } from "@/components/organisms/astrophoto-viewer";
 import { useJourney } from "@/components/organisms/journey-provider";
 import type { Astrophoto, Section } from "@/lib/content";
 import { REVEAL_TRANSITION } from "@/lib/motion";
-import { deepSkyReadout } from "@/lib/sky/readout";
+import { plateNumber } from "@/lib/plate-number";
+import { catalogNames, deepSkyReadout } from "@/lib/sky/readout";
 
 interface AstrophotosSectionProps {
   section: Section<"astrophotos">;
@@ -86,10 +87,7 @@ export function AstrophotosSection({ section, astrophotos }: AstrophotosSectionP
                 figure={astrophotoFigure(index, astrophoto)}
                 label={astrophoto.target.label}
                 commonName={astrophoto.target.commonName}
-                readout={deepSkyReadout(
-                  astrophoto.target.label,
-                  astrophoto.target.distance?.lightYears,
-                )}
+                readout={deepSkyReadout(astrophoto.target)}
                 image={astrophoto.image}
                 date={astrophoto.date}
                 active={index === activeAstrophoto}
@@ -106,6 +104,5 @@ export function AstrophotosSection({ section, astrophotos }: AstrophotosSectionP
 
 /** The label strip of an Astrophoto's frame, such as "Fig. 01 · M42 · NGC 1976". */
 function astrophotoFigure(index: number, { target }: Astrophoto) {
-  const names = target.label === target.name ? target.label : `${target.label} · ${target.name}`;
-  return `Fig. ${String(index + 1).padStart(2, "0")} · ${names}`;
+  return [plateNumber("Fig.", index), ...catalogNames(target)].join(" · ");
 }

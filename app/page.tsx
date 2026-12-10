@@ -55,9 +55,7 @@ export default async function Home() {
       <WaypointRail />
       <DistanceReadout
         readouts={{ projects: lightYearRange(projects.map(({ star }) => star.distance)) }}
-        astrophotoReadouts={astrophotos.map(({ target }) =>
-          deepSkyReadout(target.label, target.distance?.lightYears),
-        )}
+        astrophotoReadouts={astrophotos.map(({ target }) => deepSkyReadout(target))}
       />
     </JourneyProvider>
   );

@@ -51,7 +51,7 @@ export function AstrophotoCard({
       </div>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 p-6">
         <div>
-          <H3 className="transition-colors group-hover:text-accent">{commonName ?? label}</H3>
+          <H3>{commonName ?? label}</H3>
           <p className="data-label mt-1 text-muted-foreground">{readout}</p>
         </div>
         {date && <p className="data-label text-muted-foreground">{date}</p>}

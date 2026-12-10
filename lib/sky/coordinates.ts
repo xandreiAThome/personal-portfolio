@@ -1,4 +1,5 @@
 import { AstroTime, Observer, Refraction, Rotation_EQJ_HOR, RotateVector, Vector } from "astronomy-engine";
+import { MANILA } from "./place";
 import { normalize, type Vec3 } from "./vector";
 
 /** A position on the sky: J2000 right ascension and declination, in degrees. */
@@ -6,9 +7,6 @@ export interface SkyPosition {
   ra: number;
   dec: number;
 }
-
-/** Where the Home Sky is seen from. */
-export const MANILA = { latitude: 14.5995, longitude: 120.9842 } as const;
 
 export const MANILA_OBSERVER = new Observer(MANILA.latitude, MANILA.longitude, 0);
 const RAD = Math.PI / 180;

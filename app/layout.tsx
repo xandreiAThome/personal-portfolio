@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Inter, Instrument_Serif, JetBrains_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { LenisProvider } from "@/components/atoms/lenis-provider";
+import { cn } from "@/lib/utils";
 import "./globals.css";
 
 // Body text.
@@ -95,7 +96,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${instrumentSerif.variable} ${jetBrainsMono.variable}`}
+      className={cn(inter.variable, instrumentSerif.variable, jetBrainsMono.variable)}
     >
       <body className="font-sans antialiased overflow-x-hidden w-full">
         <LenisProvider>{children}</LenisProvider>

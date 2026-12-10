@@ -21,6 +21,8 @@ import {
   type HoldRange,
 } from "@/lib/journey/progress";
 import { WAYPOINTS, type Waypoint } from "@/lib/journey/waypoints";
+import { useReducedMotion, useWebGL } from "@/lib/browser-support";
+import { homeSkyTime, sceneMode, type SceneMode } from "@/lib/scene-mode";
 
 interface Journey {
   /** The Waypoints whose Section is on the page, in Journey order. */
@@ -34,8 +36,15 @@ interface Journey {
   current: number;
   /** Scrolls to the Section of a Waypoint, so the camera flies there. */
   flyTo: (index: number) => void;
-  /** The moment of the visit. The Home Sky shows the sky above Manila at this moment. */
-  visitTime: Date;
+  /**
+   * The moment of the sky above Manila that the Home Sky shows: the moment of
+   * the visit in the live scene, or the capture time of the static image.
+   */
+  skyTime: Date;
+  /** What the backdrop shows: the live scene, its static image, or nothing yet. */
+  sceneMode: SceneMode;
+  /** Tells that the live scene broke, so the static image shows instead. */
+  reportSceneFailure: () => void;
   /**
    * The index, in `order`, of the Astrophoto in the middle of the screen. At
    * the Astrophotos Waypoint, the camera turns toward its object.
@@ -62,6 +71,12 @@ export function JourneyProvider({ children }: { children: React.ReactNode }) {
   const [activeAstrophoto, setActiveAstrophoto] = useState(0);
   // Nothing renders this on the server, so the server's time does not reach the page.
   const [visitTime] = useState(readVisitTime);
+  const webgl = useWebGL();
+  const reducedMotion = useReducedMotion();
+  const [sceneFailed, setSceneFailed] = useState(false);
+  const mode = sceneMode({ webgl, reducedMotion, failed: sceneFailed });
+  const skyTime = homeSkyTime(mode, visitTime);
+  const reportSceneFailure = useCallback(() => setSceneFailed(true), []);
   const holdRanges = useRef<HoldRange[]>([]);
   const progress = useRef<JourneyProgress>({ from: 0, to: 0, t: 0 });
 
@@ -113,8 +128,18 @@ export function JourneyProvider({ children }: { children: React.ReactNode }) {
   );
 
   const journey = useMemo(
-    () => ({ waypoints, progress, current, flyTo, visitTime, activeAstrophoto, setActiveAstrophoto }),
-    [waypoints, current, flyTo, visitTime, activeAstrophoto],
+    () => ({
+      waypoints,
+      progress,
+      current,
+      flyTo,
+      skyTime,
+      sceneMode: mode,
+      reportSceneFailure,
+      activeAstrophoto,
+      setActiveAstrophoto,
+    }),
+    [waypoints, current, flyTo, skyTime, mode, reportSceneFailure, activeAstrophoto],
   );
 
   return <JourneyContext.Provider value={journey}>{children}</JourneyContext.Provider>;

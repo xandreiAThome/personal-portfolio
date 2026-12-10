@@ -72,7 +72,7 @@ export function ProjectPanel({ project, onClose }: ProjectPanelProps) {
                   href={project.link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="data-label inline-flex items-center gap-2 px-6 py-3 bg-foreground text-background hover:bg-accent transition-colors"
+                  className="data-label inline-flex items-center gap-2 px-6 py-3 bg-foreground text-background hover:bg-foreground/80 transition-colors"
                 >
                   Visit Project
                   <FiExternalLink aria-hidden="true" />

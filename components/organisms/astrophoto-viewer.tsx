@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { Astrophoto } from "@/lib/content";
-import { deepSkyReadout } from "@/lib/sky/readout";
+import { catalogNames, deepSkyReadout } from "@/lib/sky/readout";
 
 interface AstrophotoViewerProps {
   /** The open Astrophoto, or null when the viewer is closed. */
@@ -47,8 +47,9 @@ export function AstrophotoViewer({ astrophoto, onClose }: AstrophotoViewerProps)
 
 function AstrophotoDetails({ astrophoto }: { astrophoto: Astrophoto }) {
   const { target } = astrophoto;
+  const [label, catalogName] = catalogNames(target);
   const details = [
-    ["Object", target.label === target.name ? target.name : `${target.label} (${target.name})`],
+    ["Object", catalogName ? `${label} (${catalogName})` : label],
     ["Date", astrophoto.date],
     ["Location", astrophoto.location],
     ["Equipment", astrophoto.equipment],
@@ -62,7 +63,7 @@ function AstrophotoDetails({ astrophoto }: { astrophoto: Astrophoto }) {
           {target.commonName ?? target.label}
         </DialogTitle>
         <DialogDescription className="data-label text-muted-foreground">
-          {deepSkyReadout(target.label, target.distance?.lightYears)}
+          {deepSkyReadout(target)}
         </DialogDescription>
       </DialogHeader>
 

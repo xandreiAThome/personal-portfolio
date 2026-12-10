@@ -12,6 +12,7 @@ import { FaGithub } from "react-icons/fa";
 import { MdOutlineEmail } from "react-icons/md";
 import type { Section } from "@/lib/content";
 import type { SocialIcon } from "@/lib/content/social-icons";
+import { cn } from "@/lib/utils";
 
 type TurnstileAPI = {
   render: (container: HTMLElement, options: { sitekey: string }) => string;
@@ -24,6 +25,10 @@ declare global {
     turnstile?: TurnstileAPI;
   }
 }
+
+/** The classes of the form's text fields. On focus, the hairline turns to warm white ink. */
+const FIELD =
+  "w-full px-4 py-3 bg-transparent border border-hairline text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus:border-foreground transition-colors";
 
 const iconMap: Record<SocialIcon, React.ReactNode> = {
   FaGithub: <FaGithub />,
@@ -207,7 +212,7 @@ export function ContactSection({ contact }: ContactSectionProps) {
                   onChange={(e) =>
                     setFormState({ ...formState, name: e.target.value })
                   }
-                  className="w-full px-4 py-3 bg-transparent border border-hairline text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus:border-accent transition-colors"
+                  className={FIELD}
                   required
                 />
               </div>
@@ -223,7 +228,7 @@ export function ContactSection({ contact }: ContactSectionProps) {
                   onChange={(e) =>
                     setFormState({ ...formState, email: e.target.value })
                   }
-                  className="w-full px-4 py-3 bg-transparent border border-hairline text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus:border-accent transition-colors"
+                  className={FIELD}
                   required
                 />
               </div>
@@ -240,7 +245,7 @@ export function ContactSection({ contact }: ContactSectionProps) {
                 onChange={(e) =>
                   setFormState({ ...formState, message: e.target.value })
                 }
-                className="w-full px-4 py-3 bg-transparent border border-hairline text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus:border-accent transition-colors resize-none"
+                className={cn(FIELD, "resize-none")}
                 required
               />
             </div>
@@ -274,7 +279,7 @@ export function ContactSection({ contact }: ContactSectionProps) {
                 id="contact-submit-button"
                 type="submit"
                 disabled={status === "sending"}
-                className="data-label w-full sm:w-max px-10 py-4 bg-foreground text-background hover:bg-accent transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                className="data-label w-full sm:w-max px-10 py-4 bg-foreground text-background hover:bg-foreground/80 transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
               >
                 {status === "sending" ? "Dispatching..." : "Send Message"}
               </button>
@@ -283,9 +288,10 @@ export function ContactSection({ contact }: ContactSectionProps) {
                 <p
                   id="contact-feedback-message"
                   role="status"
-                  className={`text-sm ${
-                    status === "success" ? "text-foreground" : "text-destructive"
-                  }`}
+                  className={cn(
+                    "text-sm",
+                    status === "success" ? "text-foreground" : "text-destructive",
+                  )}
                 >
                   {feedback}
                 </p>
