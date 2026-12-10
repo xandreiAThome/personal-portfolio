@@ -6,7 +6,7 @@ import { motion } from "motion/react";
 import { Starfield } from "@/components/atoms/starfield";
 import { H2 } from "@/components/atoms/heading";
 import { Paragraph } from "@/components/atoms/text";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import { FaGithub } from "react-icons/fa";
 import { MdOutlineEmail } from "react-icons/md";
 import socialLinksData from "@/data/social-links.json";
@@ -29,8 +29,15 @@ const iconMap: Record<string, React.ReactNode> = {
   MdOutlineEmail: <MdOutlineEmail />,
 };
 
+function subscribeToClock(onTick: () => void) {
+  const timer = setInterval(onTick, 1000);
+  return () => clearInterval(timer);
+}
+
+const getClockSeconds = () => Math.floor(Date.now() / 1000);
+const getServerClockSeconds = () => null;
+
 export function ContactSection() {
-  const [mounted, setMounted] = useState(false);
   const [formState, setFormState] = useState({
     name: "",
     email: "",
@@ -38,14 +45,12 @@ export function ContactSection() {
     website: "", // honeypot
   });
 
-  const [currentTime, setCurrentTime] = useState(new Date());
-  useEffect(() => {
-    setMounted(true);
-    const timer = setInterval(() => {
-      setCurrentTime(new Date());
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
+  // null on the server and during hydration, so the clock renders only on the client
+  const clockSeconds = useSyncExternalStore(
+    subscribeToClock,
+    getClockSeconds,
+    getServerClockSeconds,
+  );
 
   const [status, setStatus] = useState<
     "idle" | "sending" | "success" | "error"
@@ -316,7 +321,7 @@ export function ContactSection() {
               <p className="sm:text-lg text-base text-foreground/40 font-mono leading-loose">
                 LOC: MANILA, PH <br />
                 TIME:{" "}
-                {mounted ? currentTime.toLocaleString("en-US", {
+                {clockSeconds !== null ? new Date(clockSeconds * 1000).toLocaleString("en-US", {
                   hour: "numeric",
                   minute: "2-digit",
                   second: "2-digit",
