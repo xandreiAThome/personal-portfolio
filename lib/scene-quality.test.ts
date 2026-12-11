@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { FULL_QUALITY, nextQuality, pinnedQuality, qualitySettings, startingQuality } from "./scene-quality";
+import {
+  FULL_QUALITY,
+  nextQuality,
+  pinnedQuality,
+  qualitySettings,
+  startingQuality,
+  trustsFrameRateVerdict,
+} from "./scene-quality";
 
 describe("scene quality", () => {
   it("draws every particle with bloom at full quality", () => {
@@ -47,14 +54,60 @@ describe("scene quality", () => {
     expect(nextQuality(FULL_QUALITY, "incline")).toEqual(FULL_QUALITY);
   });
 
-  it("settles at the lowest level it reached when the frame rate keeps flipping", () => {
-    // full -> fewer particles -> full, then the monitor gives up.
-    const flipped = nextQuality(nextQuality(FULL_QUALITY, "decline"), "incline");
-    const settled = nextQuality(flipped, "settle");
-    expect(qualitySettings(settled).particleShare).toBeLessThan(1);
+  it("settles at the level it is at when the level keeps flipping", () => {
+    // full -> fewer particles -> full -> fewer particles -> full: four real changes.
+    let quality = FULL_QUALITY;
+    for (const event of ["decline", "incline", "decline", "incline"] as const) quality = nextQuality(quality, event);
+    expect(quality).toMatchObject({ level: 0, settled: true });
     // After it settles, the level no longer changes.
-    expect(nextQuality(settled, "incline")).toEqual(settled);
-    expect(nextQuality(settled, "decline")).toEqual(settled);
+    expect(nextQuality(quality, "incline")).toEqual(quality);
+    expect(nextQuality(quality, "decline")).toEqual(quality);
+  });
+
+  it("does not count a step up at full quality as a flip, so it never settles the quality there", () => {
+    let quality = FULL_QUALITY;
+    for (let i = 0; i < 10; i++) quality = nextQuality(quality, "incline");
+    expect(quality.settled).toBe(false);
+    expect(nextQuality(quality, "decline").level).toBe(1);
+  });
+
+  it("does not count a step down at the last level as a flip", () => {
+    let quality = FULL_QUALITY;
+    for (let i = 0; i < 10; i++) quality = nextQuality(quality, "decline");
+    expect(quality.settled).toBe(false);
+    expect(qualitySettings(nextQuality(quality, "incline")).flatPlates).toBe(false);
+  });
+
+  it("does not trust a frame rate verdict whose window overlaps a Flight", () => {
+    const now = 100_000;
+    // The camera moved 1 s ago: the verdict measured the Flight's slow frames.
+    expect(trustsFrameRateVerdict(now - 1_000, now)).toBe(false);
+    // The camera moved just before a window that slow frames stretched past 2.5 s.
+    expect(trustsFrameRateVerdict(now - 3_000, now)).toBe(false);
+    // No Flight yet, or the last Flight ended long before the window began.
+    expect(trustsFrameRateVerdict(null, now)).toBe(true);
+    expect(trustsFrameRateVerdict(now - 10_000, now)).toBe(true);
+  });
+
+  it("keeps the bloom after a slow Flight on a fast computer", () => {
+    // Regression: the Projects-to-Skills Flight lowered the quality, and the
+    // monitor then settled at the lowest level for the rest of the visit.
+    const verdicts: { atMs: number; event: "decline" | "incline" }[] = [
+      { atMs: 2_500, event: "incline" },
+      { atMs: 5_000, event: "incline" },
+      { atMs: 7_500, event: "decline" }, // measured during the Flight
+      { atMs: 10_000, event: "decline" }, // measured partly during the Flight
+      { atMs: 12_500, event: "incline" },
+      { atMs: 15_000, event: "incline" },
+      { atMs: 17_500, event: "incline" },
+    ];
+    const lastFlightMs = (atMs: number) => (atMs >= 8_000 ? 8_000 : atMs >= 5_500 ? atMs : null);
+    let quality = FULL_QUALITY;
+    for (const { atMs, event } of verdicts) {
+      if (trustsFrameRateVerdict(lastFlightMs(atMs), atMs)) quality = nextQuality(quality, event);
+    }
+    expect(qualitySettings(quality).bloom).toBe(true);
+    expect(quality.settled).toBe(false);
   });
 
   it("starts a desktop computer at full quality", () => {
@@ -79,7 +132,7 @@ describe("scene quality", () => {
     const flat = pinnedQuality("3")!;
     expect(qualitySettings(flat).flatPlates).toBe(true);
     expect(nextQuality(flat, "incline")).toEqual(flat);
-    expect(pinnedQuality("0")).toEqual({ level: 0, lowest: 0, settled: true });
+    expect(pinnedQuality("0")).toMatchObject({ level: 0, settled: true });
   });
 
   it("ignores a missing or unknown `quality` URL parameter", () => {

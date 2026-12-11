@@ -1,11 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
 import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { PerspectiveCamera } from "three";
-import { nextQuality, pinnedQuality, qualitySettings, startingQuality, type Quality } from "@/lib/scene-quality";
+import {
+  nextQuality,
+  pinnedQuality,
+  qualitySettings,
+  startingQuality,
+  trustsFrameRateVerdict,
+  type FrameRateEvent,
+  type Quality,
+} from "@/lib/scene-quality";
 import {
   anchoredContentLayout,
   astrophotoContentLayout,
@@ -27,6 +35,7 @@ import {
   entryPlateState,
   introPlateState,
   sampleEntryView,
+  type EntryViewSample,
 } from "@/lib/journey/entry-view";
 import { contactPlateState } from "@/lib/journey/plate";
 import { cameraPose, type CameraPose } from "@/lib/journey/progress";
@@ -49,7 +58,7 @@ import type { WaypointId } from "@/lib/journey/waypoints";
 import { deepSkyPosition, nearbyStarPosition, sceneLayout, type SceneLayout } from "@/lib/sky/layout";
 import { BACKGROUND_HEX } from "@/lib/theme";
 import type { HeadingPart } from "@/lib/content";
-import { useJourney } from "@/components/organisms/journey-provider";
+import { useJourney, type JourneyFrameState } from "@/components/organisms/journey-provider";
 import { useCurrentWaypointId } from "@/components/organisms/scene/fade";
 import {
   LabelLayer,
@@ -328,6 +337,12 @@ export default function JourneyScene({
       }),
   );
   const { particleShare, bloom, maxPixelRatio, flatPlates } = qualitySettings(quality);
+  // The last time a Flight moved the camera. A frame rate verdict that measured a Flight does not count.
+  const lastFlightMsRef = useRef<number | null>(null);
+  const onFrameRate = useCallback((event: FrameRateEvent) => {
+    if (!trustsFrameRateVerdict(lastFlightMsRef.current, performance.now())) return;
+    setQuality((q) => nextQuality(q, event));
+  }, []);
 
   const getLabelLayerOpacity = () => {
     const { inAnchoredStretch, scrollScreens } = frame.current;
@@ -368,11 +383,10 @@ export default function JourneyScene({
         }}
       >
         <FirstFrameSignal onDrawn={onReady} />
+        <FlightClock lastFlightMsRef={lastFlightMsRef} />
         <PerformanceMonitor
-          flipflops={3}
-          onDecline={() => setQuality((q) => nextQuality(q, "decline"))}
-          onIncline={() => setQuality((q) => nextQuality(q, "incline"))}
-          onFallback={() => setQuality((q) => nextQuality(q, "settle"))}
+          onDecline={() => onFrameRate("decline")}
+          onIncline={() => onFrameRate("incline")}
         />
         <color attach="background" args={[BACKGROUND_HEX]} />
         <CameraRig layout={layout} deepSkyTargets={deepSkyTargets} projectStars={projectStars} />
@@ -439,6 +453,26 @@ export default function JourneyScene({
       <LabelLayer labels={labels} elements={labelElements} layerRef={labelLayerRef} />
     </div>
   );
+}
+
+/**
+ * True while the camera travels: in a Flight, in a Flight to or from an Entry,
+ * or while the visitor scrolls.
+ */
+function isCameraTravelling(frame: JourneyFrameState, entryView: EntryViewSample): boolean {
+  return frame.isFlightActive || entryView.flight !== null || Math.abs(frame.speedScreensPerSec) > 0.015;
+}
+
+/** Sets `lastFlightMsRef` to the time of each frame in which the camera travels. */
+function FlightClock({ lastFlightMsRef }: { lastFlightMsRef: RefObject<number | null> }) {
+  const { frame, entryViewRef } = useJourney();
+  useFrame(() => {
+    const nowMs = performance.now();
+    if (isCameraTravelling(frame.current, sampleEntryView(entryViewRef.current, nowMs))) {
+      lastFlightMsRef.current = nowMs;
+    }
+  });
+  return null;
 }
 
 /**
@@ -687,17 +721,16 @@ function CameraRig({
 
   useFrame(({ camera, size, clock }, delta) => {
     const cam = camera as PerspectiveCamera;
-    const { inAnchoredStretch, scrollScreens, speedScreensPerSec, isFlightActive } = frame.current;
+    const { inAnchoredStretch, scrollScreens } = frame.current;
     const dt = Math.min(delta, 0.05);
     const nowMs = performance.now();
     const entryView = sampleEntryView(entryViewRef.current, nowMs);
-    const isEntryFlightActive = entryView.flight !== null;
 
     const onAnchoredHold = inAnchoredStretch
       ? sampleTimeline(timeline, scrollScreens).span.kind === "hold"
       : scrollScreens <= skillsHoldEnd + 0.02;
     const isSettledEntry = entryView.section !== null && entryView.settledIndex !== null;
-    const isMoving = isFlightActive || isEntryFlightActive || Math.abs(speedScreensPerSec) > 0.015;
+    const isMoving = isCameraTravelling(frame.current, entryView);
     const targetDrift = (onAnchoredHold || isSettledEntry) && !isMoving ? 1 : 0;
     const driftRate = targetDrift > driftWeight.current ? 1.5 : 8;
     driftWeight.current += (targetDrift - driftWeight.current) * Math.min(dt * driftRate, 1);
