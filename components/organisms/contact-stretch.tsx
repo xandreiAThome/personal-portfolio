@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { FrameCorners } from "@/components/atoms/frame";
 import { Markdown } from "@/components/atoms/markdown";
 import { ContactForm } from "@/components/molecules/contact-form";
@@ -9,7 +9,8 @@ import { SectionHeading } from "@/components/molecules/section-heading";
 import { SocialLinks } from "@/components/molecules/social-links";
 import { useJourney } from "@/components/organisms/journey-provider";
 import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
-import { Plate, usePlateStage, type PlateProjection } from "@/components/organisms/scene/plate-stage";
+import { Plate, type PlateProjection } from "@/components/organisms/scene/plate-stage";
+import { CaptionLeaderLine, usePhoneCaption } from "@/components/organisms/phone-caption";
 import { useIsMobile } from "@/lib/browser-support";
 import type { Section } from "@/lib/content";
 import { contactAnchors, type PlateAnchor } from "@/lib/journey/anchors";
@@ -169,47 +170,14 @@ interface ContactCaptionProps {
  * leader line. It scrolls inside itself, so a long form never blocks the scene.
  */
 function ContactCaption({ contact, active, leaderAnchor, getOpacity }: ContactCaptionProps) {
-  const stage = usePlateStage();
-  const captionRef = useRef<HTMLDivElement>(null);
-  const lineRef = useRef<SVGLineElement>(null);
-  const dotRef = useRef<SVGCircleElement>(null);
-  const latestOpacity = useRef(getOpacity);
-  useLayoutEffect(() => {
-    latestOpacity.current = getOpacity;
+  // The caption fades with the Contact Plate state. Its leader line leaves near the
+  // caption's left end, so the line runs up to the Sun clear of the 3D heading.
+  const { captionRef, lineRef, dotRef } = usePhoneCaption({
+    id: "contact",
+    anchor: leaderAnchor,
+    getOpacity,
+    leaderFrom: "left",
   });
-
-  // The caption fades with the Contact Plate state.
-  useEffect(() => {
-    if (!leaderAnchor) return;
-    let raf = 0;
-    const tick = () => {
-      const el = captionRef.current;
-      if (el) {
-        const opacity = latestOpacity.current();
-        el.style.opacity = opacity.toFixed(3);
-        el.style.pointerEvents = opacity > 0.25 ? "auto" : "none";
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [leaderAnchor]);
-
-  // A leader line joins the caption to the Sun.
-  useEffect(() => {
-    if (!leaderAnchor || !stage || !lineRef.current || !dotRef.current) return;
-    const leaderId = "mobile-contact";
-    return stage.registerLeader(leaderId, lineRef.current, dotRef.current, {
-      id: leaderId,
-      anchor: leaderAnchor,
-      getOpacity: () => latestOpacity.current(),
-      getOrigin: (size) => {
-        const rect = captionRef.current?.getBoundingClientRect();
-        // From the caption's left edge, so the line runs up to the Sun clear of the 3D heading.
-        return rect ? { x: rect.left + 40, y: rect.top } : { x: 52, y: size.height - 260 };
-      },
-    });
-  }, [leaderAnchor, stage]);
 
   return (
     <>
@@ -229,12 +197,7 @@ function ContactCaption({ contact, active, leaderAnchor, getOpacity }: ContactCa
           <CreditsCaption />
         </footer>
       </div>
-      {leaderAnchor && (
-        <svg aria-hidden="true" className="pointer-events-none fixed inset-0 z-20 h-full w-full overflow-visible">
-          <line ref={lineRef} stroke="var(--tick)" strokeWidth="1" strokeOpacity="0.65" style={{ opacity: 0 }} />
-          <circle ref={dotRef} r="2.5" fill="var(--accent)" style={{ opacity: 0 }} />
-        </svg>
-      )}
+      {leaderAnchor && <CaptionLeaderLine lineRef={lineRef} dotRef={dotRef} />}
     </>
   );
 }

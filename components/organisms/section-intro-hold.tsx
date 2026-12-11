@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { FrameCorners } from "@/components/atoms/frame";
 import { Markdown } from "@/components/atoms/markdown";
 import { useJourney } from "@/components/organisms/journey-provider";
 import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
-import { Plate, usePlateStage } from "@/components/organisms/scene/plate-stage";
+import { Plate } from "@/components/organisms/scene/plate-stage";
+import { CaptionLeaderLine, usePhoneCaption } from "@/components/organisms/phone-caption";
 import type { ItemAnchors } from "@/lib/journey/anchors";
 import { introPlateState, sampleInspect } from "@/lib/journey/entry-inspect";
 import { sampleTimeline, type ItemWaypointId } from "@/lib/journey/timeline";
@@ -59,10 +60,6 @@ export function SectionIntroHold({
 }: SectionIntroHoldProps) {
   const { timeline, frame, inspectRef, sceneMode, sceneReady, activeStop, hoveredEntry, setHoveredEntry } =
     useJourney();
-  const stage = usePlateStage();
-  const captionRef = useRef<HTMLDivElement>(null);
-  const lineRef = useRef<SVGLineElement>(null);
-  const dotRef = useRef<SVGCircleElement>(null);
   const isLive = sceneMode === "live" && sceneReady;
   const isIntroActive = isLive && activeStop === waypoint;
 
@@ -80,37 +77,12 @@ export function SectionIntroHold({
     latestState.current = getState;
   });
 
-  // Phones: fade bottom caption smoothly with Intro Plate state.
-  useEffect(() => {
-    if (!isMobile || !anchors) return;
-    let raf = 0;
-    const tick = () => {
-      const el = captionRef.current;
-      if (el) {
-        const { opacity } = latestState.current();
-        el.style.opacity = opacity.toFixed(3);
-        el.style.pointerEvents = opacity > 0.25 ? "auto" : "none";
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [isMobile, anchors]);
-
-  // Phones: leader line from caption edge to the overview center.
-  useEffect(() => {
-    if (!isMobile || !anchors || !stage || !lineRef.current || !dotRef.current) return;
-    const leaderId = `mobile-${waypoint}-intro`;
-    return stage.registerLeader(leaderId, lineRef.current, dotRef.current, {
-      id: leaderId,
-      anchor: anchors.mobileLeaderAnchor,
-      getOpacity: () => latestState.current().opacity,
-      getOrigin: (size) => {
-        const rect = captionRef.current?.getBoundingClientRect();
-        return { x: size.width / 2, y: rect ? rect.top : size.height - 220 };
-      },
-    });
-  }, [isMobile, anchors, stage, waypoint]);
+  // Phones: the bottom caption fades with the Intro Plate state, joined to the overview center.
+  const { captionRef, lineRef, dotRef } = usePhoneCaption({
+    id: `${waypoint}-intro`,
+    anchor: isMobile && anchors ? anchors.mobileLeaderAnchor : null,
+    getOpacity: () => latestState.current().opacity,
+  });
 
   const hoveredIndex = hoveredEntry?.section === waypoint ? hoveredEntry.index : null;
 
@@ -247,21 +219,7 @@ export function SectionIntroHold({
           {content}
         </div>
       )}
-      {isMobile && anchors && (
-        <svg
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-20 h-full w-full overflow-visible"
-        >
-          <line
-            ref={lineRef}
-            stroke="var(--tick)"
-            strokeWidth="1"
-            strokeOpacity="0.65"
-            style={{ opacity: 0 }}
-          />
-          <circle ref={dotRef} r="2.5" fill="var(--accent)" style={{ opacity: 0 }} />
-        </svg>
-      )}
+      {isMobile && anchors && <CaptionLeaderLine lineRef={lineRef} dotRef={dotRef} />}
     </>
   );
 }
