@@ -55,8 +55,8 @@ export const PLANET_MAPS: Partial<Record<PlanetName, PlanetMap>> = {
   Venus: {
     url: "/planets/venus-1024.webp",
     north: { ra: 272.76, dec: 67.16 },
-    placeholder: [0.75, 0.55, 0.3],
-    gain: 1.5,
+    placeholder: [0.55, 0.42, 0.2],
+    gain: 1.2,
     fill: INNER_PLANET_FILL,
   },
   Earth: {
@@ -69,8 +69,8 @@ export const PLANET_MAPS: Partial<Record<PlanetName, PlanetMap>> = {
   Mars: {
     url: "/planets/mars-1024.webp",
     north: { ra: 317.269202, dec: 54.432516 },
-    placeholder: [0.6, 0.4, 0.25],
-    gain: 1.8,
+    placeholder: [0.45, 0.18, 0.1],
+    gain: 2,
     fill: INNER_PLANET_FILL,
   },
   Jupiter: {

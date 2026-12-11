@@ -108,6 +108,8 @@ interface LeaderEntry {
   line: SVGLineElement;
   dot: SVGCircleElement;
   descriptor: LeaderDescriptor;
+  /** Last applied far-side styling state so SVG attributes only update on transitions. */
+  onFarSide?: boolean;
 }
 
 export interface PlateStageApi {
@@ -288,17 +290,18 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
           );
         }
 
-        for (const { line, dot, descriptor } of leadersRef.current.values()) {
+        for (const entry of leadersRef.current.values()) {
+          const { line, dot, descriptor } = entry;
           const opacity = descriptor.getOpacity();
           if (opacity <= 0.005) {
             line.style.opacity = "0";
             dot.style.opacity = "0";
             continue;
           }
-          const anchor = descriptor.globe
+          const marked = descriptor.globe
             ? visibleGlobePoint(descriptor.anchor, descriptor.globe, camPos)
-            : descriptor.anchor;
-          projected.set(...anchor).project(camera);
+            : { point: descriptor.anchor, onFarSide: false };
+          projected.set(...marked.point).project(camera);
           if (projected.z >= 1) {
             line.style.opacity = "0";
             dot.style.opacity = "0";
@@ -311,10 +314,33 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
             dot.style.opacity = "0";
             continue;
           }
+          // When the point is around the far side of a globe, draw a dashed line to an open ring on the horizon.
+          if (entry.onFarSide !== marked.onFarSide) {
+            entry.onFarSide = marked.onFarSide;
+            if (marked.onFarSide) {
+              line.setAttribute("stroke-dasharray", "3 3");
+              dot.setAttribute("r", "3");
+              dot.setAttribute("fill", "none");
+              dot.setAttribute("stroke", "var(--accent)");
+              dot.setAttribute("stroke-width", "1.2");
+            } else {
+              line.removeAttribute("stroke-dasharray");
+              dot.setAttribute("r", "2.5");
+              dot.setAttribute("fill", "var(--accent)");
+              dot.removeAttribute("stroke");
+              dot.removeAttribute("stroke-width");
+            }
+          }
+          const dx = target.x - origin.x;
+          const dy = target.y - origin.y;
+          const dist = Math.hypot(dx, dy);
+          const endInset = marked.onFarSide && dist > 3 ? 3 : 0;
+          const endX = endInset ? target.x - (dx / dist) * endInset : target.x;
+          const endY = endInset ? target.y - (dy / dist) * endInset : target.y;
           line.setAttribute("x1", origin.x.toFixed(1));
           line.setAttribute("y1", origin.y.toFixed(1));
-          line.setAttribute("x2", target.x.toFixed(1));
-          line.setAttribute("y2", target.y.toFixed(1));
+          line.setAttribute("x2", endX.toFixed(1));
+          line.setAttribute("y2", endY.toFixed(1));
           line.style.opacity = opacity.toFixed(3);
           dot.setAttribute("cx", target.x.toFixed(1));
           dot.setAttribute("cy", target.y.toFixed(1));
