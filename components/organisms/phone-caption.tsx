@@ -1,8 +1,41 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
-import { LABEL_OBSTACLE_MIN_OPACITY, usePlateStage } from "@/components/organisms/scene/plate-stage";
+import type React from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { FrameCorners } from "@/components/atoms/frame";
+import { LABEL_OBSTACLE_MIN_OPACITY, LeaderLine, usePlateStage } from "@/components/organisms/scene/plate-stage";
+import type { Globe } from "@/lib/journey/globe-point";
 import type { Vec3 } from "@/lib/sky/vector";
+import { cn } from "@/lib/utils";
+
+interface CaptionBoxProps extends React.ComponentProps<"div"> {
+  /** The classes of the inner box that scrolls, such as its padding. */
+  contentClassName?: string;
+}
+
+/**
+ * The framed box of a phone caption, fixed above the bottom of the screen.
+ * Give it a `max-h-*` class: a taller content scrolls in an inner box, so
+ * the corner ticks, which sit 1px outside the border, never make the caption
+ * scroll sideways. Put `usePhoneCaption`'s `captionRef` on it as `ref`.
+ */
+export function CaptionBox({ className, contentClassName, children, ...props }: CaptionBoxProps) {
+  return (
+    <div
+      data-lenis-prevent
+      {...props}
+      className={cn(
+        "pointer-events-none fixed inset-x-3 z-30 flex flex-col border border-hairline opacity-0 backdrop-blur-[2px]",
+        className,
+      )}
+    >
+      <FrameCorners />
+      <div className={cn("min-h-0 overflow-y-auto overscroll-contain px-3.5 py-3", contentClassName)}>
+        {children}
+      </div>
+    </div>
+  );
+}
 
 interface PhoneCaptionOptions {
   /** A key that is unique on the page, for the leader line. */
@@ -13,6 +46,8 @@ interface PhoneCaptionOptions {
   getOpacity: () => number;
   /** Where the leader line leaves the caption's top edge: its middle, or near its left end. */
   leaderFrom?: "center" | "left";
+  /** The globe that `anchor` sits on: the line points to its visible edge while the anchor is on the far side. */
+  globe?: Globe;
 }
 
 /**
@@ -22,7 +57,7 @@ interface PhoneCaptionOptions {
  * returned `captionRef` on the caption and render `CaptionLeaderLine` with
  * the line and dot refs.
  */
-export function usePhoneCaption({ id, anchor, getOpacity, leaderFrom = "center" }: PhoneCaptionOptions) {
+export function usePhoneCaption({ id, anchor, getOpacity, leaderFrom = "center", globe }: PhoneCaptionOptions) {
   const stage = usePlateStage();
   const captionRef = useRef<HTMLDivElement>(null);
   const lineRef = useRef<SVGLineElement>(null);
@@ -56,6 +91,7 @@ export function usePhoneCaption({ id, anchor, getOpacity, leaderFrom = "center" 
     return stage.registerLeader(leaderId, lineRef.current, dotRef.current, {
       id: leaderId,
       anchor,
+      globe,
       getOpacity: () => latestOpacity.current(),
       getOrigin: (size) => {
         const rect = captionRef.current?.getBoundingClientRect();
@@ -65,7 +101,7 @@ export function usePhoneCaption({ id, anchor, getOpacity, leaderFrom = "center" 
         return { x: size.width / 2, y: rect ? rect.top : size.height - 240 };
       },
     });
-  }, [anchor, stage, id, leaderFrom]);
+  }, [anchor, stage, id, leaderFrom, globe]);
 
   // The scene labels keep clear of the caption while it shows.
   useEffect(() => {
@@ -82,24 +118,4 @@ export function usePhoneCaption({ id, anchor, getOpacity, leaderFrom = "center" 
 }
 
 /** The leader line and the dot at its object, drawn over the scene. */
-export function CaptionLeaderLine({
-  lineRef,
-  dotRef,
-  arrivalChrome = false,
-}: {
-  lineRef: RefObject<SVGLineElement | null>;
-  dotRef: RefObject<SVGCircleElement | null>;
-  /** True for the Hero caption's line: the Arrival hides it with the caption (see `globals.css`). */
-  arrivalChrome?: boolean;
-}) {
-  return (
-    <svg
-      aria-hidden="true"
-      data-arrival-chrome={arrivalChrome ? "" : undefined}
-      className="pointer-events-none fixed inset-0 z-20 h-full w-full overflow-visible"
-    >
-      <line ref={lineRef} stroke="var(--tick)" strokeWidth="1" strokeOpacity="0.65" style={{ opacity: 0 }} />
-      <circle ref={dotRef} r="2.5" fill="var(--accent)" style={{ opacity: 0 }} />
-    </svg>
-  );
-}
+export const CaptionLeaderLine = LeaderLine;

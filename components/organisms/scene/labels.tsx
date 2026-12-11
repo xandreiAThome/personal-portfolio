@@ -16,6 +16,8 @@ import { usePlateStage } from "@/components/organisms/scene/plate-stage";
 
 /** How far, in CSS pixels, labels keep clear of a Plate, a phone caption or a 3D heading. */
 const OBSTACLE_MARGIN_PX = 6;
+/** The gap, in CSS pixels, between a point and a label on its right. */
+const SIDE_GAP_PX = 10;
 
 /** A name next to a point of the scene. */
 export interface SceneLabel {
@@ -24,6 +26,12 @@ export interface SceneLabel {
   text: string;
   /** Moves the label down (positive) or up (negative) from its point, in CSS pixels. */
   offset?: number;
+  /**
+   * "center" (default): the label is centered on its point. "right": it starts
+   * just right of its point, like a marker label on an atlas plate, so it stays
+   * clear of a Plate on the point's left.
+   */
+  side?: "center" | "right";
   strong?: boolean;
   /** Higher priority wins when two labels overlap (planets > skills > cardinals). */
   priority?: number;
@@ -52,7 +60,7 @@ export function LabelLayer({
 }) {
   return (
     <div ref={layerRef} className="pointer-events-none absolute inset-0 overflow-hidden">
-      {labels.map(({ id, text, offset, strong }) => (
+      {labels.map(({ id, text, offset, side, strong }) => (
         <div
           key={id}
           ref={(element) => {
@@ -61,7 +69,10 @@ export function LabelLayer({
           }}
           className="invisible absolute left-0 top-0 transition-opacity duration-300"
         >
-          <div className="-translate-x-1/2 -translate-y-1/2">
+          <div
+            // A transform, not a margin: the overlap check measures the label without the gap.
+            style={{ translate: `${side === "right" ? `${SIDE_GAP_PX}px` : "-50%"} -50%` }}
+          >
             <SkyLabel offset={offset} strong={strong}>
               {text}
             </SkyLabel>
@@ -131,7 +142,8 @@ export function LabelProjector({
 
       candidates.push({
         id: label.id,
-        x,
+        // The overlap check uses the center of the label's box.
+        x: label.side === "right" ? x + SIDE_GAP_PX + dims.width / 2 : x,
         y: y + (label.offset ?? 0),
         width: dims.width,
         height: dims.height,

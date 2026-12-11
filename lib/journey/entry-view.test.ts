@@ -3,7 +3,11 @@ import {
   blendCameraPoses,
   createIdleEntryView,
   currentEntry,
+  ENTRY_SCROLL_QUIET_MS,
   entryPlateState,
+  entryScrollHint,
+  entryScrollTarget,
+  gateEntryScroll,
   ENTRY_FLIGHT_MS,
   entryFlightCaption,
   entryReadout,
@@ -29,6 +33,66 @@ describe("wrapEntryIndex", () => {
     expect(wrapEntryIndex(0, -1, 7)).toBe(6);
     expect(wrapEntryIndex(3, -1, 7)).toBe(2);
     expect(wrapEntryIndex(0, 1, 1)).toBe(0);
+  });
+});
+
+describe("entryScrollTarget", () => {
+  it("steps to the next Entry on scroll down and to the previous one on scroll up", () => {
+    expect(entryScrollTarget(0, 7, 1)).toEqual({ kind: "entry", index: 1 });
+    expect(entryScrollTarget(3, 7, 1)).toEqual({ kind: "entry", index: 4 });
+    expect(entryScrollTarget(3, 7, -1)).toEqual({ kind: "entry", index: 2 });
+    expect(entryScrollTarget(6, 7, -1)).toEqual({ kind: "entry", index: 5 });
+  });
+
+  it("goes on to the next section from the last Entry, without wrapping", () => {
+    expect(entryScrollTarget(6, 7, 1)).toEqual({ kind: "next-section" });
+  });
+
+  it("goes back to the Intro Hold from the first Entry, without wrapping", () => {
+    expect(entryScrollTarget(0, 7, -1)).toEqual({ kind: "intro" });
+  });
+
+  it("treats a single Entry as both the first and the last", () => {
+    expect(entryScrollTarget(0, 1, 1)).toEqual({ kind: "next-section" });
+    expect(entryScrollTarget(0, 1, -1)).toEqual({ kind: "intro" });
+  });
+});
+
+describe("entryScrollHint", () => {
+  it("names the next Entry, with the scroll gesture for desktop or phone", () => {
+    const hint = { section: "projects", index: 0, count: 7, nextSectionLabel: "Astrophotos" } as const;
+    expect(entryScrollHint({ ...hint, touch: false })).toBe("Scroll for next project");
+    expect(entryScrollHint({ ...hint, touch: true })).toBe("Swipe up for next project");
+    expect(entryScrollHint({ ...hint, section: "astrophotos", touch: false })).toBe("Scroll for next photo");
+  });
+
+  it("names the next section on the last Entry", () => {
+    const last = { section: "astrophotos", index: 2, count: 3, nextSectionLabel: "Contact" } as const;
+    expect(entryScrollHint({ ...last, touch: false })).toBe("Scroll to Contact");
+    expect(entryScrollHint({ ...last, touch: true })).toBe("Swipe up to Contact");
+  });
+});
+
+describe("gateEntryScroll", () => {
+  it("takes a scroll step when idle and stays busy for the step's Flight", () => {
+    expect(gateEntryScroll(0, 1000, 1050)).toEqual({ step: true, busyUntilMs: 2050 });
+  });
+
+  it("ignores scroll input while busy, so one gesture moves one Entry", () => {
+    const gate = gateEntryScroll(2050, 1500, 1050);
+    expect(gate.step).toBe(false);
+    expect(gate.busyUntilMs).toBe(2050);
+  });
+
+  it("stays busy while trackpad momentum keeps scrolling past the end of the Flight", () => {
+    const late = gateEntryScroll(2050, 2000, 1050);
+    expect(late).toEqual({ step: false, busyUntilMs: 2000 + ENTRY_SCROLL_QUIET_MS });
+    const later = gateEntryScroll(late.busyUntilMs, 2100, 1050);
+    expect(later).toEqual({ step: false, busyUntilMs: 2100 + ENTRY_SCROLL_QUIET_MS });
+  });
+
+  it("takes the next step once the scroll input has been quiet after the Flight", () => {
+    expect(gateEntryScroll(2350, 2350, 1050).step).toBe(true);
   });
 });
 

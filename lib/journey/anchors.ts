@@ -7,6 +7,7 @@ import { Vector3 } from "three/src/math/Vector3.js";
 import {
   applyAboutViewportFraming,
   EARTH_SURFACE_POS,
+  MANILA_ON_GLOBE,
   earthToSunPath,
 } from "./earth-to-sun";
 import { CAMERA_FOV_DEG, pointInFrame, type HoldFrame } from "./hold-frame";
@@ -54,7 +55,8 @@ export interface AnchoredContentLayout {
     plateAnchor: Vec3;
     plateRestQuaternion: Quaternion;
     plateHoldDistance: number;
-    mobileLeaderAnchor: Vec3;
+    /** Manila on the Earth, where the About leader line points: from the phone caption and from the desktop Plate. */
+    leaderAnchor: Vec3;
   };
   skills: {
     headingDesktopPosition: Vec3;
@@ -155,7 +157,7 @@ export function anchoredContentLayout(layout: SceneLayout): AnchoredContentLayou
       plateAnchor: aboutPlatePos,
       plateRestQuaternion: aboutPlateRestQuat,
       plateHoldDistance: aboutPlateHoldDistance,
-      mobileLeaderAnchor: [0, 0, 0],
+      leaderAnchor: MANILA_ON_GLOBE,
     },
     skills: {
       headingDesktopPosition: skillsHeadingDesktop,
@@ -173,6 +175,7 @@ export interface ItemAnchors {
   /** Cap height of the 3D heading in scene units, on a wide screen and on a phone. */
   headingDesktopSize: number;
   headingMobileSize: number;
+  /** The middle of the Plate's top edge on a wide screen: the Plate hangs down from it (`align: "top"`). */
   plateAnchor: Vec3;
   plateRestQuaternion: Quaternion;
   plateHoldDistance: number;
@@ -180,10 +183,19 @@ export interface ItemAnchors {
   mobileLeaderAnchor: Vec3;
 }
 
+/**
+ * The screen height in CSS pixels below which a Section Intro, Project or
+ * Astrophoto Plate shrinks with the screen, so it fits under its 3D heading.
+ */
+export const ITEM_PLATE_FIT_HEIGHT = 800;
+
 /** Where content sits at its Hold, as tangent offsets (x right, y up) per unit of depth. */
 interface ItemPlacement {
-  /** The Plate's center on a wide screen, or right over the star or object. */
-  plate: { x: number; y: number } | "over-object";
+  /**
+   * The middle of the Plate's top edge on a wide screen, just under the 3D
+   * heading. The Plate hangs down from it, so a taller Plate never covers the heading.
+   */
+  plate: { x: number; y: number };
   /** The 3D heading on a wide screen and on a phone. */
   heading: { wide: { x: number; y: number }; narrow: { x: number; y: number } };
   /** The 3D heading's cap height, per unit of depth, on a wide screen and on a phone. */
@@ -196,7 +208,7 @@ interface ItemPlacement {
  */
 function itemAnchors(wide: HoldFrame, narrow: HoldFrame, placement: ItemPlacement): ItemAnchors {
   const { plate } = placement;
-  const plateAnchor = plate === "over-object" ? wide.object : pointInFrame(wide, plate.x, plate.y);
+  const plateAnchor = pointInFrame(wide, plate.x, plate.y);
   // Resting orientation turned away from the camera, so the Plate turns to face the visitor on arrival.
   const restTarget = add(wide.position, scale(wide.right, wide.depth * 0.55));
   return {
@@ -213,21 +225,24 @@ function itemAnchors(wide: HoldFrame, narrow: HoldFrame, placement: ItemPlacemen
 
 /** A Section Intro Plate sits left of the regional sky overview on desktop, with its 3D heading above. */
 const SECTION_INTRO_PLACEMENT: ItemPlacement = {
-  plate: { x: -0.44, y: -0.05 },
+  plate: { x: -0.44, y: 0.26 },
   heading: { wide: { x: -0.44, y: 0.34 }, narrow: { x: 0, y: 0.31 } },
   headingSize: { wide: 0.062, narrow: 0.048 },
 };
 
 /** A Project's Plate sits left of its star on a wide screen, with the 3D title above it. */
 const PROJECT_PLACEMENT: ItemPlacement = {
-  plate: { x: -0.4, y: -0.06 },
+  plate: { x: -0.4, y: 0.225 },
   heading: { wide: { x: -0.4, y: 0.3 }, narrow: { x: 0, y: 0.3 } },
   headingSize: { wide: 0.06, narrow: 0.045 },
 };
 
-/** An Astrophoto's framed Plate hangs over its glowing object, with the 3D object name above it. */
+/**
+ * An Astrophoto's framed Plate hangs over its glowing object (which sits on the
+ * screen's vertical center line), with the 3D object name above it.
+ */
 const ASTROPHOTO_PLACEMENT: ItemPlacement = {
-  plate: "over-object",
+  plate: { x: 0, y: 0.23 },
   heading: { wide: { x: 0, y: 0.3 }, narrow: { x: 0, y: 0.32 } },
   headingSize: { wide: 0.055, narrow: 0.042 },
 };
@@ -286,11 +301,13 @@ export interface PlateAnchor {
 
 /** The 3D anchors of the Contact Hold at the Milky Way. */
 export interface ContactAnchors {
-  /** The 3D Contact heading on a wide screen (above the contact card) and on a phone. */
+  /**
+   * The 3D Contact heading, above the contact card, on a wide screen only.
+   * On a phone the heading is the first line of the bottom caption, which
+   * takes about half of the screen.
+   */
   headingDesktopPosition: Vec3;
-  headingMobilePosition: Vec3;
   headingDesktopSize: number;
-  headingMobileSize: number;
   /**
    * The framed card with the Section intro, the contact form and the social
    * links, left of the "you are here" marker. The anchor is the middle of the
@@ -299,16 +316,16 @@ export interface ContactAnchors {
   card: PlateAnchor;
   /** The small mono credits caption under the galaxy, like the caption on an atlas plate. */
   credits: PlateAnchor;
-  /** The Sun ("you are here"), where the phone caption's leader line points. */
-  mobileLeaderAnchor: Vec3;
+  /** The Sun ("you are here"), where the leader line points: from the phone caption and from the desktop card. */
+  leaderAnchor: Vec3;
 }
 
 /** Where the Contact content sits in the galaxy view, as tangent offsets (x right, y up) per unit of depth. */
 const CONTACT_PLACEMENT = {
   card: { x: -0.56, y: 0.35 },
   credits: { x: 0.1, y: -0.47 },
-  heading: { wide: { x: -0.56, y: 0.42 }, narrow: { x: 0.035, y: 0.0 } },
-  headingSize: { wide: 0.05, narrow: 0.04 },
+  heading: { x: -0.56, y: 0.42 },
+  headingSize: 0.05,
 } as const;
 
 /** Where a point at tangent offset `y` shows on the screen, as a share of the screen height from the top. */
@@ -346,7 +363,6 @@ export const CONTACT_CARD_CONTENT_MAX_HEIGHT_CSS = `calc(${((contactCaptionCente
  */
 export function contactAnchors(layout: SceneLayout): ContactAnchors {
   const wide = galaxyHoldFrame(layout, false);
-  const narrow = galaxyHoldFrame(layout, true);
   // Resting orientation turned away from the camera, so the Plates turn to face the visitor on arrival.
   const restTarget = add(wide.position, scale(wide.right, wide.depth * 0.55));
   const plate = ({ x, y }: { x: number; y: number }): PlateAnchor => {
@@ -359,12 +375,10 @@ export function contactAnchors(layout: SceneLayout): ContactAnchors {
   };
   const { heading, headingSize } = CONTACT_PLACEMENT;
   return {
-    headingDesktopPosition: pointInFrame(wide, heading.wide.x, heading.wide.y),
-    headingMobilePosition: pointInFrame(narrow, heading.narrow.x, heading.narrow.y),
-    headingDesktopSize: wide.depth * headingSize.wide,
-    headingMobileSize: narrow.depth * headingSize.narrow,
+    headingDesktopPosition: pointInFrame(wide, heading.x, heading.y),
+    headingDesktopSize: wide.depth * headingSize,
     card: plate(CONTACT_PLACEMENT.card),
     credits: plate(CONTACT_PLACEMENT.credits),
-    mobileLeaderAnchor: wide.object,
+    leaderAnchor: wide.object,
   };
 }

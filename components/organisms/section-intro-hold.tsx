@@ -1,13 +1,14 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
-import { FrameCorners } from "@/components/atoms/frame";
+import { useId, useLayoutEffect, useRef } from "react";
+import { ArrowRight, ChevronRight } from "lucide-react";
+import { ActionCue } from "@/components/atoms/action-cue";
 import { Markdown } from "@/components/atoms/markdown";
 import { useJourney } from "@/components/organisms/journey-provider";
 import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
 import { Plate } from "@/components/organisms/scene/plate-stage";
-import { CaptionLeaderLine, usePhoneCaption } from "@/components/organisms/phone-caption";
-import type { ItemAnchors } from "@/lib/journey/anchors";
+import { CaptionBox, CaptionLeaderLine, usePhoneCaption } from "@/components/organisms/phone-caption";
+import { ITEM_PLATE_FIT_HEIGHT, type ItemAnchors } from "@/lib/journey/anchors";
 import { introPlateState, sampleEntryView } from "@/lib/journey/entry-view";
 import { sampleTimeline, type ItemWaypointId } from "@/lib/journey/timeline";
 import { cn } from "@/lib/utils";
@@ -30,7 +31,7 @@ interface SectionIntroHoldProps {
   countLabel: string;
   /** Rendered HTML intro copy from the section's markdown file. */
   body: string;
-  /** Primary button label, such as "Explore projects". */
+  /** Primary button label, such as "Start with the first project". */
   ctaLabel: string;
   /** Compact index rows for jumping straight to any entry. */
   items: readonly IntroIndexItem[];
@@ -85,6 +86,7 @@ export function SectionIntroHold({
   });
 
   const hoveredIndex = hoveredEntry?.section === waypoint ? hoveredEntry.index : null;
+  const hintId = useId();
 
   const content = (
     <div data-intro-plate="true" className="text-left">
@@ -95,32 +97,32 @@ export function SectionIntroHold({
       <Markdown
         html={body}
         className={cn(
-          "leading-relaxed text-foreground/90",
-          isMobile ? "mb-3 text-[13px]" : "mb-5 text-sm",
+          "text-foreground/90",
+          isMobile ? "mb-2.5 text-[13px] leading-snug" : "mb-5 text-sm leading-relaxed",
         )}
       />
       <button
         type="button"
         onClick={() => onEnter(0)}
-        className={cn(
-          "group flex w-full cursor-pointer items-center justify-between border border-accent/60 bg-accent/10 px-4 py-2.5 text-left transition-colors hover:border-accent hover:bg-accent/20 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent",
-          isMobile ? "mb-3" : "mb-4",
-        )}
+        className={cn("group block w-full cursor-pointer text-left", isMobile ? "mb-3" : "mb-5")}
       >
-        <span className="data-label text-[10px] text-accent group-hover:text-foreground">
-          {ctaLabel}
-        </span>
-        <span
-          aria-hidden="true"
-          className="font-mono text-xs text-accent transition-transform duration-300 group-hover:translate-x-0.5"
-        >
-          →
-        </span>
+        <ActionCue
+          label={ctaLabel}
+          icon={ArrowRight}
+          block
+          className={cn("bg-accent/10", isMobile ? "py-2.5 text-[13px]" : "py-2.5")}
+        />
       </button>
 
       {items.length > 0 && (
+        <p id={hintId} className="mb-1.5 text-xs text-muted-foreground">
+          Or jump to one:
+        </p>
+      )}
+      {items.length > 0 && (
         <ol
           aria-label={`${eyebrow} index`}
+          aria-describedby={hintId}
           className={cn(
             "divide-y divide-hairline/60 border-t border-hairline/70",
             !isMobile && items.length > 6 && "max-h-56 overflow-y-auto pr-1",
@@ -147,8 +149,9 @@ export function SectionIntroHold({
                   }}
                   onBlur={() => setHoveredEntry(null)}
                   className={cn(
-                    "group flex w-full cursor-pointer items-baseline justify-between gap-3 py-1.5 text-left transition-colors focus-visible:outline-none",
-                    isHovered ? "text-accent" : "text-foreground/85 hover:text-accent",
+                    "group flex w-full cursor-pointer items-center gap-3 px-2 text-left transition-colors focus-visible:bg-accent/10 focus-visible:-outline-offset-2",
+                    isMobile ? "min-h-9 py-1.5" : "py-1.5",
+                    isHovered ? "bg-accent/10 text-accent" : "text-foreground/85 hover:bg-accent/10 hover:text-accent",
                   )}
                 >
                   <span className="flex min-w-0 items-baseline gap-2.5">
@@ -164,7 +167,7 @@ export function SectionIntroHold({
                   </span>
                   <span
                     className={cn(
-                      "shrink-0 font-mono text-[10px] transition-colors",
+                      "ml-auto shrink-0 font-mono text-[10px] transition-colors",
                       isHovered
                         ? "text-accent"
                         : "text-muted-foreground/80 group-hover:text-accent/90",
@@ -172,6 +175,15 @@ export function SectionIntroHold({
                   >
                     {item.meta}
                   </span>
+                  <ChevronRight
+                    aria-hidden="true"
+                    className={cn(
+                      "-ml-1 size-3.5 shrink-0 transition-[color,translate] duration-300",
+                      isHovered
+                        ? "text-accent motion-safe:translate-x-0.5"
+                        : "text-muted-foreground group-hover:text-accent motion-safe:group-hover:translate-x-0.5",
+                    )}
+                  />
                 </button>
               </li>
             );
@@ -196,6 +208,8 @@ export function SectionIntroHold({
               : null
           }
           backing="framed"
+          align="top"
+          fitHeight={ITEM_PLATE_FIT_HEIGHT}
           isIntroPlate
           stop={waypoint}
           className="w-[400px] text-left"
@@ -204,16 +218,15 @@ export function SectionIntroHold({
           {content}
         </Plate>
       ) : (
-        <div
+        // Tall enough for the whole index on a phone: it scrolls only on a very short screen.
+        <CaptionBox
           ref={captionRef}
-          data-lenis-prevent
           data-intro-plate="true"
           {...{ [JOURNEY_STOP_ATTRIBUTE]: waypoint }}
-          className="pointer-events-none fixed inset-x-3 bottom-3 z-30 max-h-[42dvh] overflow-y-auto border border-hairline bg-background/75 px-3.5 py-3 opacity-0 backdrop-blur-[2px]"
+          className="bottom-3 max-h-[64dvh] bg-background/75"
         >
-          <FrameCorners />
           {content}
-        </div>
+        </CaptionBox>
       )}
       {isMobile && anchors && <CaptionLeaderLine lineRef={lineRef} dotRef={dotRef} />}
     </>

@@ -2,13 +2,12 @@
 
 import type React from "react";
 import { useLayoutEffect, useRef } from "react";
-import { FrameCorners } from "@/components/atoms/frame";
 import { useJourney } from "@/components/organisms/journey-provider";
 import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
 import { entryId } from "@/lib/journey/step-scroll";
 import { Plate } from "@/components/organisms/scene/plate-stage";
-import { CaptionLeaderLine, usePhoneCaption } from "@/components/organisms/phone-caption";
-import type { ItemAnchors } from "@/lib/journey/anchors";
+import { CaptionBox, CaptionLeaderLine, usePhoneCaption } from "@/components/organisms/phone-caption";
+import { ITEM_PLATE_FIT_HEIGHT, type ItemAnchors } from "@/lib/journey/anchors";
 import { entryPlateState, sampleEntryView } from "@/lib/journey/entry-view";
 import type { ItemWaypointId } from "@/lib/journey/timeline";
 
@@ -91,6 +90,9 @@ export function EntryPlate({
               : null
           }
           backing="framed"
+          interactive
+          align="top"
+          fitHeight={ITEM_PLATE_FIT_HEIGHT}
           stop={entryId(waypoint, index)}
           className={plateClassName}
           getState={() => latestState.current()}
@@ -98,15 +100,13 @@ export function EntryPlate({
           {plate}
         </Plate>
       ) : (
-        <div
+        <CaptionBox
           ref={captionRef}
-          data-lenis-prevent
           {...{ [JOURNEY_STOP_ATTRIBUTE]: entryId(waypoint, index) }}
-          className="pointer-events-none fixed inset-x-3 bottom-[60px] z-30 max-h-[36dvh] overflow-y-auto border border-hairline bg-background/75 px-3.5 py-3 opacity-0 backdrop-blur-[2px]"
+          className="bottom-[86px] max-h-[36dvh] bg-background/75"
         >
-          <FrameCorners />
           {caption}
-        </div>
+        </CaptionBox>
       )}
       {isMobile && anchors && <CaptionLeaderLine lineRef={lineRef} dotRef={dotRef} />}
     </li>

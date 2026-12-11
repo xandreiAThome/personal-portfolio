@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from "three";
-import { anchoredRect, projectedPlaneRect } from "./label-obstacles";
+import { anchoredRect, leaderOrigin, projectedPlaneRect } from "./label-obstacles";
 
 const SIZE = { width: 1440, height: 900 };
 
@@ -81,5 +81,31 @@ describe("anchoredRect", () => {
       right: 820,
       bottom: 600,
     });
+  });
+});
+
+describe("leaderOrigin", () => {
+  const rect = { left: 100, top: 200, right: 400, bottom: 500 };
+
+  it("leaves the side that faces the target, level with it, a gap out from the edge", () => {
+    expect(leaderOrigin(rect, { x: 900, y: 300 }, 10)).toEqual({ x: 410, y: 300 });
+  });
+
+  it("leaves the nearest corner for a target off to the side and above", () => {
+    const origin = leaderOrigin(rect, { x: 700, y: -100 }, 0)!;
+    expect(origin).toEqual({ x: 400, y: 200 });
+  });
+
+  it("moves the gap along the line to the target", () => {
+    const origin = leaderOrigin(rect, { x: 700, y: -100 }, 10)!;
+    const away = Math.hypot(origin.x - 400, origin.y - 200);
+    expect(away).toBeCloseTo(10, 6);
+    expect(origin.x).toBeGreaterThan(400);
+    expect(origin.y).toBeLessThan(200);
+  });
+
+  it("draws no line for a target on or near the box", () => {
+    expect(leaderOrigin(rect, { x: 250, y: 300 }, 10)).toBeNull();
+    expect(leaderOrigin(rect, { x: 405, y: 300 }, 10)).toBeNull();
   });
 });

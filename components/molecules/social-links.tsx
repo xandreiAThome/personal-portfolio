@@ -2,6 +2,7 @@
 
 import type React from "react";
 import { useSyncExternalStore } from "react";
+import { ArrowUpRight } from "lucide-react";
 import { CiLinkedin } from "react-icons/ci";
 import { FaGithub } from "react-icons/fa";
 import { MdOutlineEmail } from "react-icons/md";
@@ -37,10 +38,9 @@ interface SocialLinksProps {
   links: Section<"contact">["socialLinks"];
   /**
    * "list": one link per row with hairlines between them (the stacked page).
-   * "row": the links side by side on one line, at the foot of the contact card in the scene.
-   * "compact": smaller rows, for the phone caption.
+   * "row": the links side by side on one line, at the foot of the contact card and the phone caption in the scene.
    */
-  variant?: "list" | "row" | "compact";
+  variant?: "list" | "row";
   className?: string;
 }
 
@@ -52,7 +52,6 @@ export function SocialLinks({ links, variant = "list", className }: SocialLinksP
   // null on the server and during hydration, so the clock renders only on the client
   const clockSeconds = useSyncExternalStore(subscribeToClock, getClockSeconds, getServerClockSeconds);
   const row = variant === "row";
-  const compact = variant === "compact";
 
   return (
     <div className={className}>
@@ -60,7 +59,7 @@ export function SocialLinks({ links, variant = "list", className }: SocialLinksP
       <h3
         className={cn(
           "data-label text-muted-foreground",
-          row ? "sr-only" : compact ? "mb-1.5 text-[10px]" : "mb-2",
+          row ? "sr-only" : "mb-2",
         )}
       >
         Orbital Links
@@ -76,8 +75,7 @@ export function SocialLinks({ links, variant = "list", className }: SocialLinksP
                 rel={isMail ? undefined : "noopener noreferrer"}
                 className={cn(
                   "group flex items-center text-foreground transition-colors hover:text-accent focus-visible:text-accent focus-visible:outline-none",
-                  row ? "gap-2 py-1.5" : "justify-between border-b border-hairline",
-                  compact ? "py-2" : !row && "py-2.5",
+                  row ? "gap-2 py-1.5" : "justify-between border-b border-hairline py-2.5",
                 )}
               >
                 <span className="flex items-center gap-2.5">
@@ -87,17 +85,15 @@ export function SocialLinks({ links, variant = "list", className }: SocialLinksP
                   >
                     {iconMap[link.icon]}
                   </span>
-                  <span className={compact ? "text-[13px]" : "text-sm"}>
+                  <span className="text-sm">
                     {link.label}
                     {!isMail && <span className="sr-only"> (opens in a new tab)</span>}
                   </span>
                 </span>
-                <span
-                  className="data-label text-muted-foreground transition-colors group-hover:text-accent group-focus-visible:text-accent"
+                <ArrowUpRight
                   aria-hidden="true"
-                >
-                  ↗
-                </span>
+                  className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-accent group-focus-visible:text-accent"
+                />
               </a>
             </li>
           );
@@ -107,7 +103,6 @@ export function SocialLinks({ links, variant = "list", className }: SocialLinksP
         className={cn(
           "data-label text-muted-foreground",
           row ? "mt-1.5 text-[10px]" : "mt-3 leading-loose",
-          compact && "text-[10px]",
         )}
       >
         LOC: MANILA, PH {row ? "· " : <br />}

@@ -83,6 +83,72 @@ export function wrapEntryIndex(index: number, delta: number, count: number): num
   return (((index + delta) % count) + count) % count;
 }
 
+/** Where one scroll step from an Entry goes. */
+export type EntryScrollTarget =
+  | { readonly kind: "entry"; readonly index: number }
+  | { readonly kind: "intro" }
+  | { readonly kind: "next-section" };
+
+/**
+ * Where a scroll step from entry `index` of `count` goes. Scroll down (`1`)
+ * goes to the next Entry, and from the last one on to the next section.
+ * Scroll up (`-1`) goes to the previous Entry, and from the first one back to
+ * the Intro Hold. Unlike the Next and Previous buttons, it never wraps.
+ */
+export function entryScrollTarget(index: number, count: number, direction: 1 | -1): EntryScrollTarget {
+  const next = index + direction;
+  if (next < 0) return { kind: "intro" };
+  if (next >= count) return { kind: "next-section" };
+  return { kind: "entry", index: next };
+}
+
+/** The noun for one Entry of each Section in the scroll hint. */
+const ENTRY_HINT_NOUN: Record<ItemWaypointId, string> = { projects: "project", astrophotos: "photo" };
+
+/**
+ * The entry bar's hint of where the next scroll goes, such as "Scroll for next
+ * project", or on the last Entry "Scroll to Contact". With `touch`, it says
+ * "Swipe up" in place of "Scroll".
+ */
+export function entryScrollHint({
+  section,
+  index,
+  count,
+  nextSectionLabel,
+  touch,
+}: {
+  section: ItemWaypointId;
+  index: number;
+  count: number;
+  nextSectionLabel: string;
+  touch: boolean;
+}): string {
+  const gesture = touch ? "Swipe up" : "Scroll";
+  return entryScrollTarget(index, count, 1).kind === "next-section"
+    ? `${gesture} to ${nextSectionLabel}`
+    : `${gesture} for next ${ENTRY_HINT_NOUN[section]}`;
+}
+
+/** How long scroll input must be quiet after a scroll step's Flight before the next step. */
+export const ENTRY_SCROLL_QUIET_MS = 250;
+
+/**
+ * Lets one scroll gesture move one Entry. Scroll input before `busyUntilMs`
+ * is ignored, and it keeps the gate busy until the input has been quiet for
+ * `ENTRY_SCROLL_QUIET_MS`, so trackpad momentum never takes a second step.
+ * A step keeps the gate busy for its Flight, `stepMs` long.
+ */
+export function gateEntryScroll(
+  busyUntilMs: number,
+  nowMs: number,
+  stepMs: number,
+): { step: boolean; busyUntilMs: number } {
+  if (nowMs < busyUntilMs) {
+    return { step: false, busyUntilMs: Math.max(busyUntilMs, nowMs + ENTRY_SCROLL_QUIET_MS) };
+  }
+  return { step: true, busyUntilMs: nowMs + stepMs };
+}
+
 /** Starts flying from a section's Intro overview into entry `index`. */
 export function startOpenEntry(
   section: ItemWaypointId,

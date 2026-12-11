@@ -27,9 +27,13 @@ const ARMS = [
   { phase: 0.3 + (3 * Math.PI) / 2, weight: 0.55 },
 ];
 
-/** The label of the Sun in the Milky Way. The Sun is at the scene origin. */
+/**
+ * The label of the Sun in the Milky Way. The Sun is at the scene origin. The
+ * label sits right of the Sun: the contact card is on its left, and a label
+ * that touched the card would hide.
+ */
 export const MILKY_WAY_LABELS: SceneLabel[] = [
-  { id: "you-are-here", position: [0, 0, 0], text: "You are here", offset: -22, strong: true },
+  { id: "you-are-here", position: [0, 0, 0], text: "You are here", side: "right", strong: true },
 ];
 
 /**

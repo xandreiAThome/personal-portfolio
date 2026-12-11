@@ -62,6 +62,8 @@ import {
   createIdleEntryView,
   currentEntry,
   ENTRY_FLIGHT_MS,
+  entryScrollTarget,
+  gateEntryScroll,
   isExitingEntry,
   isInEntry,
   entryViewSection,
@@ -242,6 +244,8 @@ export function JourneyProvider({
   const [current, setCurrent] = useState(0);
   const [verticalStop, setVerticalStop] = useState<ControlledStopId>("home");
   const [shownEntry, setShownEntry] = useState<EntryRef | null>(null);
+  // Until when scroll input in an Entry is ignored: one scroll gesture moves one Entry (see `gateEntryScroll`).
+  const entryScrollBusyUntilRef = useRef(0);
   const [hoveredEntry, setHoveredEntry] = useState<EntryRef | null>(null);
   const [visitTime] = useState(readVisitTime);
   const webgl = useWebGL();
@@ -978,6 +982,34 @@ export function JourneyProvider({
       return { inEntry: isInEntry(settled), exiting: isExitingEntry(settled) };
     };
 
+    /**
+     * One scroll step in an Entry (wheel, vertical swipe or Up/Down keys): the
+     * next or previous Entry, or back to the Intro Hold from the first one.
+     * Returns "leave" from the last Entry on scroll down, so the caller flies
+     * on to the next section; "handled" otherwise, also when the step is
+     * ignored because the last one is still under way.
+     */
+    const scrollInEntry = (direction: ScrollDirection, nowMs: number): "handled" | "leave" => {
+      const settled = settleEntryView(entryViewRef, nowMs);
+      const entry = currentEntry(settled);
+      if (!entry) return "handled";
+      const target = entryScrollTarget(entry.index, entryCounts[entry.section], direction);
+      const flightEnd = settled.flight ? settled.flight.startedAtMs + settled.flight.durationMs : 0;
+      const stepMs =
+        target.kind === "entry"
+          ? ENTRY_FLIGHT_MS.switch
+          : target.kind === "intro"
+            ? ENTRY_FLIGHT_MS.exit
+            : ENTRY_FLIGHT_MS.depart;
+      const gate = gateEntryScroll(Math.max(entryScrollBusyUntilRef.current, flightEnd), nowMs, stepMs);
+      entryScrollBusyUntilRef.current = gate.busyUntilMs;
+      if (!gate.step) return "handled";
+      if (target.kind === "next-section") return "leave";
+      if (target.kind === "intro") exitEntry();
+      else launchEntryFlight({ section: entry.section, index: target.index });
+      return "handled";
+    };
+
     const onWheel = (event: WheelEvent) => {
       if (swallowsWheel(event)) return;
       if (Math.abs(event.deltaY) < 1 || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
@@ -1003,10 +1035,9 @@ export function JourneyProvider({
         return;
       }
 
-      if (inEntry && direction === -1) {
+      if (inEntry && scrollInEntry(direction, nowMs) === "handled") {
         event.preventDefault();
         event.stopPropagation();
-        exitEntry();
         return;
       }
 
@@ -1105,9 +1136,8 @@ export function JourneyProvider({
         event.stopPropagation();
         if (!touchStart.handled && Math.abs(dy) >= TOUCH_SWIPE_THRESHOLD_PX) {
           touchStart.handled = true;
-          if (direction === -1) {
-            if (inEntry) exitEntry();
-          } else {
+          if (!inEntry || scrollInEntry(direction, nowMs) === "handled") return;
+          if (direction === 1) {
             const transition = handleStepGesture(stepStateRef.current, controlledStopsRef.current, {
               direction,
               scrollY: window.scrollY,
@@ -1241,9 +1271,8 @@ export function JourneyProvider({
         event.preventDefault();
         return;
       }
-      if (inEntry && direction === -1) {
+      if (inEntry && scrollInEntry(direction, nowMs) === "handled") {
         event.preventDefault();
-        exitEntry();
         return;
       }
 
@@ -1299,6 +1328,7 @@ export function JourneyProvider({
     launchEntryFlight,
     flyToStop,
     syncArrivalChrome,
+    entryCounts,
   ]);
 
   // Keep the URL #id in sync when scrolling to a new Section.

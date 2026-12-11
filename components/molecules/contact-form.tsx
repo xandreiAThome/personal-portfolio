@@ -24,7 +24,7 @@ const FIELD =
   "w-full px-3.5 py-2.5 bg-background/40 border border-hairline text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus:border-foreground transition-colors";
 
 interface ContactFormProps {
-  /** Lays the fields out in one column with smaller type, for the phone caption. */
+  /** Smaller type and fields, for the phone caption. */
   compact?: boolean;
   /** The number of text rows of the message field. */
   messageRows?: number;
@@ -139,12 +139,13 @@ export function ContactForm({ compact = false, messageRows = 5, className }: Con
   };
 
   const label = cn("data-label text-muted-foreground", compact && "text-[10px]");
-  const field = cn(FIELD, compact ? "text-[13px]" : "text-sm");
+  const field = cn(FIELD, compact ? "px-3 py-2 text-[13px]" : "text-sm");
+  const fieldGroup = cn("flex flex-col", compact ? "gap-1" : "gap-1.5");
 
   return (
-    <form onSubmit={handleSubmit} className={cn(compact ? "space-y-3" : "space-y-4", className)}>
-      <div className={cn("grid gap-3", compact ? "grid-cols-1" : "grid-cols-2")}>
-        <div className="flex flex-col gap-1.5">
+    <form onSubmit={handleSubmit} className={cn(compact ? "space-y-2.5" : "space-y-4", className)}>
+      <div className={cn("grid grid-cols-2", compact ? "gap-2.5" : "gap-3")}>
+        <div className={fieldGroup}>
           <label htmlFor="contact-name" className={label}>
             Name
           </label>
@@ -158,7 +159,7 @@ export function ContactForm({ compact = false, messageRows = 5, className }: Con
             required
           />
         </div>
-        <div className="flex flex-col gap-1.5">
+        <div className={fieldGroup}>
           <label htmlFor="contact-email" className={label}>
             Email
           </label>
@@ -173,7 +174,7 @@ export function ContactForm({ compact = false, messageRows = 5, className }: Con
           />
         </div>
       </div>
-      <div className="flex flex-col gap-1.5">
+      <div className={fieldGroup}>
         <label htmlFor="contact-message" className={label}>
           Message
         </label>
@@ -215,7 +216,7 @@ export function ContactForm({ compact = false, messageRows = 5, className }: Con
           disabled={status === "sending"}
           className={cn(
             "data-label w-full bg-foreground text-background hover:bg-foreground/80 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer",
-            compact ? "py-3" : "py-3.5",
+            compact ? "py-2.5" : "py-3.5",
           )}
         >
           {status === "sending" ? "Dispatching..." : "Send Message"}

@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { useLenis } from "lenis/react";
+import { Maximize2 } from "lucide-react";
+import { ActionCue } from "@/components/atoms/action-cue";
 import { FrameLabel } from "@/components/atoms/frame";
 import { Markdown } from "@/components/atoms/markdown";
-import { AstrophotoCard } from "@/components/molecules/astrophoto-card";
+import { AstrophotoCard, VIEW_PHOTO_LABEL } from "@/components/molecules/astrophoto-card";
 import { SectionHeading } from "@/components/molecules/section-heading";
 import { AstrophotoViewer } from "@/components/organisms/astrophoto-viewer";
 import { EntryPlate } from "@/components/organisms/entry-plate";
@@ -201,31 +203,31 @@ function AstrophotoHold({ astrophoto, index, anchors, isMobile, onOpen }: Astrop
       titleId={titleId}
       anchors={anchors}
       isMobile={isMobile}
-      plateClassName="w-[440px] px-4 py-4 text-left"
+      plateClassName="w-[440px] bg-background/75 p-0 text-left"
       plate={
-        <button {...button} className="group block w-full cursor-pointer text-left focus-visible:outline-none">
+        <button {...button} className="group block w-full cursor-pointer text-left">
           <FrameLabel className="bg-background/90 text-[10px]">{figure}</FrameLabel>
+          {/* The photo runs to the edges of the frame, like a print. */}
           <div className="relative aspect-[3/2] w-full overflow-hidden bg-muted">
             <Image
               src={astrophoto.image}
               alt=""
               fill
               sizes="440px"
-              className="object-cover opacity-95 transition-opacity duration-500 group-hover:opacity-100"
+              className="object-cover opacity-95 transition-[opacity,scale] duration-500 group-hover:opacity-100 group-focus-visible:opacity-100 motion-safe:group-hover:scale-[1.03] motion-safe:group-focus-visible:scale-[1.03]"
             />
           </div>
-          <p className="data-label mt-3 flex items-center justify-between gap-3 text-[10px]">
-            <span className="text-accent">{readout}</span>
-            {astrophoto.date && <span className="text-muted-foreground">{astrophoto.date}</span>}
-          </p>
-          <p className="data-label mt-3 flex items-center gap-2 text-[10px] text-accent transition-colors group-hover:text-foreground group-focus-visible:text-foreground">
-            <span className="inline-block h-px w-5 bg-accent" aria-hidden="true" />
-            View full image
-          </p>
+          <div className="px-5 pt-3.5 pb-5">
+            <p className="data-label flex items-center justify-between gap-3 text-[10px]">
+              <span className="text-accent">{readout}</span>
+              {astrophoto.date && <span className="text-muted-foreground">{astrophoto.date}</span>}
+            </p>
+            <ActionCue label={VIEW_PHOTO_LABEL} icon={Maximize2} className="mt-4" />
+          </div>
         </button>
       }
       caption={
-        <button {...button} className="block w-full text-left focus-visible:outline-none">
+        <button {...button} className="group block w-full text-left">
           <p className="data-label mb-2 text-[10px] text-muted-foreground">{figure}</p>
           <div className="flex gap-3">
             <div className="relative h-16 w-24 shrink-0 overflow-hidden bg-muted">
@@ -240,7 +242,7 @@ function AstrophotoHold({ astrophoto, index, anchors, isMobile, onOpen }: Astrop
               ))}
             </div>
           </div>
-          <p className="data-label mt-2.5 text-[10px] text-accent">View full image</p>
+          <ActionCue label={VIEW_PHOTO_LABEL} icon={Maximize2} block className="mt-3 py-2.5 text-[13px]" />
         </button>
       }
     />

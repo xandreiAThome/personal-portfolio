@@ -1,10 +1,15 @@
 import { cn } from "@/lib/utils";
 import Image from "next/image";
+import { ArrowRight } from "lucide-react";
+import { ActionCue } from "@/components/atoms/action-cue";
 import { H3 } from "@/components/atoms/heading";
 import { Badge } from "@/components/atoms/badge";
 import { FrameCorners, FrameLabel } from "@/components/atoms/frame";
 import { Tag } from "@/components/atoms/tag";
 import { PROJECT_CARD_SCROLL_MARGIN } from "@/lib/project-hash";
+
+/** The words on a Project's action bar: a click opens its panel. */
+export const OPEN_PROJECT_LABEL = "See project details";
 
 interface ProjectCardProps {
   /** The element id, which is also the URL hash that opens the Project panel. */
@@ -46,13 +51,13 @@ export function ProjectCard({
       }}
       aria-haspopup="dialog"
       className={cn(
-        "group relative flex h-full flex-col border border-hairline bg-card backdrop-blur-sm cursor-pointer",
-        "transition-colors duration-500 hover:border-tick",
+        "group group/frame relative flex h-full flex-col border border-hairline bg-card backdrop-blur-sm cursor-pointer",
+        "transition-colors duration-500 hover:border-tick focus-visible:border-tick",
         className,
       )}
       style={{ scrollMarginTop: PROJECT_CARD_SCROLL_MARGIN }}
     >
-      <FrameCorners />
+      <FrameCorners interactive />
       <FrameLabel>{plate}</FrameLabel>
 
       <div className="relative m-3 mb-0 h-52 shrink-0 overflow-hidden bg-muted">
@@ -61,7 +66,7 @@ export function ProjectCard({
           alt=""
           fill
           sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-          className="object-cover opacity-90 transition-opacity duration-500 group-hover:opacity-100"
+          className="object-cover opacity-90 transition-[opacity,scale] duration-500 group-hover:opacity-100 group-focus-visible:opacity-100 motion-safe:group-hover:scale-[1.03] motion-safe:group-focus-visible:scale-[1.03]"
         />
         {isPrivate && (
           <div className="absolute top-3 right-3">
@@ -79,6 +84,7 @@ export function ProjectCard({
             <Tag key={tag} label={tag} />
           ))}
         </div>
+        <ActionCue label={OPEN_PROJECT_LABEL} icon={ArrowRight} className="mt-6 self-start" />
       </div>
     </a>
   );

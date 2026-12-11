@@ -10,7 +10,7 @@ import { SocialLinks } from "@/components/molecules/social-links";
 import { useJourney } from "@/components/organisms/journey-provider";
 import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
 import { Plate, type PlateProjection } from "@/components/organisms/scene/plate-stage";
-import { CaptionLeaderLine, usePhoneCaption } from "@/components/organisms/phone-caption";
+import { CaptionBox, CaptionLeaderLine, usePhoneCaption } from "@/components/organisms/phone-caption";
 import { useIsMobile } from "@/lib/browser-support";
 import type { Section } from "@/lib/content";
 import { CONTACT_CARD_CONTENT_MAX_HEIGHT_CSS, contactAnchors, type PlateAnchor } from "@/lib/journey/anchors";
@@ -28,7 +28,8 @@ interface ContactStretchProps {
  * Contact and the footer at the end of the Journey, at the Milky Way.
  *
  * - Live scene: the Contact Hold, the last span of the timeline. The 3D
- *   heading is in the scene (see `ContactHeading` in journey-scene.tsx). On
+ *   heading is in the scene on wide screens (see `ContactHeading` in
+ *   journey-scene.tsx) and at the top of the bottom caption on phones. On
  *   wide screens the Section intro, the contact form and the social links sit
  *   on one framed card that hangs under the heading, beside the "you are here"
  *   marker, and the data credits and the copyright are a small mono caption under the
@@ -102,14 +103,17 @@ export function ContactStretch({ contact, astrophotoDistances }: ContactStretchP
         className="pointer-events-none absolute inset-x-0 top-0"
         style={{ height: `${contactHold.length * 100}dvh` }}
       >
-        <h2 id="contact-heading" className="sr-only">
-          {contact.heading}
-        </h2>
+        {/* On a phone the heading shows at the top of the caption, not in the scene. */}
+        {!isMobile && (
+          <h2 id="contact-heading" className="sr-only">
+            {contact.heading}
+          </h2>
+        )}
         {isMobile ? (
           <ContactCaption
             contact={contact}
             astrophotoDistances={astrophotoDistances}
-            leaderAnchor={live ? anchors.mobileLeaderAnchor : null}
+            leaderAnchor={live ? anchors.leaderAnchor : null}
             getOpacity={() => latestState.current().opacity}
           />
         ) : (
@@ -119,6 +123,7 @@ export function ContactStretch({ contact, astrophotoDistances }: ContactStretchP
             align="top"
             backing="framed"
             stop="contact"
+            leader={anchors ? { anchor: anchors.leaderAnchor } : undefined}
             className="w-[420px] text-left"
             getState={() => latestState.current()}
           >
@@ -166,9 +171,10 @@ interface ContactCaptionProps {
 }
 
 /**
- * Phones: the bottom caption area with the Section intro, the contact form,
+ * Phones: the bottom caption area with the heading, the Section intro, the contact form,
  * the social links and the credits, joined to the "you are here" marker by a
- * leader line. It scrolls inside itself, so a long form never blocks the scene.
+ * leader line. All of it fits on a phone screen. On a very short screen it
+ * scrolls inside itself, so the form never blocks the scene.
  */
 function ContactCaption({ contact, astrophotoDistances, leaderAnchor, getOpacity }: ContactCaptionProps) {
   // The caption fades with the Contact Plate state. Its leader line leaves near the
@@ -182,20 +188,25 @@ function ContactCaption({ contact, astrophotoDistances, leaderAnchor, getOpacity
 
   return (
     <>
-      <div
+      <CaptionBox
         ref={captionRef}
-        data-lenis-prevent
         {...{ [JOURNEY_STOP_ATTRIBUTE]: "contact" }}
-        className="pointer-events-none fixed inset-x-3 bottom-3 z-30 max-h-[44dvh] overflow-y-auto border border-hairline bg-background/80 px-3.5 py-3 opacity-0 backdrop-blur-[2px]"
+        className="bottom-3 max-h-[70dvh] bg-background/80"
       >
-        <FrameCorners />
-        <Markdown html={contact.body} className="mb-3 text-[13px] leading-relaxed text-foreground/90" />
-        <ContactForm compact messageRows={3} />
-        <SocialLinks links={contact.socialLinks} variant="compact" className="mt-5" />
-        <footer className="mt-4 border-t border-hairline pt-3">
+        <h2 id="contact-heading" className="mb-1 font-display text-2xl leading-tight text-foreground">
+          {contact.heading}
+        </h2>
+        <Markdown html={contact.body} className="mb-2.5 text-[13px] leading-snug text-foreground/90" />
+        <ContactForm compact messageRows={2} />
+        <SocialLinks
+          links={contact.socialLinks}
+          variant="row"
+          className="mt-3 border-t border-hairline pt-1.5"
+        />
+        <footer className="mt-2.5 border-t border-hairline pt-2.5">
           <CreditsCaption astrophotoDistances={astrophotoDistances} />
         </footer>
-      </div>
+      </CaptionBox>
       {leaderAnchor && <CaptionLeaderLine lineRef={lineRef} dotRef={dotRef} />}
     </>
   );

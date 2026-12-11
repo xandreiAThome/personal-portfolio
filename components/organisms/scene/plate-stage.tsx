@@ -25,13 +25,15 @@ import {
   PLATE_TRANSFORM_ORIGIN,
   plateBasis,
   type PlateAlign,
+  plateFitScale,
   plateWorldScale,
 } from "@/lib/journey/plate";
 import { cn } from "@/lib/utils";
 import { FrameCorners } from "@/components/atoms/frame";
 import { dot, sub, type Vec3 } from "@/lib/sky/vector";
 import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
-import { anchoredRect, projectedPlaneRect } from "@/lib/journey/label-obstacles";
+import { visibleGlobePoint, type Globe } from "@/lib/journey/globe-point";
+import { anchoredRect, leaderOrigin, projectedPlaneRect } from "@/lib/journey/label-obstacles";
 import type { ScreenRect } from "@/lib/journey/label-overlap";
 import type { JourneyStopId } from "@/lib/journey/step-scroll";
 
@@ -45,6 +47,8 @@ export interface PlateProjection {
   holdDistance: number;
   /** Which point of the Plate sits on the anchor. Default `center`. */
   align?: PlateAlign;
+  /** On a screen shorter than this many CSS pixels, the Plate shrinks with the screen (see `plateFitScale`). */
+  fitHeight?: number;
 }
 
 /** Descriptor for one 3D HTML Plate projected into the scene. */
@@ -59,10 +63,22 @@ export interface LeaderDescriptor {
   id: string;
   /** 3D point of the object (e.g. horizon mark or Sun). */
   anchor: Vec3;
+  /**
+   * The globe that `anchor` sits on, such as Manila on the Earth. When the
+   * anchor turns to the far side, the line points to the globe's visible
+   * edge in its direction. See `visibleGlobePoint`.
+   */
+  globe?: Globe;
   /** Returns live opacity (`0..1`) every frame. */
   getOpacity: () => number;
-  /** Returns the screen-space origin `[x, y]` of the leader line at the bottom caption edge. */
-  getOrigin: (size: { width: number; height: number }) => { x: number; y: number };
+  /**
+   * Returns the screen point where the line starts, such as the top edge of a
+   * phone caption, given the screen point it ends at. `null` hides the line.
+   */
+  getOrigin: (
+    size: { width: number; height: number },
+    target: { x: number; y: number },
+  ) => { x: number; y: number } | null;
 }
 
 interface PlateElements {
@@ -78,6 +94,8 @@ interface PlateEntry {
   size: { width: number; height: number };
   /** Where the Plate shows on screen this frame, or `null` while it is hidden. */
   screenRect: ScreenRect | null;
+  /** True while the Plate is active this frame: the scene labels keep clear of it. */
+  isObstacle: boolean;
 }
 
 /**
@@ -112,6 +130,8 @@ export interface PlateStageApi {
   registerLabelObstacle: (id: string, getRect: () => ScreenRect | null) => () => void;
   /** The screen boxes of the active Plates and of every registered obstacle, this frame. */
   labelObstacles: () => ScreenRect[];
+  /** Where the Plate `id` shows on screen this frame, or `null` while it is hidden. */
+  plateScreenRect: (id: string) => ScreenRect | null;
   /**
    * Syncs in-place CSS3D Plates and mobile leader lines from the live Three.js
    * camera. With `flat`, the Plates face the screen with no 3D tilt: a plain 2D
@@ -155,6 +175,7 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
           descriptor,
           size: { width: elements.box.offsetWidth, height: elements.box.offsetHeight },
           screenRect: null,
+          isObstacle: false,
         };
         // The untransformed box size, kept current without a layout read every frame.
         const observer = new ResizeObserver(([observed]) => {
@@ -180,10 +201,11 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
           obstaclesRef.current.delete(id);
         };
       },
+      plateScreenRect: (id) => platesRef.current.get(id)?.screenRect ?? null,
       labelObstacles: () => {
         const rects: ScreenRect[] = [];
-        for (const { screenRect } of platesRef.current.values()) {
-          if (screenRect) rects.push(screenRect);
+        for (const { screenRect, isObstacle } of platesRef.current.values()) {
+          if (isObstacle && screenRect) rects.push(screenRect);
         }
         for (const getRect of obstaclesRef.current.values()) {
           const rect = getRect();
@@ -211,8 +233,10 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
           const { elements, descriptor } = entry;
           const { stage, cameraLayer, box } = elements;
           entry.screenRect = null;
+          entry.isObstacle = false;
           const { opacity, faceWeight } = descriptor.getState();
           const align = descriptor.align ?? "center";
+          const fit = plateFitScale(size.height, descriptor.fitHeight);
           const inFront = isInFrontOfCamera(
             descriptor.anchor,
             camPos,
@@ -228,18 +252,16 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
 
           box.style.opacity = opacity.toFixed(3);
           box.style.pointerEvents = opacity > 0.25 ? "auto" : "none";
-          const isObstacle = opacity > LABEL_OBSTACLE_MIN_OPACITY;
+          entry.isObstacle = opacity > LABEL_OBSTACLE_MIN_OPACITY;
 
           if (flat) {
             const depth = dot(sub(descriptor.anchor, camPos), camFwd);
             const target = canvasPixels(projected.set(...descriptor.anchor).project(camera), size);
             stage.style.perspective = "none";
             cameraLayer.style.transform = "none";
-            const scale = descriptor.holdDistance / depth;
+            const scale = (descriptor.holdDistance / depth) * fit;
             box.style.transform = `translate(${target.x.toFixed(2)}px, ${target.y.toFixed(2)}px) ${PLATE_ALIGN_TRANSLATE[align]} scale(${scale.toFixed(4)})`;
-            if (isObstacle) {
-              entry.screenRect = anchoredRect(target, entry.size.width, entry.size.height, scale, align);
-            }
+            entry.screenRect = anchoredRect(target, entry.size.width, entry.size.height, scale, align);
             continue;
           }
 
@@ -251,21 +273,19 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
           plateBasis(descriptor.restQuaternion, camera.quaternion, faceWeight, quat);
           posVec.set(...descriptor.anchor);
           worldMatrix.compose(posVec, quat, oneScale);
-          const worldPerPx = plateWorldScale(descriptor.holdDistance, camera.fov, size.height);
+          const worldPerPx = plateWorldScale(descriptor.holdDistance, camera.fov, size.height) * fit;
 
           box.style.transform = objectCssMatrix(worldMatrix, worldPerPx, align);
-          if (isObstacle) {
-            // The box is drawn on its anchor as `align` says, each CSS pixel `worldPerPx` scene units.
-            const halfWidth = (entry.size.width * worldPerPx) / 2;
-            const height = entry.size.height * worldPerPx;
-            const top = align === "top" ? 0 : height / 2;
-            entry.screenRect = projectedPlaneRect(
-              worldMatrix,
-              { left: -halfWidth, right: halfWidth, bottom: top - height, top },
-              camera,
-              size,
-            );
-          }
+          // The box is drawn on its anchor as `align` says, each CSS pixel `worldPerPx` scene units.
+          const halfWidth = (entry.size.width * worldPerPx) / 2;
+          const height = entry.size.height * worldPerPx;
+          const top = align === "top" ? 0 : height / 2;
+          entry.screenRect = projectedPlaneRect(
+            worldMatrix,
+            { left: -halfWidth, right: halfWidth, bottom: top - height, top },
+            camera,
+            size,
+          );
         }
 
         for (const { line, dot, descriptor } of leadersRef.current.values()) {
@@ -275,14 +295,22 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
             dot.style.opacity = "0";
             continue;
           }
-          projected.set(...descriptor.anchor).project(camera);
+          const anchor = descriptor.globe
+            ? visibleGlobePoint(descriptor.anchor, descriptor.globe, camPos)
+            : descriptor.anchor;
+          projected.set(...anchor).project(camera);
           if (projected.z >= 1) {
             line.style.opacity = "0";
             dot.style.opacity = "0";
             continue;
           }
           const target = canvasPixels(projected, size);
-          const origin = descriptor.getOrigin(size);
+          const origin = descriptor.getOrigin(size, target);
+          if (!origin) {
+            line.style.opacity = "0";
+            dot.style.opacity = "0";
+            continue;
+          }
           line.setAttribute("x1", origin.x.toFixed(1));
           line.setAttribute("y1", origin.y.toFixed(1));
           line.setAttribute("x2", target.x.toFixed(1));
@@ -331,11 +359,32 @@ export interface PlateProps {
   isIntroPlate?: boolean;
   /** Which point of the Plate sits on its anchor: its center (default), or the middle of its top edge. */
   align?: PlateAlign;
+  /** On a screen shorter than this many CSS pixels, the Plate shrinks with the screen. */
+  fitHeight?: number;
   /** True for the Hero Plate: the Arrival hides it during the descent (see `globals.css`). */
   arrivalChrome?: boolean;
+  /**
+   * The whole "framed" Plate is one link or button: the frame brightens and
+   * its corner ticks grow on hover and keyboard focus.
+   */
+  interactive?: boolean;
+  /**
+   * A line from the Plate to its object, such as Manila on the Earth: it
+   * leaves the side of the Plate that faces the object and ends in a dot.
+   */
+  leader?: PlateLeader;
   className?: string;
   children: React.ReactNode;
 }
+
+/** The object a Plate's leader line points to. See `LeaderDescriptor`. */
+export interface PlateLeader {
+  anchor: Vec3;
+  globe?: Globe;
+}
+
+/** The gap, in CSS pixels, between a Plate's edge and the start of its leader line. */
+const PLATE_LEADER_GAP_PX = 12;
 
 /**
  * Places an HTML block on a 3D plane in the scene next to its object, rendered
@@ -352,7 +401,10 @@ export function Plate({
   inert = false,
   isIntroPlate = false,
   align = "center",
+  fitHeight,
   arrivalChrome = false,
+  interactive = false,
+  leader,
   className,
   children,
 }: PlateProps) {
@@ -390,43 +442,94 @@ export function Plate({
         restQuaternion,
         holdDistance,
         align,
+        fitHeight,
         getState: () => latestState.current(),
       },
     );
-  }, [stage, id, anchor, restQuaternion, holdDistance, align]);
+  }, [stage, id, anchor, restQuaternion, holdDistance, align, fitHeight]);
+
+  const lineRef = useRef<SVGLineElement>(null);
+  const dotRef = useRef<SVGCircleElement>(null);
+  const leaderAnchor = leader?.anchor;
+  const leaderGlobe = leader?.globe;
+  useEffect(() => {
+    if (!stage || !anchor || !leaderAnchor || !lineRef.current || !dotRef.current) return;
+    const leaderId = `plate-${id}`;
+    return stage.registerLeader(leaderId, lineRef.current, dotRef.current, {
+      id: leaderId,
+      anchor: leaderAnchor,
+      globe: leaderGlobe,
+      getOpacity: () => latestState.current().opacity,
+      getOrigin: (_size, target) => {
+        const rect = stage.plateScreenRect(id);
+        return rect && leaderOrigin(rect, target, PLATE_LEADER_GAP_PX);
+      },
+    });
+  }, [stage, id, anchor, leaderAnchor, leaderGlobe]);
 
   return (
-    <div
-      ref={stageRef}
-      {...{ [JOURNEY_STOP_ATTRIBUTE]: stop }}
-      data-arrival-chrome={arrivalChrome ? "" : undefined}
-      aria-hidden={ariaHidden || undefined}
-      inert={inert || undefined}
-      // `clip`, not `hidden`: a clipped box is no scroll container, so focus on a
-      // control in the Plate never scrolls the stage out of line with the camera.
-      className="pointer-events-none fixed inset-0 z-20 overflow-clip"
-    >
+    <>
+      {leader && <LeaderLine lineRef={lineRef} dotRef={dotRef} />}
       <div
-        ref={cameraLayerRef}
-        className="pointer-events-none absolute inset-0"
-        style={{ transformStyle: "preserve-3d" }}
+        ref={stageRef}
+        {...{ [JOURNEY_STOP_ATTRIBUTE]: stop }}
+        data-arrival-chrome={arrivalChrome ? "" : undefined}
+        aria-hidden={ariaHidden || undefined}
+        inert={inert || undefined}
+        // `clip`, not `hidden`: a clipped box is no scroll container, so focus on a
+        // control in the Plate never scrolls the stage out of line with the camera.
+        className="pointer-events-none fixed inset-0 z-20 overflow-clip"
       >
         <div
-          ref={boxRef}
-          className="pointer-events-none absolute left-0 top-0 opacity-0 will-change-transform"
-          style={{ backfaceVisibility: "hidden", transformOrigin: PLATE_TRANSFORM_ORIGIN[align] }}
+          ref={cameraLayerRef}
+          className="pointer-events-none absolute inset-0"
+          style={{ transformStyle: "preserve-3d" }}
         >
           <div
-            data-intro-plate={isIntroPlate ? "true" : undefined}
-            className={cn(BACKING_CLASS[backing], className)}
+            ref={boxRef}
+            className="pointer-events-none absolute left-0 top-0 opacity-0 will-change-transform"
+            style={{ backfaceVisibility: "hidden", transformOrigin: PLATE_TRANSFORM_ORIGIN[align] }}
           >
-            {backing === "framed" && <FrameCorners />}
-            {backing === "haze" && <PlateHaze />}
-            {children}
+            <div
+              data-intro-plate={isIntroPlate ? "true" : undefined}
+              className={cn(
+                BACKING_CLASS[backing],
+                interactive &&
+                  "group/frame transition-colors duration-500 hover:border-tick has-[:focus-visible]:border-tick",
+                className,
+              )}
+            >
+              {backing === "framed" && <FrameCorners interactive={interactive} />}
+              {backing === "haze" && <PlateHaze />}
+              {children}
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </>
+  );
+}
+
+/** A leader line and the dot at its object, drawn over the scene. Register them with `registerLeader`. */
+export function LeaderLine({
+  lineRef,
+  dotRef,
+  arrivalChrome = false,
+}: {
+  lineRef: React.RefObject<SVGLineElement | null>;
+  dotRef: React.RefObject<SVGCircleElement | null>;
+  /** True for the Hero caption's line: the Arrival hides it with the caption (see `globals.css`). */
+  arrivalChrome?: boolean;
+}) {
+  return (
+    <svg
+      aria-hidden="true"
+      data-arrival-chrome={arrivalChrome ? "" : undefined}
+      className="pointer-events-none fixed inset-0 z-20 h-full w-full overflow-visible"
+    >
+      <line ref={lineRef} stroke="var(--tick)" strokeWidth="1" strokeOpacity="0.65" style={{ opacity: 0 }} />
+      <circle ref={dotRef} r="2.5" fill="var(--accent)" style={{ opacity: 0 }} />
+    </svg>
   );
 }
 

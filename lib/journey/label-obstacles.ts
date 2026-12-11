@@ -65,3 +65,27 @@ export function anchoredRect(
   const top = align === "top" ? anchor.y : anchor.y - scaledHeight / 2;
   return { left: anchor.x - halfWidth, top, right: anchor.x + halfWidth, bottom: top + scaledHeight };
 }
+
+/**
+ * Where a leader line from a Plate to `target` starts: the point of the
+ * Plate's screen box `rect` nearest to the target, moved `gap` pixels along
+ * the line, so the line leaves the side that faces its object. `null` when
+ * the target is on the box or closer to it than twice the gap: there is no
+ * line to draw.
+ */
+export function leaderOrigin(
+  rect: ScreenRect,
+  target: { x: number; y: number },
+  gap: number,
+): { x: number; y: number } | null {
+  const edge = {
+    x: Math.min(Math.max(target.x, rect.left), rect.right),
+    y: Math.min(Math.max(target.y, rect.top), rect.bottom),
+  };
+  const distance = Math.hypot(target.x - edge.x, target.y - edge.y);
+  if (distance <= gap * 2) return null;
+  return {
+    x: edge.x + ((target.x - edge.x) / distance) * gap,
+    y: edge.y + ((target.y - edge.y) / distance) * gap,
+  };
+}
