@@ -36,7 +36,9 @@ interface ContactStretchProps {
  *   stacked in reading order over the static image.
  *
  * The form renders once, in only one of these places, so its Turnstile
- * widget and its ids stay unique.
+ * widget and its ids stay unique. The Plates and the caption stay readable
+ * to screen readers before the live scene is ready: no other copy of the
+ * content exists.
  */
 export function ContactStretch({ contact }: ContactStretchProps) {
   const { sceneMode, sceneReady, timeline, layout, frame } = useJourney();
@@ -101,7 +103,6 @@ export function ContactStretch({ contact }: ContactStretchProps) {
         {isMobile ? (
           <ContactCaption
             contact={contact}
-            active={live}
             leaderAnchor={live ? anchors.mobileLeaderAnchor : null}
             getOpacity={() => latestState.current().opacity}
           />
@@ -112,8 +113,6 @@ export function ContactStretch({ contact }: ContactStretchProps) {
               projection={projection(anchors?.form)}
               backing="framed"
               stop="contact"
-              ariaHidden={!live}
-              inert={!live}
               className="w-[420px] text-left"
               getState={() => latestState.current()}
             >
@@ -126,8 +125,6 @@ export function ContactStretch({ contact }: ContactStretchProps) {
               projection={projection(anchors?.links)}
               backing="glow"
               stop="contact"
-              ariaHidden={!live}
-              inert={!live}
               className="w-[420px] text-left"
               getState={() => latestState.current()}
             >
@@ -143,8 +140,6 @@ export function ContactStretch({ contact }: ContactStretchProps) {
             projection={projection(anchors?.credits)}
             backing="glow"
             stop="contact"
-            ariaHidden={!live}
-            inert={!live}
             className="w-[520px] text-center"
             getState={() => latestState.current()}
           >
@@ -158,7 +153,6 @@ export function ContactStretch({ contact }: ContactStretchProps) {
 
 interface ContactCaptionProps {
   contact: Section<"contact">;
-  active: boolean;
   /** The Sun, where the leader line points, or `null` before the live scene is ready. */
   leaderAnchor: Vec3 | null;
   getOpacity: () => number;
@@ -169,7 +163,7 @@ interface ContactCaptionProps {
  * the social links and the credits, joined to the "you are here" marker by a
  * leader line. It scrolls inside itself, so a long form never blocks the scene.
  */
-function ContactCaption({ contact, active, leaderAnchor, getOpacity }: ContactCaptionProps) {
+function ContactCaption({ contact, leaderAnchor, getOpacity }: ContactCaptionProps) {
   // The caption fades with the Contact Plate state. Its leader line leaves near the
   // caption's left end, so the line runs up to the Sun clear of the 3D heading.
   const { captionRef, lineRef, dotRef } = usePhoneCaption({
@@ -185,8 +179,6 @@ function ContactCaption({ contact, active, leaderAnchor, getOpacity }: ContactCa
         ref={captionRef}
         data-lenis-prevent
         {...{ [JOURNEY_STOP_ATTRIBUTE]: "contact" }}
-        aria-hidden={!active || undefined}
-        inert={!active || undefined}
         className="pointer-events-none fixed inset-x-3 bottom-3 z-30 max-h-[44dvh] overflow-y-auto border border-hairline bg-background/80 px-3.5 py-3 opacity-0 backdrop-blur-[2px]"
       >
         <FrameCorners />

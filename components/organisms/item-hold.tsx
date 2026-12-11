@@ -53,9 +53,9 @@ export function ItemHold({
   plate,
   caption,
 }: ItemHoldProps) {
-  const { inspectRef, sceneMode, sceneReady } = useJourney();
-  // Every entry stays in the reading and Tab order: focus on one flies the camera to it.
-  const isLive = sceneMode === "live" && sceneReady;
+  const { inspectRef, sceneMode } = useJourney();
+  // Every entry stays in the reading and Tab order, also before the scene is ready:
+  // focus on one flies the camera to it.
 
   const getState = () => {
     if (sceneMode !== "live") return { opacity: 0, faceWeight: 0 };
@@ -92,8 +92,6 @@ export function ItemHold({
           }
           backing="framed"
           stop={itemHoldId(waypoint, index)}
-          ariaHidden={!isLive}
-          inert={!isLive}
           className={plateClassName}
           getState={() => latestState.current()}
         >
@@ -104,8 +102,6 @@ export function ItemHold({
           ref={captionRef}
           data-lenis-prevent
           {...{ [JOURNEY_STOP_ATTRIBUTE]: itemHoldId(waypoint, index) }}
-          aria-hidden={!isLive || undefined}
-          inert={!isLive || undefined}
           className="pointer-events-none fixed inset-x-3 bottom-[60px] z-30 max-h-[36dvh] overflow-y-auto border border-hairline bg-background/75 px-3.5 py-3 opacity-0 backdrop-blur-[2px]"
         >
           <FrameCorners />

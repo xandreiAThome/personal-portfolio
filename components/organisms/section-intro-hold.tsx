@@ -198,8 +198,6 @@ export function SectionIntroHold({
           backing="framed"
           isIntroPlate
           stop={waypoint}
-          ariaHidden={!isLive}
-          inert={!isLive}
           className="w-[400px] text-left"
           getState={() => latestState.current()}
         >
@@ -211,8 +209,6 @@ export function SectionIntroHold({
           data-lenis-prevent
           data-intro-plate="true"
           {...{ [JOURNEY_STOP_ATTRIBUTE]: waypoint }}
-          aria-hidden={!isLive || undefined}
-          inert={!isLive || undefined}
           className="pointer-events-none fixed inset-x-3 bottom-3 z-30 max-h-[42dvh] overflow-y-auto border border-hairline bg-background/75 px-3.5 py-3 opacity-0 backdrop-blur-[2px]"
         >
           <FrameCorners />
