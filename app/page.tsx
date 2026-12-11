@@ -76,7 +76,7 @@ export default async function Home() {
       <DistanceReadout
         readouts={{
           projects: lightYearRange(projects.map(({ star }) => star.distance)),
-          astrophotos: deepSkyDistanceRange(astrophotoTargets) ?? "Deep sky",
+          astrophotos: deepSkyDistanceRange(astrophotoTargets) ?? astrophotosSection.eyebrow,
         }}
         astrophotoReadouts={astrophotos.map(({ target }, index) =>
           deepSkyReadout({ label: astrophotoNames[index], distance: target.distance }),

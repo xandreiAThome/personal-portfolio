@@ -324,6 +324,39 @@ Hi.
   });
 });
 
+describe("loadSection for Projects and Astrophotos", () => {
+  it("loads the Intro eyebrow and the Explore button label", async () => {
+    await writeContent(
+      "sections/projects.md",
+      `---
+heading: Featured Projects
+eyebrow: Showcase
+exploreLabel: Explore projects
+---
+Some *work*.
+`,
+    );
+
+    const projects = await loadSection("projects", root);
+
+    expect(projects).toEqual({
+      heading: "Featured Projects",
+      eyebrow: "Showcase",
+      exploreLabel: "Explore projects",
+      body: "<p>Some <em>work</em>.</p>",
+    });
+  });
+
+  it("fails on an Astrophotos Section file without the Explore button label, naming the field", async () => {
+    await writeContent("sections/astrophotos.md", `---\nheading: Astrophotos\neyebrow: Deep sky\n---\nHi.\n`);
+
+    const error = await loadSection("astrophotos", root).catch((e: unknown) => e);
+
+    expect((error as Error).message).toContain(path.join(root, "sections/astrophotos.md"));
+    expect((error as Error).message).toMatch(/\bexploreLabel\b/);
+  });
+});
+
 describe("loadSection for the Hero", () => {
   it("splits the heading into plain runs and the *highlighted* words, in order", async () => {
     await writeContent(

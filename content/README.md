@@ -29,8 +29,8 @@ content/
 | ---- | ------------------ | ---- |
 | `hero.md` | `name`, `heading`, `resumeUrl` (optional) | The tagline under the heading |
 | `about.md` | `heading`, `photo`, `skills` (a list of skill names) | The first paragraph is the intro. The other paragraphs are the description |
-| `projects.md` | `heading` | The intro above the Project cards |
-| `astrophotos.md` | `heading` | The intro above the Astrophotos |
+| `projects.md` | `heading`, `eyebrow`, `exploreLabel` | The intro above the Project cards |
+| `astrophotos.md` | `heading`, `eyebrow`, `exploreLabel` | The intro above the Astrophotos |
 | `contact.md` | `heading`, `socialLinks` (a list, see below) | The intro above the contact form |
 
 Each item in `socialLinks` has these fields:
@@ -40,6 +40,8 @@ Each item in `socialLinks` has these fields:
 - `icon`: one of `FaGithub`, `CiLinkedin` or `MdOutlineEmail`. Other names stop the build. To add an icon, add its name in `lib/content/social-icons.ts` and its icon in `components/organisms/contact-section.tsx`.
 
 The `photo` in `about.md` shows in the About Section.
+
+In `projects.md` and `astrophotos.md`, `eyebrow` is the small label above the intro, for example `Showcase`, and `exploreLabel` is the text on the button that flies to the first Project or Astrophoto, for example `Explore projects`. The `eyebrow` of `astrophotos.md` is also the distance readout at the Astrophotos when no photo has a known distance.
 
 ## Project files
 
