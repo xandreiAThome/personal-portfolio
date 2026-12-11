@@ -10,8 +10,10 @@ import {
   anchoredContentLayout,
   astrophotoContentLayout,
   astrophotosIntroAnchors,
+  contactAnchors,
   projectContentLayout,
   projectsIntroAnchors,
+  type ContactAnchors,
   type ItemAnchors,
 } from "@/lib/journey/anchors";
 import {
@@ -26,6 +28,7 @@ import {
   introPlateState,
   sampleInspect,
 } from "@/lib/journey/entry-inspect";
+import { contactPlateState } from "@/lib/journey/plate";
 import { cameraPose, type CameraPose } from "@/lib/journey/progress";
 import { deepSkyFlightPath } from "@/lib/journey/deep-sky-flight";
 import { itemIndexIn } from "@/lib/journey/step-scroll";
@@ -121,6 +124,8 @@ export interface JourneySceneProps {
   projectsHeading: string;
   /** Astrophotos Section heading (for the 3D Astrophotos Intro title). */
   astrophotosHeading: string;
+  /** Contact Section heading (for the 3D Contact title at the Milky Way). */
+  contactHeading: string;
   /** Each Project, its title and its star, in `order`, for the Projects Waypoint. */
   projectStars: readonly ProjectStar[];
   /** The skills of the About Section, for the Skill Constellation. */
@@ -160,6 +165,7 @@ export default function JourneyScene({
   aboutHeading,
   projectsHeading,
   astrophotosHeading,
+  contactHeading,
   projectStars,
   skills,
   deepSkyTargets,
@@ -208,6 +214,11 @@ export default function JourneyScene({
   const astrophotosIntroLines = useMemo<HeadingLine[]>(
     () => [{ runs: [{ text: astrophotosHeading, italic: false }] }],
     [astrophotosHeading],
+  );
+  const contactAnchor = useMemo(() => contactAnchors(layout), [layout]);
+  const contactLines = useMemo<HeadingLine[]>(
+    () => [{ runs: [{ text: contactHeading, italic: false }] }],
+    [contactHeading],
   );
   const projectAnchors = useMemo(
     () => projectContentLayout(layout, projectStars.map(({ star }) => star)),
@@ -320,7 +331,7 @@ export default function JourneyScene({
       return 1 - 0.55 * Math.sin(Math.PI * inspect.transition.rawT);
     }
     const sample = sampleTimeline(timeline, scrollScreens);
-    if (isHoldAt(sample, "home")) return 1;
+    if (isHoldAt(sample, "home") || isHoldAt(sample, "contact")) return 1;
     if (isHomeToAboutFlight(sample)) return 1 - ramp(sample.t, 0.02, 0.16);
     if (isAboutHold(sample)) return 0;
     if (isAboutToSkillsFlight(sample)) return ramp(sample.t, 0.88, 0.99);
@@ -332,6 +343,7 @@ export default function JourneyScene({
       case "projects-to-astrophotos":
         return t < 0.5 ? 1 - ramp(t, 0.02, 0.2) : ramp(t, 0.72, 0.92);
       case "projects-to-contact":
+      case "astrophotos-to-contact":
         return t < 0.5 ? 1 - ramp(t, 0.02, 0.2) : ramp(t, 0.82, 0.98);
       default:
         return 1;
@@ -378,6 +390,7 @@ export default function JourneyScene({
             lines={astrophotosIntroLines}
           />
         )}
+        <ContactHeading anchor={contactAnchor} lines={contactLines} />
         <ItemHeadings waypoint="projects" anchors={projectAnchors} lines={projectLines} maxWideFraction={0.34} />
         <ItemHeadings waypoint="astrophotos" anchors={astrophotoAnchors} lines={astrophotoLines} maxWideFraction={0.5} />
         <SolarSystem layout={layout} />
@@ -547,6 +560,27 @@ function SectionIntroHeading({
         const inspect = sampleInspect(inspectRef.current, performance.now());
         return introPlateState(sample, inspect, waypoint).opacity;
       }}
+    />
+  );
+}
+
+/** The 3D Contact heading at the Milky Way, above the form Plate, synced with the Contact Plates. */
+function ContactHeading({ anchor, lines }: { anchor: ContactAnchors; lines: readonly HeadingLine[] }) {
+  const { timeline, frame, sceneMode } = useJourney();
+  const { size } = useThree();
+  const isNarrow = size.width < NARROW_SCREEN;
+  return (
+    <Heading3D
+      lines={lines}
+      position={isNarrow ? anchor.headingMobilePosition : anchor.headingDesktopPosition}
+      faceCamera
+      size={isNarrow ? anchor.headingMobileSize : anchor.headingDesktopSize}
+      maxViewportWidthFraction={isNarrow ? 0.84 : 0.3}
+      getOpacity={() =>
+        sceneMode === "live"
+          ? contactPlateState(sampleTimeline(timeline, frame.current.scrollScreens)).opacity
+          : 0
+      }
     />
   );
 }

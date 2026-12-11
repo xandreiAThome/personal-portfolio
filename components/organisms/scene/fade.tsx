@@ -37,9 +37,9 @@ export function useCurrentWaypointId(): WaypointId | undefined {
 
 /**
  * Fades its children in and out along the Journey. Inside the anchored
- * stretch it follows the timeline: the Earth-to-Sun visibility, the
- * nearby-star visibility, then the deep-sky visibility. Past it, it blends
- * by Waypoint, so Contact keeps its existing behavior.
+ * stretch (the whole Journey, once the live page is measured) it follows the
+ * timeline: the Earth-to-Sun visibility, the nearby-star visibility, then the
+ * deep-sky and Milky Way visibility. Before that, it blends by Waypoint.
  */
 export function FadeGroup({ part, children }: { part: ScenePart; children: React.ReactNode }) {
   const group = useRef<Group>(null);

@@ -1,6 +1,6 @@
 import { AU_KM, GALACTIC_CENTER_LIGHT_YEARS, planetDistanceKm, type SceneLayout } from "@/lib/sky/layout";
 import { deepSkyLightYears, lightYearRange, lightYears } from "@/lib/sky/readout";
-import { flightAt, piecewiseStops, window4, type TimelineSample } from "./timeline";
+import { flightAt, isHoldAt, piecewiseStops, window4, type TimelineSample } from "./timeline";
 
 /** High Earth orbit altitude for the About Hold, in kilometers. */
 export const EARTH_ORBIT_DISTANCE_KM = 36_000;
@@ -112,6 +112,8 @@ export function deepSkyDistanceRange(targets?: readonly AstrophotoTargetDistance
  * - `about-to-projects`: the Sun, past Neptune, out to the nearby stars.
  * - `projects-to-astrophotos`: the nearby stars out to the deep sky.
  * - `projects-to-contact`: the nearby stars out to the galactic center.
+ * - `astrophotos-to-contact`: the nearest deep-sky object (or, with no known
+ *   deep-sky distance, the furthest nearby star) out to the galactic center.
  *
  * `null` during Holds, and when no deep-sky distance is known.
  */
@@ -180,8 +182,15 @@ export function flightDistanceKm(
         [1, GALACTIC_CENTER_LIGHT_YEARS * KM_PER_LIGHT_YEAR],
       ]);
     }
-    case "astrophotos-to-contact":
-      return null;
+    case "astrophotos-to-contact": {
+      const fromKm = nearestDeepSkyKm(options) ?? furthestStarKm(options);
+      if (fromKm === null) return null;
+      return logInterpolate(t, [
+        [0, fromKm],
+        [0.25, fromKm],
+        [1, GALACTIC_CENTER_LIGHT_YEARS * KM_PER_LIGHT_YEAR],
+      ]);
+    }
   }
 }
 
@@ -191,12 +200,20 @@ export interface ReadoutText {
   detail: string | null;
 }
 
+/** The readout at the Contact Hold, at the Milky Way: the distance from the Sun to the galactic center. */
+const CONTACT_READOUT: ReadoutText = {
+  value: deepSkyLightYears(GALACTIC_CENTER_LIGHT_YEARS),
+  detail: "To the galactic center",
+};
+
 /**
- * The live readout for a vertical timeline sample, or `null` during Holds
- * (where `DistanceReadout` shows the Waypoint's regional readout, unless an
- * opt-in entry is being inspected).
+ * The live readout for a vertical timeline sample: the counting distance
+ * during a Flight, and the distance to the galactic center at the Contact
+ * Hold. `null` during the other Holds (where `DistanceReadout` shows the
+ * Waypoint's regional readout, unless an opt-in entry is being inspected).
  */
 export function liveReadout(sample: TimelineSample, distances: FlightDistanceOptions): ReadoutText | null {
+  if (isHoldAt(sample, "contact")) return CONTACT_READOUT;
   const km = flightDistanceKm(sample, distances);
   if (km !== null) return { value: formatFlightDistance(km), detail: null };
 
@@ -295,16 +312,22 @@ export function flightCaptionAt(
     case "projects-to-contact":
       return firstCaption(t, [
         { range: [0.1, 0.16, 0.3, 0.36], title: "Leaving the nearby stars", detail: "" },
-        {
-          range: [0.52, 0.58, 0.72, 0.78],
-          title: "The Milky Way",
-          detail: `${deepSkyLightYears(GALACTIC_CENTER_LIGHT_YEARS)} to the galactic center`,
-        },
+        MILKY_WAY_CAPTION,
       ]);
     case "astrophotos-to-contact":
-      return null;
+      return firstCaption(t, [
+        { range: [0.1, 0.16, 0.3, 0.36], title: "Leaving the galactic disk", detail: "" },
+        MILKY_WAY_CAPTION,
+      ]);
   }
 }
+
+/** The Flight caption that names the Milky Way as the camera rises above its disk. */
+const MILKY_WAY_CAPTION = {
+  range: [0.52, 0.58, 0.72, 0.78],
+  title: "The Milky Way",
+  detail: `${deepSkyLightYears(GALACTIC_CENTER_LIGHT_YEARS)} to the galactic center`,
+} as const;
 
 /** The first caption whose fade window is open at `t`, with its opacity. */
 function firstCaption(

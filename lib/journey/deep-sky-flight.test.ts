@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { PerspectiveCamera, Vector3 } from "three";
 import { deepSkyPosition, nearbyStarPosition, sceneLayout } from "@/lib/sky/layout";
 import { findNearbyStar } from "@/lib/sky/stars";
-import { dot, length, normalize, sub, type Vec3 } from "@/lib/sky/vector";
+import { add, dot, length, normalize, scale, sub, type Vec3 } from "@/lib/sky/vector";
 import type { CameraPose } from "./progress";
-import { astrophotoContentLayout, astrophotosIntroAnchors } from "./anchors";
+import { astrophotoContentLayout, astrophotosIntroAnchors, contactAnchors } from "./anchors";
 import { orthogonalUp } from "./earth-to-sun";
 import {
   INSPECT_DURATIONS_MS,
@@ -125,6 +125,56 @@ describe("deepSkyFlightPath", () => {
     expectPoseClose(desktop.exitPose, at(desktop, hold.end - 1e-9));
   });
 
+  it("flies out of the galaxy from the Astrophotos Intro Hold and joins smoothly into the Contact Hold", () => {
+    const outOfGalaxy = timeline.flightBetween("astrophotos", "contact")!;
+    const contactHold = timeline.holdOf("contact")!;
+    expectPoseClose(at(desktop, outOfGalaxy.start + 1e-9), desktop.exitPose);
+    expectPoseClose(at(desktop, outOfGalaxy.end - 1e-9), at(desktop, contactHold.start));
+
+    // The camera climbs away from the Sun the whole way out.
+    let previous = 0;
+    for (let t = 0; t <= 1.0001; t += 0.05) {
+      const distance = length(at(desktop, outOfGalaxy.start + Math.min(t, 1) * outOfGalaxy.length).position);
+      expect(distance).toBeGreaterThanOrEqual(previous - 1e-6);
+      previous = distance;
+    }
+    expect(previous).toBeGreaterThan(10_000);
+  });
+
+  it("sees the whole Milky Way from outside at the Contact Hold, the Sun left of the galactic center", () => {
+    const { center, towardCenter } = layout.galaxy;
+    const rimRadius = 50_000 * 0.2; // The disk radius, in scene units.
+    const contactHold = timeline.holdOf("contact")!;
+    const cases = [
+      { path: desktop, width: 1440, height: 900 },
+      { path: phone, width: 390, height: 844 },
+    ];
+    for (const { path, width, height } of cases) {
+      for (const t of [0, 1]) {
+        const pose = at(path, contactHold.start + t * (contactHold.length - 1e-9));
+        const sun = onScreen([0, 0, 0], pose, width, height);
+        const core = onScreen(center, pose, width, height);
+        const nearRim = onScreen(add(center, scale(towardCenter, -rimRadius)), pose, width, height);
+        const farRim = onScreen(add(center, scale(towardCenter, rimRadius)), pose, width, height);
+        for (const point of [sun, core, nearRim, farRim]) expect(point.inFront).toBe(true);
+        // The galactic center is to the right of the Sun, at the same height.
+        expect(core.x).toBeGreaterThan(sun.x + 40);
+        expect(Math.abs(core.y - sun.y)).toBeLessThan(height * 0.05);
+        // The disk fits the width of the screen.
+        expect(nearRim.x).toBeGreaterThan(0);
+        expect(farRim.x).toBeLessThan(width);
+      }
+    }
+
+    const wide = onScreen([0, 0, 0], at(desktop, contactHold.start), 1440, 900);
+    // On a wide screen the Sun sits left of the middle, beside the contact Plates.
+    expect(wide.x).toBeGreaterThan(400);
+    expect(wide.x).toBeLessThan(700);
+    // On a phone the galaxy sits in the upper half, above the bottom caption.
+    const narrow = onScreen(center, at(phone, contactHold.start), 390, 844);
+    expect(narrow.y).toBeLessThan(844 * 0.4);
+  });
+
   it("flies from Projects Intro straight to the Milky Way when there are no Astrophotos", () => {
     const noPhotos = buildTimeline({ projectCount: stars.length, astrophotoCount: 0 });
     const path = deepSkyFlightPath(layout, departure, [], { narrow: false });
@@ -132,8 +182,7 @@ describe("deepSkyFlightPath", () => {
     const poseAt = (t: number) => path.poseAt({ span: toGalaxy, t, scrollScreens: toGalaxy.start + t * toGalaxy.length })!;
 
     expectPoseClose(poseAt(0), departure);
-    expectPoseClose(poseAt(1), layout.poses.contact);
-    expectPoseClose(path.exitPose, layout.poses.contact);
+    expectPoseClose(poseAt(1), path.poseAt(sampleTimeline(noPhotos, noPhotos.holdOf("contact")!.start))!);
   });
 });
 
@@ -174,6 +223,62 @@ describe("astrophotosIntroAnchors and astrophotoContentLayout", () => {
   });
 });
 
+describe("contactAnchors", () => {
+  const contactHold = timeline.holdOf("contact")!;
+  const anchors = contactAnchors(layout);
+
+  it("puts the form and links Plates left of the 'you are here' marker, with the 3D heading above", () => {
+    const pose = deepSkyFlightPath(layout, departure, targets, { narrow: false }).poseAt(
+      sampleTimeline(timeline, contactHold.start),
+    )!;
+    const sun = onScreen([0, 0, 0], pose, 1440, 900);
+    const form = onScreen(anchors.form.anchor, pose, 1440, 900);
+    const links = onScreen(anchors.links.anchor, pose, 1440, 900);
+    const heading = onScreen(anchors.headingDesktopPosition, pose, 1440, 900);
+
+    // A 420 px form Plate fits left of the marker, inside the screen.
+    expect(form.x - 210).toBeGreaterThan(40);
+    expect(form.x + 210).toBeLessThan(sun.x);
+    expect(Math.abs(form.y - 450)).toBeLessThan(80);
+    expect(heading.y).toBeLessThan(form.y - 230);
+    expect(heading.y).toBeGreaterThan(70);
+    expect(Math.abs(heading.x - form.x)).toBeLessThan(5);
+    // The links sit in a row under the form, also left of the marker.
+    expect(Math.abs(links.x - form.x)).toBeLessThan(5);
+    expect(links.y).toBeGreaterThan(form.y + 220);
+    expect(links.y).toBeLessThan(800);
+    // Each Plate shows at 1:1 CSS pixels at its depth in front of the camera.
+    const forward = normalize(sub(pose.target, pose.position));
+    for (const plate of [anchors.form, anchors.links, anchors.credits]) {
+      expect(plate.holdDistance).toBeCloseTo(dot(sub(plate.anchor, pose.position), forward), -1);
+    }
+  });
+
+  it("puts the credits caption under the galaxy, like the caption on an atlas plate", () => {
+    const pose = deepSkyFlightPath(layout, departure, targets, { narrow: false }).poseAt(
+      sampleTimeline(timeline, contactHold.start),
+    )!;
+    const core = onScreen(layout.galaxy.center, pose, 1440, 900);
+    const credits = onScreen(anchors.credits.anchor, pose, 1440, 900);
+    expect(Math.abs(credits.x - core.x)).toBeLessThan(60);
+    expect(credits.y).toBeGreaterThan(780);
+    expect(credits.y).toBeLessThan(880);
+  });
+
+  it("joins the phone caption to the Sun and keeps the 3D heading on screen", () => {
+    expect(anchors.mobileLeaderAnchor).toEqual([0, 0, 0]);
+    const pose = deepSkyFlightPath(layout, departure, targets, { narrow: true }).poseAt(
+      sampleTimeline(timeline, contactHold.start),
+    )!;
+    const heading = onScreen(anchors.headingMobilePosition, pose, 390, 844);
+    expect(heading.inFront).toBe(true);
+    expect(heading.x).toBeGreaterThan(60);
+    expect(heading.x).toBeLessThan(330);
+    expect(heading.y).toBeGreaterThan(60);
+    expect(heading.y).toBeLessThan(844 * 0.55);
+  });
+});
+
 describe("deepSkyFlightVisibility", () => {
   const toDeepSky = timeline.flightBetween("projects", "astrophotos")!;
   const sample = (t: number) => sampleTimeline(timeline, toDeepSky.start + t * toDeepSky.length);
@@ -199,6 +304,23 @@ describe("deepSkyFlightVisibility", () => {
     expect(deepSkyFlightVisibility("nearbyStars", at(0))).toBe(1);
     expect(deepSkyFlightVisibility("milkyWay", at(1))).toBe(1);
     expect(deepSkyFlightVisibility("stars", at(1))).toBe(0);
+  });
+
+  it("lets the deep sky and the stars go and brings in the whole Milky Way on the Flight out of the galaxy", () => {
+    const outOfGalaxy = timeline.flightBetween("astrophotos", "contact")!;
+    const at = (t: number) => sampleTimeline(timeline, outOfGalaxy.start + t * outOfGalaxy.length);
+    expect(deepSkyFlightVisibility("deepSky", at(0))).toBe(1);
+    expect(deepSkyFlightVisibility("stars", at(0))).toBeCloseTo(0.8, 5);
+    expect(deepSkyFlightVisibility("milkyWay", at(0))).toBeCloseTo(0.1, 5);
+    expect(deepSkyFlightVisibility("deepSky", at(1 - 1e-9))).toBe(0);
+    expect(deepSkyFlightVisibility("stars", at(1 - 1e-9))).toBe(0);
+    expect(deepSkyFlightVisibility("milkyWay", at(1 - 1e-9))).toBe(1);
+
+    const contactHold = sampleTimeline(timeline, timeline.holdOf("contact")!.start + 0.5);
+    expect(deepSkyFlightVisibility("milkyWay", contactHold)).toBe(1);
+    for (const part of ["stars", "deepSky", "nearbyStars", "solarSystem", "homeSky"] as const) {
+      expect(deepSkyFlightVisibility(part, contactHold)).toBe(0);
+    }
   });
 
   it("knows nothing before the Projects Intro Hold ends", () => {

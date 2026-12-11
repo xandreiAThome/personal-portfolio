@@ -2,8 +2,7 @@ import { Navigation } from "@/components/organisms/navigation";
 import { HeroAboutStretch } from "@/components/organisms/hero-about-stretch";
 import { ProjectsStretch } from "@/components/organisms/projects-stretch";
 import { AstrophotosStretch } from "@/components/organisms/astrophotos-stretch";
-import { ContactSection } from "@/components/organisms/contact-section";
-import { Footer } from "@/components/organisms/footer";
+import { ContactStretch } from "@/components/organisms/contact-stretch";
 import { JourneyProvider } from "@/components/organisms/journey-provider";
 import { SceneBackdrop } from "@/components/organisms/scene-backdrop";
 import { WaypointRail } from "@/components/molecules/waypoint-rail";
@@ -47,6 +46,7 @@ export default async function Home() {
         aboutHeading={about.heading}
         projectsHeading={projectsSection.heading}
         astrophotosHeading={astrophotosSection.heading}
+        contactHeading={contact.heading}
         projectStars={projects.map(({ slug, title, star }) => ({ slug, title, star }))}
         skills={about.skills}
         deepSkyTargets={astrophotos.map(({ slug, target }, index) => ({
@@ -65,10 +65,7 @@ export default async function Home() {
         {showAstrophotos && (
           <AstrophotosStretch section={astrophotosSection} astrophotos={astrophotos} />
         )}
-        <div className="relative z-[25] pointer-events-auto">
-          <ContactSection contact={contact} />
-          <Footer />
-        </div>
+        <ContactStretch contact={contact} />
       </main>
       <AccessibleModeToggle />
       <EntryHud />

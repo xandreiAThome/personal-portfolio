@@ -40,7 +40,7 @@ interface AstrophotosStretchProps {
  * A click on an Astrophoto opens the full-size image in the zoom viewer.
  */
 export function AstrophotosStretch({ section, astrophotos }: AstrophotosStretchProps) {
-  const { sceneMode, sceneReady, timeline, layout, anchoredEnd, enterEntry } = useJourney();
+  const { sceneMode, sceneReady, timeline, layout, enterEntry } = useJourney();
   const lenis = useLenis();
   const isMobile = useIsMobile();
   const [open, setOpen] = useState<Astrophoto | null>(null);
@@ -118,12 +118,13 @@ export function AstrophotosStretch({ section, astrophotos }: AstrophotosStretchP
   // The Flight out to the deep sky starts where the Projects Intro Hold ends.
   const projectsEnd = timeline.flightBetween("projects", "astrophotos")!.start;
   const astrophotosHold = timeline.holdOf("astrophotos")!;
+  // On through the Flight out of the galaxy, where `ContactStretch` takes over.
+  const contactStart = timeline.holdOf("contact")!.start;
 
   return (
     <div
       className="relative pointer-events-none"
-      // From the Projects Intro Hold to the Astrophotos Intro Hold, plus one screen so Contact scrolls in.
-      style={{ height: `${(anchoredEnd + 1 - projectsEnd) * 100}dvh` }}
+      style={{ height: `${(contactStart - projectsEnd) * 100}dvh` }}
     >
       <section
         id="astrophotos"

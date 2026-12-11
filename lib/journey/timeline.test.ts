@@ -154,8 +154,15 @@ describe("Astrophotos visibility on timeline", () => {
     expect(timeline.flightBetween("projects", "contact")).toMatchObject({ start: 10.5, end: 13.0 });
   });
 
-  it("ends the anchored stretch with the Astrophotos Intro Hold, or where Contact begins without Astrophotos", () => {
-    expect(anchoredStretchEnd(buildTimeline({ projectCount: 7, astrophotoCount: 3 }))).toBe(14.0);
-    expect(anchoredStretchEnd(buildTimeline({ projectCount: 2, astrophotoCount: 0 }))).toBe(13.0);
+  it("ends the timeline, and the anchored stretch, with the Contact Hold", () => {
+    for (const astrophotoCount of [3, 0]) {
+      const timeline = buildTimeline({ projectCount: 7, astrophotoCount });
+      const contactHold = timeline.holdOf("contact")!;
+      expect(timeline.spans.at(-1)).toBe(contactHold);
+      expect(anchoredStretchEnd(timeline)).toBe(contactHold.end);
+      expect(isHoldAt(sampleTimeline(timeline, anchoredStretchEnd(timeline)), "contact")).toBe(true);
+    }
+    expect(anchoredStretchEnd(buildTimeline({ projectCount: 7, astrophotoCount: 3 }))).toBe(17.5);
+    expect(anchoredStretchEnd(buildTimeline({ projectCount: 2, astrophotoCount: 0 }))).toBe(14.0);
   });
 });

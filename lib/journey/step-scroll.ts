@@ -10,9 +10,9 @@ import type { WaypointId } from "./waypoints";
 export type ItemHoldId = `${ItemWaypointId}-${number}`;
 
 /**
- * Ordered vertical stops owned by controlled step-scroll in the anchored
- * stretch: Home, About, Skill Constellation, Projects Intro, and Astrophotos
- * Intro (or Contact when there are no Astrophotos).
+ * Ordered vertical stops owned by controlled step-scroll: Home, About, Skill
+ * Constellation, Projects Intro, Astrophotos Intro (when there are
+ * Astrophotos), and Contact.
  */
 export type ControlledStopId = "home" | "about" | "skills" | "projects" | "astrophotos" | "contact";
 
@@ -60,10 +60,10 @@ export interface ControlledStopsInput {
 }
 
 /**
- * Builds the ordered vertical controlled stops of the anchored stretch:
- * Hero, About, Skill Constellation, Projects Intro, and Astrophotos Intro
- * (or Contact when there are no Astrophotos). The last stop is the handoff
- * boundary to free scrolling below.
+ * Builds the ordered vertical controlled stops of the Journey: Hero, About,
+ * Skill Constellation, Projects Intro, Astrophotos Intro (when there are
+ * Astrophotos), and Contact. Contact is the last stop: below it, the rest of
+ * the Contact Hold scrolls natively.
  */
 export function buildControlledStops({
   timeline,
@@ -89,7 +89,8 @@ export function buildControlledStops({
   }
   if (astrophotosHold) {
     stops.push({ id: "astrophotos", targetPx: clampPx(holdScrollPx(astrophotosHold, vh)) });
-  } else if (contactHold) {
+  }
+  if (contactHold) {
     stops.push({ id: "contact", targetPx: clampPx(holdScrollPx(contactHold, vh)) });
   }
 
@@ -107,6 +108,8 @@ const ADJACENT_DURATIONS: Record<string, number> = {
   "astrophotos->projects": 1.8,
   "projects->contact": 2.0,
   "contact->projects": 2.0,
+  "astrophotos->contact": 2.0,
+  "contact->astrophotos": 2.0,
 };
 
 const REGION_ORDER: readonly WaypointId[] = ["home", "about", "projects", "astrophotos", "contact"];
@@ -138,7 +141,7 @@ export function flightDurationSec(from: JourneyStopId, to: JourneyStopId): numbe
 /** Settle cooldown after a Flight arrives, preventing same-direction trackpad inertia from skipping stops. */
 export const SETTLE_COOLDOWN_MS = 350;
 
-/** Pixel tolerance around the last controlled stop (the free-scroll handoff) for intercepting upward scroll. */
+/** Pixel tolerance around the last controlled stop (Contact, where native scrolling takes over) for intercepting upward scroll. */
 export const HANDOFF_TOLERANCE_PX = 6;
 
 export type ScrollDirection = 1 | -1;
@@ -376,7 +379,7 @@ export function handleStepGesture(
   const lastIdx = stops.length - 1;
   const boundaryStop = stops[lastIdx];
 
-  // Free-scroll zone past the last controlled stop: normal scrolling owns the page.
+  // Past the last controlled stop (inside the Contact Hold): normal scrolling owns the page.
   if (!state.flight && scrollY > boundaryStop.targetPx + HANDOFF_TOLERANCE_PX) {
     return { action: "pass-through", state };
   }

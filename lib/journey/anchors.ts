@@ -9,6 +9,7 @@ import { projectsIntroFrame, starHoldFrame, type ProjectStarPosition } from "./s
 import {
   astrophotosIntroFrame,
   deepSkyHoldFrame,
+  galaxyHoldFrame,
   type DeepSkyObjectPosition,
 } from "./deep-sky-flight";
 import { horizonAngles, horizonDirection } from "@/lib/sky/coordinates";
@@ -252,4 +253,68 @@ export function astrophotoContentLayout(
       ASTROPHOTO_PLACEMENT,
     ),
   );
+}
+
+/** Where one Plate sits in the scene: its anchor, its resting orientation, and its depth at its Hold. */
+export interface PlateAnchor {
+  anchor: Vec3;
+  restQuaternion: Quaternion;
+  holdDistance: number;
+}
+
+/** The 3D anchors of the Contact Hold at the Milky Way. */
+export interface ContactAnchors {
+  /** The 3D Contact heading on a wide screen (above the form Plate) and on a phone. */
+  headingDesktopPosition: Vec3;
+  headingMobilePosition: Vec3;
+  headingDesktopSize: number;
+  headingMobileSize: number;
+  /** The framed Plate with the Section intro and the contact form, left of the "you are here" marker. */
+  form: PlateAnchor;
+  /** The glow Plate with the social links, in a row under the form Plate. */
+  links: PlateAnchor;
+  /** The small mono credits caption under the galaxy, like the caption on an atlas plate. */
+  credits: PlateAnchor;
+  /** The Sun ("you are here"), where the phone caption's leader line points. */
+  mobileLeaderAnchor: Vec3;
+}
+
+/** Where the Contact content sits in the galaxy view, as tangent offsets (x right, y up) per unit of depth. */
+const CONTACT_PLACEMENT = {
+  form: { x: -0.56, y: 0.03 },
+  links: { x: -0.56, y: -0.33 },
+  credits: { x: 0.1, y: -0.47 },
+  heading: { wide: { x: -0.56, y: 0.42 }, narrow: { x: 0.035, y: 0.0 } },
+  headingSize: { wide: 0.05, narrow: 0.04 },
+} as const;
+
+/**
+ * The 3D anchors of the Contact Hold: the 3D heading, the form and links
+ * Plates in a column left of the "you are here" marker, and the credits
+ * caption under the galaxy, placed in the galaxy camera frames on a wide screen and on a phone.
+ */
+export function contactAnchors(layout: SceneLayout): ContactAnchors {
+  const wide = galaxyHoldFrame(layout, false);
+  const narrow = galaxyHoldFrame(layout, true);
+  // Resting orientation turned away from the camera, so the Plates turn to face the visitor on arrival.
+  const restTarget = add(wide.position, scale(wide.right, wide.depth * 0.55));
+  const plate = ({ x, y }: { x: number; y: number }): PlateAnchor => {
+    const anchor = pointInFrame(wide, x, y);
+    return {
+      anchor,
+      restQuaternion: facingQuaternion(anchor, restTarget, wide.up),
+      holdDistance: wide.depth,
+    };
+  };
+  const { heading, headingSize } = CONTACT_PLACEMENT;
+  return {
+    headingDesktopPosition: pointInFrame(wide, heading.wide.x, heading.wide.y),
+    headingMobilePosition: pointInFrame(narrow, heading.narrow.x, heading.narrow.y),
+    headingDesktopSize: wide.depth * headingSize.wide,
+    headingMobileSize: narrow.depth * headingSize.narrow,
+    form: plate(CONTACT_PLACEMENT.form),
+    links: plate(CONTACT_PLACEMENT.links),
+    credits: plate(CONTACT_PLACEMENT.credits),
+    mobileLeaderAnchor: wide.object,
+  };
 }
