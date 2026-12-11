@@ -30,7 +30,7 @@ import {
 } from "@/lib/journey/entry-inspect";
 import { contactPlateState } from "@/lib/journey/plate";
 import { cameraPose, type CameraPose } from "@/lib/journey/progress";
-import { deepSkyFlightPath } from "@/lib/journey/deep-sky-flight";
+import { DEEP_SKY_HOLD_DEPTH, deepSkyFlightPath } from "@/lib/journey/deep-sky-flight";
 import { itemIndexIn } from "@/lib/journey/step-scroll";
 import { PROJECTS_INTRO_DEPTH, STAR_HOLD_DEPTH, starFlightPath } from "@/lib/journey/star-flight";
 import {
@@ -266,7 +266,7 @@ export default function JourneyScene({
 
   const handleProjectSkySelect = useCallback(
     (index: number) => {
-      enterEntry("projects", index);
+      enterEntry({ section: "projects", index });
     },
     [enterEntry],
   );
@@ -280,7 +280,7 @@ export default function JourneyScene({
 
   const handleAstrophotoSkySelect = useCallback(
     (index: number) => {
-      enterEntry("astrophotos", index);
+      enterEntry({ section: "astrophotos", index });
     },
     [enterEntry],
   );
@@ -628,6 +628,12 @@ function ItemHeadings({
   );
 }
 
+/** How far the camera holds from a Project star or an Astrophoto object, which scales its ambient drift. */
+const ENTRY_HOLD_DEPTH: Record<ItemWaypointId, number> = {
+  projects: STAR_HOLD_DEPTH,
+  astrophotos: DEEP_SKY_HOLD_DEPTH,
+};
+
 /**
  * Moves the camera every frame across both the vertical Journey timeline and
  * opt-in cross-axis entry inspection, recording the live pose for seamless
@@ -711,7 +717,8 @@ function CameraRig({
       camera.position.set(...activeInspectPose.position);
       camera.up.set(...activeInspectPose.up);
       camera.lookAt(...activeInspectPose.target);
-      applyAmbientDrift(inspect.section === "projects" ? STAR_HOLD_DEPTH : 360);
+      const section = inspect.section ?? inspect.flight?.section;
+      applyAmbientDrift(section ? ENTRY_HOLD_DEPTH[section] : undefined);
       if (cam.near !== 0.5) {
         cam.near = 0.5;
         cam.updateProjectionMatrix();
@@ -738,12 +745,14 @@ function CameraRig({
         useEarthNear = true;
       }
     } else if (waypoints.length > 0) {
+      const introExitPoses: Record<ItemWaypointId, CameraPose> = {
+        projects: starPath.exitPose,
+        astrophotos: deepSkyPath.exitPose,
+      };
       const poses = waypoints.map(({ sectionId }) =>
-        sectionId === "astrophotos"
-          ? deepSkyPath.exitPose
-          : sectionId === "projects"
-            ? starPath.exitPose
-            : layout.poses[sectionId],
+        sectionId === "projects" || sectionId === "astrophotos"
+          ? introExitPoses[sectionId]
+          : layout.poses[sectionId],
       );
       basePose = cameraPose(poses, progress.current);
     }

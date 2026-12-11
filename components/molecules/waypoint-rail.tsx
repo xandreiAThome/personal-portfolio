@@ -95,7 +95,7 @@ export function WaypointRail({ projectTitles = [], astrophotoNames = [] }: Waypo
                         label={title}
                         active={activeProject === i}
                         compact
-                        onSelect={() => enterEntry("projects", i)}
+                        onSelect={() => enterEntry({ section: "projects", index: i })}
                       />
                     </li>
                   ))}
@@ -110,7 +110,7 @@ export function WaypointRail({ projectTitles = [], astrophotoNames = [] }: Waypo
                         label={name}
                         active={activeAstrophoto === i}
                         compact
-                        onSelect={() => enterEntry("astrophotos", i)}
+                        onSelect={() => enterEntry({ section: "astrophotos", index: i })}
                       />
                     </li>
                   ))}

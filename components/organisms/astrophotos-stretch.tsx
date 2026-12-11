@@ -147,7 +147,7 @@ export function AstrophotosStretch({ section, astrophotos }: AstrophotosStretchP
           items={indexItems}
           anchors={sceneReady ? introAnchor : null}
           isMobile={isMobile}
-          onEnter={(index) => enterEntry("astrophotos", index)}
+          onEnter={(index) => enterEntry({ section: "astrophotos", index })}
         />
         <ol>
           {astrophotos.map((astrophoto, index) => (

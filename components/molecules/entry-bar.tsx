@@ -2,6 +2,13 @@
 
 import { FrameCorners } from "@/components/atoms/frame";
 import { useJourney } from "@/components/organisms/journey-provider";
+import type { ItemWaypointId } from "@/lib/journey/timeline";
+
+/** The names in the entry bar's labels, for each Section with entries. */
+const ENTRY_NAMES: Record<ItemWaypointId, { sectionName: string; singular: string }> = {
+  projects: { sectionName: "Projects", singular: "project" },
+  astrophotos: { sectionName: "Astrophotos", singular: "astrophoto" },
+};
 
 /**
  * The entry bar: a fixed Star-chart bar at the bottom of the screen, shown
@@ -15,12 +22,10 @@ export function EntryBar() {
   if (sceneMode !== "live" || !inspectedEntry) return null;
 
   const { section, index } = inspectedEntry;
-  const total = section === "projects" ? entryCounts.projects : entryCounts.astrophotos;
+  const total = entryCounts[section];
   if (total <= 0) return null;
 
-  const isProjects = section === "projects";
-  const sectionName = isProjects ? "Projects" : "Astrophotos";
-  const singular = isProjects ? "project" : "astrophoto";
+  const { sectionName, singular } = ENTRY_NAMES[section];
   const counter = `${String(index + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
 
   return (

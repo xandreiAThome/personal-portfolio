@@ -60,14 +60,19 @@ import {
 } from "@/lib/journey/step-scroll";
 import {
   createIdleInspect,
+  currentEntry,
   INSPECT_DURATIONS_MS,
-  settleInspectIfElapsed,
+  isExitingEntry,
+  isInspecting,
+  sectionUnderInspection,
+  settleInspect,
   startDepartInspect,
   startEnterInspect,
   startExitInspect,
   startSwitchInspect,
   wrapEntryIndex,
   type EntryInspectState,
+  type EntryRef,
 } from "@/lib/journey/entry-inspect";
 import { WAYPOINTS, type Waypoint, type WaypointId } from "@/lib/journey/waypoints";
 import { useAccessibleMode, useReducedMotion, useWebGL } from "@/lib/browser-support";
@@ -87,10 +92,7 @@ import {
 import { PlateStageProvider } from "@/components/organisms/scene/plate-stage";
 import { usePlateFocusFlights } from "@/lib/journey/plate-focus";
 
-export interface EntryRef {
-  readonly section: ItemWaypointId;
-  readonly index: number;
-}
+export type { EntryRef };
 
 export interface JourneyFrameState {
   /** Current vertical scroll in viewport screen heights (`scrollY / innerHeight`). */
@@ -136,13 +138,13 @@ interface Journey {
   /** Updates linked hover state for an Intro Plate / 3D sky target. */
   setHoveredEntry: (entry: EntryRef | null) => void;
   /** Enters (or switches to) a specific Project or Astrophoto entry, flying to its section first if needed. */
-  enterEntry: (section: ItemWaypointId, index: number, options?: { onArrive?: () => void }) => void;
+  enterEntry: (entry: EntryRef, options?: { onArrive?: () => void }) => void;
   /** Cycles to the next (+1) or previous (-1) entry in the currently inspected section (wrapping). */
   stepEntry: (delta: 1 | -1) => void;
   /** Flies smoothly back from the currently inspected entry to its section's Intro overview. */
   exitEntry: () => void;
   /** Total count of Projects and visible Astrophotos. */
-  entryCounts: { projects: number; astrophotos: number };
+  entryCounts: Record<ItemWaypointId, number>;
   /** The live distances, the Project stars and the Astrophoto objects that the readout and the Flight captions count between. */
   distances: FlightDistanceOptions;
   /** Where the anchored stretch ends, in screen heights: the end of the Contact Hold. See `anchoredStretchEnd`. */
@@ -205,6 +207,14 @@ const NO_PROJECT_SLUGS: readonly string[] = [];
 const NO_ASTROPHOTO_TARGETS: readonly AstrophotoTargetDistance[] = [];
 
 /**
+ * How long the camera blends off an entry into a vertical Flight of
+ * `durationSec`: a little over half of it, at most 1.1 s.
+ */
+function departBlendMs(durationSec: number) {
+  return Math.min(Math.round(durationSec * 1000 * 0.55), 1100);
+}
+
+/**
  * Turns the Lenis scroll position into Journey progress and vertical timeline
  * state, and coordinates cross-axis opt-in entry inspection for Projects and
  * Astrophotos.
@@ -237,6 +247,10 @@ export function JourneyProvider({
   const skyTime = homeSkyTime(mode, visitTime);
   const effectiveSceneReady = mode === "live" && sceneReady;
 
+  const entryCounts = useMemo<Record<ItemWaypointId, number>>(
+    () => ({ projects: projectCount, astrophotos: astrophotoCount }),
+    [projectCount, astrophotoCount],
+  );
   const timeline = useMemo(
     () => buildTimeline({ projectCount, astrophotoCount }),
     [projectCount, astrophotoCount],
@@ -306,13 +320,34 @@ export function JourneyProvider({
 
   useEffect(() => clearInspectTimer, [clearInspectTimer]);
 
-  const clearInspect = useCallback(() => {
+  /** Cancels any pending settle timeout and returns a new token, so older timeouts do nothing. */
+  const restartInspect = useCallback(() => {
     clearInspectTimer();
     inspectTokenRef.current += 1;
+    return inspectTokenRef.current;
+  }, [clearInspectTimer]);
+
+  /** Back to the main vertical Journey, with no entry. */
+  const resetInspect = useCallback(() => {
+    restartInspect();
     inspectRef.current = createIdleInspect();
+  }, [restartInspect]);
+
+  /** Settles the entry Flight after `delayMs`, unless a newer one started, then calls `onSettled`. */
+  const settleAfter = useCallback((token: number, delayMs: number, onSettled?: () => void) => {
+    inspectTimerRef.current = window.setTimeout(() => {
+      if (inspectTokenRef.current !== token) return;
+      inspectTimerRef.current = null;
+      settleInspect(inspectRef, performance.now());
+      onSettled?.();
+    }, delayMs);
+  }, []);
+
+  const clearInspect = useCallback(() => {
+    resetInspect();
     setInspectedEntry(null);
     setHoveredEntry(null);
-  }, [clearInspectTimer]);
+  }, [resetInspect]);
 
   const reportSceneFailure = useCallback(() => {
     setSceneFailed(true);
@@ -332,33 +367,24 @@ export function JourneyProvider({
 
   // Keep inspectRef clean if WebGL/mode leaves live mode outside explicit toggles.
   useEffect(() => {
-    if (mode !== "live") {
-      clearInspectTimer();
-      inspectTokenRef.current += 1;
-      inspectRef.current = createIdleInspect();
-    }
-  }, [mode, clearInspectTimer]);
+    if (mode !== "live") resetInspect();
+  }, [mode, resetInspect]);
 
   const departFromEntry = useCallback(
     (nowMs = performance.now(), durationMs?: number) => {
-      const settled = settleInspectIfElapsed(inspectRef.current, nowMs);
-      inspectRef.current = settled;
-      const isInspecting = settled.section !== null && settled.index !== null;
-      const isExiting = settled.flight?.kind === "exit";
-      if (!isInspecting && !isExiting) return false;
-      const fromSection = settled.section ?? settled.flight!.section;
-      const fromIndex = settled.index ?? settled.flight!.fromIndex ?? 0;
-      clearInspectTimer();
-      inspectTokenRef.current += 1;
+      const settled = settleInspect(inspectRef, nowMs);
+      const from = currentEntry(settled);
+      if (!from || (!isInspecting(settled) && !isExitingEntry(settled))) return false;
+      restartInspect();
       const livePose = cameraPoseRef.current;
       inspectRef.current = livePose
-        ? startDepartInspect(fromSection, fromIndex, nowMs, livePose, durationMs)
+        ? startDepartInspect(from.section, from.index, nowMs, livePose, durationMs)
         : createIdleInspect();
       setInspectedEntry(null);
       setHoveredEntry(null);
       return true;
     },
-    [clearInspectTimer],
+    [restartInspect],
   );
 
   const updateScroll = useCallback(
@@ -409,13 +435,7 @@ export function JourneyProvider({
       setVerticalStop(nextStop);
 
       // If the visitor scrolled outside the inspected section's Hold (e.g. native scrollbar drag), release inspection.
-      const activeInspect = settleInspectIfElapsed(inspectRef.current, performance.now());
-      inspectRef.current = activeInspect;
-      const inspectSection =
-        activeInspect.section ??
-        (activeInspect.flight && activeInspect.flight.kind !== "depart"
-          ? activeInspect.flight.section
-          : null);
+      const inspectSection = sectionUnderInspection(settleInspect(inspectRef, performance.now()));
       if (inspectSection !== null) {
         const hold = timeline.holdOf(inspectSection);
         const outsideHold =
@@ -502,88 +522,63 @@ export function JourneyProvider({
   );
 
   const launchInspect = useCallback(
-    (section: ItemWaypointId, index: number, onArrive?: () => void) => {
-      const count = section === "projects" ? projectCount : astrophotoCount;
+    (entry: EntryRef, onArrive?: () => void) => {
+      const { section } = entry;
+      const count = entryCounts[section];
       if (count <= 0) {
         onArrive?.();
         return;
       }
-      const clamped = Math.min(Math.max(index, 0), count - 1);
+      const index = Math.min(Math.max(entry.index, 0), count - 1);
       const nowMs = performance.now();
-      const settled = settleInspectIfElapsed(inspectRef.current, nowMs);
-      inspectRef.current = settled;
+      const settled = settleInspect(inspectRef, nowMs);
 
       // Short-circuit if already settled on (or already flying into) this exact entry.
-      if (settled.section === section && settled.index === clamped) {
-        setInspectedEntry({ section, index: clamped });
+      if (settled.section === section && settled.index === index) {
+        setInspectedEntry({ section, index });
         if (!settled.flight) {
           onArrive?.();
           return;
         }
         if (onArrive) {
-          clearInspectTimer();
-          const token = ++inspectTokenRef.current;
-          const remaining = Math.max(
-            settled.flight.startedAtMs + settled.flight.durationMs - nowMs,
-            0,
-          );
-          inspectTimerRef.current = window.setTimeout(() => {
-            if (inspectTokenRef.current !== token) return;
-            inspectTimerRef.current = null;
-            inspectRef.current = settleInspectIfElapsed(inspectRef.current, performance.now());
-            onArrive();
-          }, remaining);
+          const remaining = settled.flight.startedAtMs + settled.flight.durationMs - nowMs;
+          settleAfter(restartInspect(), Math.max(remaining, 0), onArrive);
         }
         return;
       }
 
-      clearInspectTimer();
+      const token = restartInspect();
       // Clear any leftover vertical arrival cooldown so intentional downward scroll exits cleanly.
       stepStateRef.current = {
         ...stepStateRef.current,
         lastArrivalAtMs: null,
         lastDirection: null,
       };
-      const token = ++inspectTokenRef.current;
       const livePose = cameraPoseRef.current ?? undefined;
-      const fromIndex =
-        settled.section === section
-          ? (settled.index ?? settled.flight?.toIndex ?? settled.flight?.fromIndex ?? null)
-          : null;
+      const fromIndex = settled.section === section ? (currentEntry(settled)?.index ?? null) : null;
 
       const next =
         fromIndex !== null
-          ? startSwitchInspect(section, fromIndex, clamped, nowMs, livePose)
-          : startEnterInspect(section, clamped, nowMs, livePose);
+          ? startSwitchInspect(section, fromIndex, index, nowMs, livePose)
+          : startEnterInspect(section, index, nowMs, livePose);
 
       inspectRef.current = next;
-      setInspectedEntry({ section, index: clamped });
+      setInspectedEntry({ section, index });
       setHoveredEntry(null);
-
-      const durationMs = next.flight?.durationMs ?? 0;
-      inspectTimerRef.current = window.setTimeout(() => {
-        if (inspectTokenRef.current !== token) return;
-        inspectTimerRef.current = null;
-        inspectRef.current = settleInspectIfElapsed(inspectRef.current, performance.now());
-        onArrive?.();
-      }, durationMs);
+      settleAfter(token, next.flight?.durationMs ?? 0, onArrive);
     },
-    [projectCount, astrophotoCount, clearInspectTimer],
+    [entryCounts, restartInspect, settleAfter],
   );
 
   const exitEntry = useCallback(() => {
     const nowMs = performance.now();
-    const settled = settleInspectIfElapsed(inspectRef.current, nowMs);
-    inspectRef.current = settled;
-    const fromSection = settled.section ?? settled.flight?.section ?? null;
-    const fromIndex = settled.index ?? settled.flight?.toIndex ?? settled.flight?.fromIndex ?? null;
-    if (fromSection === null || fromIndex === null) return;
-    if (settled.flight?.kind === "exit") return;
+    const settled = settleInspect(inspectRef, nowMs);
+    const from = currentEntry(settled);
+    if (!from || isExitingEntry(settled)) return;
 
-    clearInspectTimer();
-    const token = ++inspectTokenRef.current;
+    const token = restartInspect();
     const livePose = cameraPoseRef.current ?? undefined;
-    const next = startExitInspect(fromSection, fromIndex, nowMs, livePose);
+    const next = startExitInspect(from.section, from.index, nowMs, livePose);
     inspectRef.current = next;
     setInspectedEntry(null);
     setHoveredEntry(null);
@@ -595,12 +590,8 @@ export function JourneyProvider({
       lastDirection: -1,
     };
 
-    inspectTimerRef.current = window.setTimeout(() => {
-      if (inspectTokenRef.current !== token) return;
-      inspectTimerRef.current = null;
-      inspectRef.current = settleInspectIfElapsed(inspectRef.current, performance.now());
-    }, INSPECT_DURATIONS_MS.exit);
-  }, [clearInspectTimer]);
+    settleAfter(token, INSPECT_DURATIONS_MS.exit);
+  }, [restartInspect, settleAfter]);
 
   const flyToStop = useCallback(
     (stopId: JourneyStopId, options?: { onArrive?: () => void }) => {
@@ -639,9 +630,8 @@ export function JourneyProvider({
 
       // Clicking "Projects" or "Astrophotos" while inspecting an entry inside that section returns smoothly to its Intro.
       if (!itemTarget && (target === "projects" || target === "astrophotos")) {
-        const settled = settleInspectIfElapsed(inspectRef.current, nowMs);
-        inspectRef.current = settled;
-        if (settled.section === target && settled.index !== null) {
+        const settled = settleInspect(inspectRef, nowMs);
+        if (settled.section === target && isInspecting(settled)) {
           syncSectionHash(sectionId);
           exitEntry();
           onArrive?.();
@@ -654,7 +644,7 @@ export function JourneyProvider({
         const sectionStop = controlledStopsRef.current.find((s) => s.id === itemTarget.waypoint);
         if (sectionStop && Math.abs(window.scrollY - sectionStop.targetPx) <= 24) {
           syncSectionHash(sectionId);
-          launchInspect(itemTarget.waypoint, itemTarget.index, onArrive);
+          launchInspect({ section: itemTarget.waypoint, index: itemTarget.index }, onArrive);
           return;
         }
       }
@@ -663,7 +653,7 @@ export function JourneyProvider({
       departFromEntry(nowMs, target === "contact" ? 1500 : undefined);
 
       const finish = itemTarget
-        ? () => launchInspect(itemTarget.waypoint, itemTarget.index, onArrive)
+        ? () => launchInspect({ section: itemTarget.waypoint, index: itemTarget.index }, onArrive)
         : onArrive;
 
       if (controlledStopsRef.current.some((stop) => stop.id === target)) {
@@ -713,22 +703,22 @@ export function JourneyProvider({
   );
 
   const enterEntry = useCallback(
-    (section: ItemWaypointId, index: number, options?: { onArrive?: () => void }) => {
-      flyToStop(itemHoldId(section, index), options);
+    (entry: EntryRef, options?: { onArrive?: () => void }) => {
+      flyToStop(itemHoldId(entry.section, entry.index), options);
     },
     [flyToStop],
   );
 
   const stepEntry = useCallback(
     (delta: 1 | -1) => {
-      const settled = settleInspectIfElapsed(inspectRef.current, performance.now());
-      inspectRef.current = settled;
-      if (settled.section === null || settled.index === null) return;
-      const count = settled.section === "projects" ? projectCount : astrophotoCount;
+      const settled = settleInspect(inspectRef, performance.now());
+      if (!isInspecting(settled)) return;
+      const { section, index } = currentEntry(settled)!;
+      const count = entryCounts[section];
       if (count <= 1) return;
-      launchInspect(settled.section, wrapEntryIndex(settled.index, delta, count));
+      launchInspect({ section, index: wrapEntryIndex(index, delta, count) });
     },
-    [projectCount, astrophotoCount, launchInspect],
+    [entryCounts, launchInspect],
   );
 
   // Smoothly measure scroll velocity and decay it cleanly to 0 when the visitor stops scrolling.
@@ -883,13 +873,8 @@ export function JourneyProvider({
     };
 
     const isInspectActive = (nowMs: number) => {
-      const settled = settleInspectIfElapsed(inspectRef.current, nowMs);
-      inspectRef.current = settled;
-      return {
-        settled,
-        inspecting: settled.section !== null && settled.index !== null,
-        exiting: settled.flight?.kind === "exit",
-      };
+      const settled = settleInspect(inspectRef, nowMs);
+      return { inspecting: isInspecting(settled), exiting: isExitingEntry(settled) };
     };
 
     const onWheel = (event: WheelEvent) => {
@@ -936,9 +921,7 @@ export function JourneyProvider({
       if (inspecting || exiting) {
         departFromEntry(
           nowMs,
-          transition.action === "pass-through"
-            ? 1100
-            : Math.min(Math.round(transition.durationSec * 1000 * 0.55), 1100),
+          transition.action === "pass-through" ? 1100 : departBlendMs(transition.durationSec),
         );
       }
       stepStateRef.current = transition.state;
@@ -974,11 +957,8 @@ export function JourneyProvider({
 
       // Horizontal swipe cycles entries while inspecting Projects or Astrophotos.
       if (Math.abs(dx) >= 10 && Math.abs(dx) > Math.abs(dy)) {
-        const settled = settleInspectIfElapsed(inspectRef.current, nowMs);
-        inspectRef.current = settled;
         if (
-          settled.section !== null &&
-          settled.index !== null &&
+          isInspecting(settleInspect(inspectRef, nowMs)) &&
           !hasOpenDialog() &&
           !isInOpenMenu(touchStart.target)
         ) {
@@ -1021,10 +1001,7 @@ export function JourneyProvider({
             });
             if (transition.action === "ignore") return;
             if (transition.action === "fly") {
-              departFromEntry(
-                nowMs,
-                Math.min(Math.round(transition.durationSec * 1000 * 0.55), 1100),
-              );
+              departFromEntry(nowMs, departBlendMs(transition.durationSec));
               stepStateRef.current = transition.state;
               executeFlight(transition.targetPx, transition.durationSec, true);
             } else if (transition.action === "pass-through") {
@@ -1095,9 +1072,7 @@ export function JourneyProvider({
       // Escape exits entry inspection back to the section Intro (when no modal dialog is open).
       if (event.key === "Escape") {
         if (hasOpenDialog() || isInOpenMenu(active)) return;
-        const settled = settleInspectIfElapsed(inspectRef.current, nowMs);
-        inspectRef.current = settled;
-        if (settled.section !== null && settled.index !== null) {
+        if (isInspecting(settleInspect(inspectRef, nowMs))) {
           event.preventDefault();
           exitEntry();
         }
@@ -1107,9 +1082,7 @@ export function JourneyProvider({
       // Left / Right arrows cycle entries (or enter entry 0 from an Intro Hold on ArrowRight).
       if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
         if (bypass()) return;
-        const settled = settleInspectIfElapsed(inspectRef.current, nowMs);
-        inspectRef.current = settled;
-        if (settled.section !== null && settled.index !== null) {
+        if (isInspecting(settleInspect(inspectRef, nowMs))) {
           event.preventDefault();
           stepEntry(event.key === "ArrowRight" ? 1 : -1);
           return;
@@ -1120,7 +1093,7 @@ export function JourneyProvider({
           (verticalStopRef.current === "projects" || verticalStopRef.current === "astrophotos")
         ) {
           event.preventDefault();
-          launchInspect(verticalStopRef.current, 0);
+          launchInspect({ section: verticalStopRef.current, index: 0 });
         }
         return;
       }
@@ -1164,10 +1137,7 @@ export function JourneyProvider({
       }
 
       if (inspecting || exiting) {
-        departFromEntry(
-          nowMs,
-          Math.min(Math.round(transition.durationSec * 1000 * 0.55), 1100),
-        );
+        departFromEntry(nowMs, departBlendMs(transition.durationSec));
       }
       stepStateRef.current = transition.state;
       event.preventDefault();
@@ -1253,11 +1223,6 @@ export function JourneyProvider({
     stops: controlledStopsRef,
     flyToStop,
   });
-
-  const entryCounts = useMemo(
-    () => ({ projects: projectCount, astrophotos: astrophotoCount }),
-    [projectCount, astrophotoCount],
-  );
 
   const journey = useMemo<Journey>(
     () => ({

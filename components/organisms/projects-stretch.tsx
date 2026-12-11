@@ -101,7 +101,7 @@ export function ProjectsStretch({ section, projects }: ProjectsStretchProps) {
       requestAnimationFrame(arrive);
       return;
     }
-    enterEntry("projects", target.index, { onArrive: arrive });
+    enterEntry({ section: "projects", index: target.index }, { onArrive: arrive });
   }, [lenis, sceneMode, sceneReady, slugs, enterEntry, open]);
 
   // Opens a Project's full description, which the visitor asked for: no deep-link arrival waits.
@@ -187,7 +187,7 @@ export function ProjectsStretch({ section, projects }: ProjectsStretchProps) {
           items={indexItems}
           anchors={sceneReady ? introAnchor : null}
           isMobile={isMobile}
-          onEnter={(index) => enterEntry("projects", index)}
+          onEnter={(index) => enterEntry({ section: "projects", index })}
         />
         <ol>
           {projects.map((project, index) => (
