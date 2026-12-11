@@ -74,7 +74,7 @@ export function CreditsCaption({
       {/* The panel opens above the whole caption, not only above the button. */}
       <PopoverAnchor asChild>
         <div className={cn("data-label text-[10px] leading-relaxed text-muted-foreground", className)}>
-          <p className="text-foreground/80">The Milky Way, seen from outside · artist&apos;s concept</p>
+          <p className="text-foreground/80">Concept art of the Milky Way by NASA/JPL-Caltech/R. Hurt.</p>
           <p className="mt-1">
             © {currentYear} xandrei@home Cosmic Portfolio ·{" "}
             <PopoverTrigger className="data-label cursor-pointer underline decoration-hairline underline-offset-2 hover:text-accent focus-visible:text-accent focus-visible:outline-none data-[state=open]:text-accent">
