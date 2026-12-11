@@ -36,6 +36,10 @@ const SKY_CREDITS = [
     label: "Jupiter map: NASA/JPL/Space Science Institute (Cassini, PIA07782)",
     href: "https://photojournal.jpl.nasa.gov/catalog/PIA07782",
   },
+  {
+    label: "Milky Way map: NASA/JPL-Caltech/R. Hurt (SSC/Caltech, ssc2008-10a1)",
+    href: "https://www.spitzer.caltech.edu/image/ssc2008-10a1-the-milky-way-galaxy",
+  },
 ];
 
 /** A paper of a deep-sky distance. */
@@ -70,7 +74,7 @@ export function CreditsCaption({
       {/* The panel opens above the whole caption, not only above the button. */}
       <PopoverAnchor asChild>
         <div className={cn("data-label text-[10px] leading-relaxed text-muted-foreground", className)}>
-          <p className="text-foreground/80">The Milky Way, seen from outside · procedural, no image texture</p>
+          <p className="text-foreground/80">The Milky Way, seen from outside · artist&apos;s concept</p>
           <p className="mt-1">
             © {currentYear} xandrei@home Cosmic Portfolio ·{" "}
             <PopoverTrigger className="data-label cursor-pointer underline decoration-hairline underline-offset-2 hover:text-accent focus-visible:text-accent focus-visible:outline-none data-[state=open]:text-accent">

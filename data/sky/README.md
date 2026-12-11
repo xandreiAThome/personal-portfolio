@@ -113,7 +113,7 @@ Each row is `[azimuthDeg, widthDeg, heightM, distanceKm]`:
 
 ## Computed data
 
-The Sun, the Moon and the planets are computed in the browser with Astronomy Engine (https://github.com/cosinekitty/astronomy), MIT license. The Milky Way at the Contact Waypoint is procedural. No data file is used for them.
+The Sun, the Moon and the planets are computed in the browser with Astronomy Engine (https://github.com/cosinekitty/astronomy), MIT license. No JSON data file is used for them. The Milky Way at the Contact Waypoint combines the NASA/JPL-Caltech roadmap (`public/galaxy/README.md`) with a procedural 3D bulge and starfield.
 
 ## Licenses
 
