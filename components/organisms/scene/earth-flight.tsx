@@ -21,10 +21,11 @@ import {
 import { sampleTimeline } from "@/lib/journey/timeline";
 import { seededRandom } from "@/lib/random";
 import type { SceneLayout } from "@/lib/sky/layout";
-import { normalize, reject, sub } from "@/lib/sky/vector";
+import { normalize, sub } from "@/lib/sky/vector";
+import { EarthSurface } from "./earth-surface";
 
 /**
- * The 3D objects of the first long Flight (Earth globe + atmosphere halo,
+ * The 3D objects of the first long Flight (textured Earth + atmosphere halo,
  * Manila surface marker, Moon in its true direction, and scroll-driven dust
  * streaks).
  */
@@ -55,37 +56,6 @@ const globeVertex = /* glsl */ `
   }
 `;
 
-const globeFragment = /* glsl */ `
-  uniform vec3 uSun;
-  uniform vec3 uAxis;
-  uniform vec3 uMeridian;
-  uniform float uOpacity;
-  varying vec3 vNormal;
-  varying vec3 vWorld;
-  const float PI = 3.14159265;
-  float gridLine(float value, float stepSize) {
-    float v = value / stepSize;
-    float d = abs(fract(v + 0.5) - 0.5) / max(fwidth(v), 1e-4);
-    return 1.0 - min(d, 1.0);
-  }
-  void main() {
-    vec3 n = normalize(vNormal);
-    vec3 view = normalize(cameraPosition - vWorld);
-    float light = dot(n, uSun);
-    vec3 night = vec3(0.010, 0.016, 0.034);
-    vec3 day = vec3(0.045, 0.11, 0.24);
-    vec3 col = mix(night, day, smoothstep(-0.2, 0.4, light));
-    float lat = asin(clamp(dot(n, uAxis), -1.0, 1.0));
-    vec3 e2 = cross(uAxis, uMeridian);
-    float lon = atan(dot(n, e2), dot(n, uMeridian));
-    float grid = max(gridLine(lat, PI / 12.0), gridLine(lon, PI / 12.0));
-    col += vec3(0.30, 0.42, 0.85) * grid * 0.35;
-    float fresnel = pow(1.0 - max(dot(n, view), 0.0), 3.0);
-    col += vec3(0.25, 0.55, 1.3) * fresnel * (0.35 + 0.65 * smoothstep(-0.3, 0.5, light));
-    gl_FragColor = vec4(col, uOpacity);
-  }
-`;
-
 const haloFragment = /* glsl */ `
   uniform float uOpacity;
   uniform float uInner;
@@ -105,19 +75,8 @@ const haloFragment = /* glsl */ `
 
 function EarthGlobe({ layout }: { layout: SceneLayout }) {
   const { timeline, frame } = useJourney();
-  const globe = useRef<ShaderMaterial>(null);
   const halo = useRef<ShaderMaterial>(null);
   const manila = useRef<ShaderMaterial>(null);
-
-  const uniforms = useMemo(() => {
-    const axis = normalize(layout.celestialNorth);
-    return {
-      uSun: { value: new Vector3(...normalize(layout.sun.position)) },
-      uAxis: { value: new Vector3(...axis) },
-      uMeridian: { value: new Vector3(...normalize(reject([0, 1, 0], axis))) },
-      uOpacity: { value: 1 },
-    };
-  }, [layout]);
 
   const haloUniforms = useMemo(
     () => ({
@@ -133,14 +92,9 @@ function EarthGlobe({ layout }: { layout: SceneLayout }) {
 
   useFrame(() => {
     const { inAnchoredStretch, scrollScreens } = frame.current;
-    const globeW = inAnchoredStretch ? earthToSunVisibility("earthGlobe", timeline, scrollScreens) : 0;
     const haloW = inAnchoredStretch ? earthToSunVisibility("earthHalo", timeline, scrollScreens) : 0;
     const manilaW = inAnchoredStretch ? earthToSunVisibility("manilaMarker", timeline, scrollScreens) : 0;
 
-    if (globe.current) {
-      globe.current.uniforms.uOpacity.value = globeW;
-      globe.current.visible = globeW > 0.002;
-    }
     if (halo.current) {
       halo.current.uniforms.uOpacity.value = haloW;
       halo.current.visible = haloW > 0.002;
@@ -153,16 +107,15 @@ function EarthGlobe({ layout }: { layout: SceneLayout }) {
 
   return (
     <group>
-      <mesh renderOrder={4}>
-        <sphereGeometry args={[EARTH_RADIUS * 1.005, 96, 64]} />
-        <shaderMaterial
-          ref={globe}
-          vertexShader={globeVertex}
-          fragmentShader={globeFragment}
-          uniforms={uniforms}
-          transparent
-        />
-      </mesh>
+      <EarthSurface
+        radius={EARTH_RADIUS * 1.005}
+        sun={layout.sun.position}
+        renderOrder={4}
+        getVisibility={() => {
+          const { inAnchoredStretch, scrollScreens } = frame.current;
+          return inAnchoredStretch ? earthToSunVisibility("earthGlobe", timeline, scrollScreens) : 0;
+        }}
+      />
       <mesh renderOrder={5}>
         <sphereGeometry args={[EARTH_RADIUS * 1.12, 64, 48]} />
         <shaderMaterial

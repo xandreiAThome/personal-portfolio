@@ -19,6 +19,10 @@ const SKY_CREDITS = [
     label: "Sun, Moon and planets: Astronomy Engine by Don Cross (MIT)",
     href: "https://github.com/cosinekitty/astronomy",
   },
+  {
+    label: "Earth maps: NASA Earth Observatory (Blue Marble, Black Marble)",
+    href: "https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/",
+  },
 ];
 
 /** A paper of a deep-sky distance. */
