@@ -78,7 +78,7 @@ import {
 } from "@/components/organisms/scene/deep-sky";
 import { EarthFlightObjects } from "@/components/organisms/scene/earth-flight";
 import { Heading3D, type HeadingLine } from "@/components/organisms/scene/heading-3d";
-import { PlateProjector } from "@/components/organisms/scene/plate-stage";
+import { PlateProjector } from "@/components/organisms/scene/plate-projector";
 import { SkyTargetPicker } from "@/components/organisms/scene/sky-picker";
 
 /** What the labels of a Waypoint are made from. */

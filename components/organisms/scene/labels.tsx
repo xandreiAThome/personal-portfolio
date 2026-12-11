@@ -11,6 +11,7 @@ import {
 } from "@/lib/journey/label-overlap";
 import { NARROW_SCREEN } from "@/lib/browser-support";
 import type { Vec3 } from "@/lib/sky/vector";
+import { canvasPixels } from "@/lib/journey/plate";
 
 /** A name next to a point of the scene. */
 export interface SceneLabel {
@@ -25,17 +26,6 @@ export interface SceneLabel {
 }
 
 type LabelElements = Map<string, HTMLElement>;
-
-/**
- * Turns a point projected by `Vector3.project` (normalized device
- * coordinates, -1 to 1) into CSS pixels from the top left of the canvas.
- */
-export function canvasPixels(projected: Vector3, size: { width: number; height: number }) {
-  return {
-    x: ((projected.x + 1) / 2) * size.width,
-    y: ((1 - projected.y) / 2) * size.height,
-  };
-}
 
 /** The DOM elements of the labels, shared by `LabelLayer` and `LabelProjector`. */
 export function useLabelElements() {

@@ -1,4 +1,9 @@
-import { Matrix4, Quaternion, Vector3 } from "three";
+// Math classes from three's source modules, not from "three": this module
+// loads with the page, before the scene, and "three" would bring the whole
+// renderer into the first-load bundle.
+import { Matrix4 } from "three/src/math/Matrix4.js";
+import { Quaternion } from "three/src/math/Quaternion.js";
+import { Vector3 } from "three/src/math/Vector3.js";
 import {
   applyAboutViewportFraming,
   EARTH_SURFACE_POS,

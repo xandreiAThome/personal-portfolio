@@ -9,16 +9,21 @@ import {
   useMemo,
   useRef,
 } from "react";
-import { useFrame } from "@react-three/fiber";
-import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from "three";
+// Math classes from three's source modules, not from "three": this module
+// loads with the page, before the scene, and "three" would bring the whole
+// renderer into the first-load bundle.
+import type { PerspectiveCamera } from "three";
+import { Matrix4 } from "three/src/math/Matrix4.js";
+import { Quaternion } from "three/src/math/Quaternion.js";
+import { Vector3 } from "three/src/math/Vector3.js";
 import {
+  canvasPixels,
   cameraCssMatrix,
   isInFrontOfCamera,
   objectCssMatrix,
   plateBasis,
   plateWorldScale,
 } from "@/lib/journey/plate";
-import { canvasPixels } from "@/components/organisms/scene/labels";
 import { cn } from "@/lib/utils";
 import { FrameCorners } from "@/components/atoms/frame";
 import { dot, sub, type Vec3 } from "@/lib/sky/vector";
@@ -102,7 +107,7 @@ export function usePlateStage() {
 
 /**
  * Coordinates CSS3D Plate transforms and SVG mobile leader-line projection
- * without portaling any DOM outside its semantic `<section>` container, so
+ * (driven each frame by `PlateProjector` inside the scene) without portaling any DOM outside its semantic `<section>` container, so
  * every Plate remains in exact HTML reading order from SSR onward.
  */
 export function PlateStageProvider({ children }: { children: React.ReactNode }) {
@@ -216,20 +221,6 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
   }, []);
 
   return <PlateStageContext.Provider value={api}>{children}</PlateStageContext.Provider>;
-}
-
-/**
- * Updates CSS3D Plate transforms and mobile SVG leader lines every animation
- * frame from the live Three.js camera. Place inside `<Canvas>`.
- */
-export function PlateProjector({ flat = false }: { flat?: boolean }) {
-  const stage = usePlateStage();
-
-  useFrame(({ camera, size }) => {
-    stage?.projectFrame(camera as PerspectiveCamera, size, flat);
-  });
-
-  return null;
 }
 
 export interface PlateProps {
