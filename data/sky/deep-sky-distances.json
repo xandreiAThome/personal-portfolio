@@ -26,5 +26,12 @@
     "cite": "Kuhn et al. 2020",
     "source": "Kuhn, Hillenbrand, Carpenter & Avelar Menendez 2020, ApJ 899, 128 (Gaia DR2)",
     "url": "https://arxiv.org/abs/2006.08622"
+  },
+  "NGC 6523": {
+    "lightYears": 4320,
+    "parsecs": 1325,
+    "cite": "Damiani et al. 2019",
+    "source": "Damiani, Prisinzano, Micela & Sciortino 2019, A&A 623, A25 (Gaia DR2, the cluster NGC 6530 in the nebula)",
+    "url": "https://arxiv.org/abs/1812.11402"
   }
 }

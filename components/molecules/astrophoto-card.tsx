@@ -6,10 +6,8 @@ import { cn } from "@/lib/utils";
 interface AstrophotoCardProps {
   /** The label strip of the frame, such as "Fig. 01 · M42 · NGC 1976". */
   figure: string;
-  /** The object's name, such as "M42". */
-  label: string;
-  /** The object's common name, such as "Orion Nebula". */
-  commonName: string | null;
+  /** The name of the photo, such as "Orion Nebula". */
+  name: string;
   /** The object and its distance, such as "M42 · 1,350 light-years". */
   readout: string;
   image: string;
@@ -22,8 +20,7 @@ interface AstrophotoCardProps {
 /** One Astrophoto in the stacked fallback, as a figure plate. A click opens the full-size image. */
 export function AstrophotoCard({
   figure,
-  label,
-  commonName,
+  name,
   readout,
   image,
   date,
@@ -47,7 +44,7 @@ export function AstrophotoCard({
       </div>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 p-6">
         <div>
-          <H3>{commonName ?? label}</H3>
+          <H3>{name}</H3>
           <p className="data-label mt-1 text-muted-foreground">{readout}</p>
         </div>
         {date && <p className="data-label text-muted-foreground">{date}</p>}

@@ -68,8 +68,10 @@ Each file in `astrophotos/` is one Astrophoto: a photo of a sky object that you 
 
 | Field | Required | Meaning |
 | ----- | -------- | ------- |
+| `title` | no | The name of the photo, for example `Galactic Core`. Use it when the name of the object does not fit the photo, for example for a wide-field photo. Without it, the site uses the common name of the object, or else its catalog name. Next to a distance, the site shows the name of the body: the `label` of `distance`, or else the name of the object |
 | `object` | yes | The catalog name of the object, for example `M42`, `NGC 7000`, `IC 434` or `Mel 22`. The site finds its sky position and its distance. Case, spaces and leading zeros do not matter. An unknown name stops the build. The names are in `data/sky/deep-sky.json` |
 | `image` | yes | A path under `public/astrophotos/` that starts with `/astrophotos/`, for example `/astrophotos/m42.jpg` |
+| `distance` | no | The photo's own distance, in place of the distance of `object`. It has six fields: `label`, `lightYears`, `parsecs`, `cite`, `source` and `url`. See below |
 | `order` | yes | A number. The Journey visits the Astrophotos from the lowest number to the highest |
 | `date` | no | The capture date, for example `2026-01-05` |
 | `location` | no | The capture place |
@@ -79,7 +81,23 @@ Each file in `astrophotos/` is one Astrophoto: a photo of a sky object that you 
 
 The body is your story about the capture. It shows in the viewer, which opens when a visitor clicks the photo.
 
-The distance in the readout comes from `data/sky/deep-sky-distances.json`. If the object has no distance there, the readout shows only its name.
+The photo sits at its object on the Journey, and the readout shows the distance of that object. For a wide-field photo, use an object in the frame. For example, the galactic core photo uses `M8`, the Lagoon Nebula.
+
+Use `distance` when the distance of `object` does not fit the photo. For example, the galactic core photo sits at `M8`, but it uses the distance to Sgr A*, the center of the Milky Way:
+
+```yaml
+distance:
+  label: Sgr A*
+  lightYears: 26700
+  parsecs: 8178
+  cite: GRAVITY Collaboration 2019
+  source: GRAVITY Collaboration (Abuter et al.) 2019, A&A 625, L10 (orbit of the star S2 around Sgr A*)
+  url: https://arxiv.org/abs/1904.05721
+```
+
+`label` names what the distance is measured to. It shows in the readout, for example `Sgr A* · 26,700 light-years`. The other fields are the same as in `data/sky/deep-sky-distances.json`. The distance also sets how far the photo sits in the 3D scene. The credits at the end of the page cite the paper.
+
+If the photo has no `distance`, the distance in the readout comes from `data/sky/deep-sky-distances.json`. If the object has no distance there, the readout shows only its name.
 
 If every Astrophoto is a draft, the built site hides the Astrophotos Section, its Waypoint, its side-rail entry and its navigation link.
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { catalogNames, deepSkyReadout, formatManilaTime, lightYearRange } from "./readout";
+import { astrophotoReadout, catalogNames, deepSkyReadout, formatManilaTime, lightYearRange } from "./readout";
 
 describe("lightYearRange", () => {
   it("gives the nearest and the farthest distance, to one decimal", () => {
@@ -39,5 +39,22 @@ describe("catalogNames", () => {
 
   it("gives the name once when the object has no Messier name", () => {
     expect(catalogNames({ label: "NGC 7000", name: "NGC 7000" })).toEqual(["NGC 7000"]);
+  });
+});
+
+describe("astrophotoReadout", () => {
+  const orionNebula = { label: "M42", distance: { lightYears: 1350 } };
+
+  it("names the object of the photo and its distance", () => {
+    expect(astrophotoReadout({ target: orionNebula })).toBe("M42 · 1,350 light-years");
+  });
+
+  it("names what the photo's own distance is measured to", () => {
+    expect(
+      astrophotoReadout({
+        distance: { label: "Sgr A*" },
+        target: { label: "M8", distance: { lightYears: 26700 } },
+      }),
+    ).toBe("Sgr A* · 26,700 light-years");
   });
 });

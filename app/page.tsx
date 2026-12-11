@@ -28,10 +28,12 @@ export default async function Home() {
   // With no Astrophotos, the Section is left out. Its Holds, Waypoint, side-rail entry
   // and readout go with it, because the Journey visits only the Sections on the page.
   const showAstrophotos = astrophotos.length > 0;
-  // Each object has one name everywhere: the readout, the 3D name and the side rail.
-  const astrophotoNames = astrophotos.map(({ target }) => target.commonName ?? target.label);
-  const astrophotoTargets = astrophotos.map(({ target }, index) => ({
-    objectName: astrophotoNames[index],
+  // Each photo has one name for its titles: the 3D name, the side rail and the index.
+  const astrophotoNames = astrophotos.map(({ name }) => name);
+  // Next to a distance, the readouts name the body itself, such as "Sgr A*"
+  // for the photo "Galactic Core".
+  const astrophotoTargets = astrophotos.map(({ bodyName, target }) => ({
+    objectName: bodyName,
     distance: target.distance?.lightYears,
   }));
 
@@ -65,7 +67,10 @@ export default async function Home() {
         {showAstrophotos && (
           <AstrophotosStretch section={astrophotosSection} astrophotos={astrophotos} />
         )}
-        <ContactStretch contact={contact} />
+        <ContactStretch
+          contact={contact}
+          astrophotoDistances={astrophotos.flatMap(({ distance }) => (distance ? [distance] : []))}
+        />
       </main>
       <AccessibleModeToggle />
       <EntryBar />
@@ -78,8 +83,8 @@ export default async function Home() {
           projects: lightYearRange(projects.map(({ star }) => star.distance)),
           astrophotos: deepSkyDistanceRange(astrophotoTargets) ?? astrophotosSection.eyebrow,
         }}
-        astrophotoReadouts={astrophotos.map(({ target }, index) =>
-          deepSkyReadout({ label: astrophotoNames[index], distance: target.distance }),
+        astrophotoReadouts={astrophotos.map(({ bodyName, target }) =>
+          deepSkyReadout({ label: bodyName, distance: target.distance }),
         )}
       />
     </JourneyProvider>

@@ -24,9 +24,9 @@ export interface ProjectStarDistance {
 /** The object of an Astrophoto, as the readout and the Flight captions need it. */
 export interface AstrophotoTargetDistance {
   /**
-   * The object's name as the Journey shows it everywhere (the readout, the
-   * 3D name and the side rail): its common name, such as "Great Orion
-   * Nebula", or else its catalog label, such as "NGC 2244".
+   * The name of the body that the distance belongs to, as the distance
+   * readout and the Flight caption show it: for example "Great Orion Nebula",
+   * "NGC 2244", or "Sgr A*" for the photo "Galactic Core".
    */
   objectName: string;
   /** The distance from Earth, in light-years, or undefined if it is not known. */

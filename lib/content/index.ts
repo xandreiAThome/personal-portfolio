@@ -47,6 +47,9 @@ const dateText = z.union([
 ]);
 
 const astrophotoSchema = z.object({
+  // The name of the photo, when the object's name does not fit it. For
+  // example, a wide-field photo of the galactic core placed at M8.
+  title: z.string().trim().min(1).optional(),
   // A catalog name from OpenNGC, such as M42 or NGC 7000.
   object: z.string().refine((name) => findDeepSkyObject(name) !== undefined, {
     error: (issue) =>
@@ -56,6 +59,20 @@ const astrophotoSchema = z.object({
   image: z
     .string()
     .regex(/^\/astrophotos\/[^/]/, "must be a path under public/astrophotos/, such as /astrophotos/m42.jpg"),
+  // The photo's own distance, when the object's distance does not fit it. For
+  // example, the galactic core photo placed at M8 uses the distance to Sgr A*.
+  // It has a citation, like the rows of data/sky/deep-sky-distances.json.
+  distance: z
+    .object({
+      label: z.string().trim().min(1),
+      lightYears: z.number().positive(),
+      parsecs: z.number().positive(),
+      cite: z.string().trim().min(1),
+      source: z.string().trim().min(1),
+      url: z.url(),
+    })
+    .strict()
+    .optional(),
   order: z.number(),
   date: dateText.optional(),
   location: z.string().optional(),
@@ -66,7 +83,23 @@ const astrophotoSchema = z.object({
 
 export type Astrophoto = z.infer<typeof astrophotoSchema> & {
   slug: string;
-  /** The catalog entry of `object`: its sky position, and its distance if it is known. */
+  /**
+   * The one name of the photo everywhere on the site: `title`, or else the
+   * object's common name, or else its catalog name.
+   */
+  name: string;
+  /**
+   * The name of the body that the distance belongs to, shown next to the
+   * distance: the `label` of the photo's own `distance`, or else the object's
+   * common name, or else its catalog name. For example, "Sgr A*" for the
+   * photo "Galactic Core".
+   */
+  bodyName: string;
+  /**
+   * The catalog entry of `object`: its sky position, and its distance if it
+   * is known. The photo's own `distance`, if it has one, takes the place of
+   * the catalog distance, so the whole site uses it.
+   */
   target: DeepSkyObject;
   /** The owner's story about the capture, rendered to HTML. */
   body: string;
@@ -251,10 +284,14 @@ export async function loadAstrophotos(
   const astrophotos = await Promise.all(
     files.map(async (name) => {
       const { fields, body } = await loadFile(path.join(dir, name), astrophotoSchema);
+      const catalogEntry = findDeepSkyObject(fields.object)!;
+      const target = fields.distance ? { ...catalogEntry, distance: fields.distance } : catalogEntry;
       return {
         slug: path.basename(name, ".md"),
         ...fields,
-        target: findDeepSkyObject(fields.object)!,
+        name: fields.title ?? catalogEntry.commonName ?? catalogEntry.label,
+        bodyName: fields.distance?.label ?? catalogEntry.commonName ?? catalogEntry.label,
+        target,
         body,
       };
     }),

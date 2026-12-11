@@ -4,7 +4,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { FrameCorners } from "@/components/atoms/frame";
 import { Markdown } from "@/components/atoms/markdown";
 import { ContactForm } from "@/components/molecules/contact-form";
-import { CreditsCaption } from "@/components/molecules/credits-caption";
+import { CreditsCaption, type DistanceSource } from "@/components/molecules/credits-caption";
 import { SectionHeading } from "@/components/molecules/section-heading";
 import { SocialLinks } from "@/components/molecules/social-links";
 import { useJourney } from "@/components/organisms/journey-provider";
@@ -20,6 +20,8 @@ import type { Vec3 } from "@/lib/sky/vector";
 
 interface ContactStretchProps {
   contact: Section<"contact">;
+  /** The papers of the Astrophotos' own distances, for the credits. */
+  astrophotoDistances: readonly DistanceSource[];
 }
 
 /**
@@ -40,7 +42,7 @@ interface ContactStretchProps {
  * to screen readers before the live scene is ready: no other copy of the
  * content exists.
  */
-export function ContactStretch({ contact }: ContactStretchProps) {
+export function ContactStretch({ contact, astrophotoDistances }: ContactStretchProps) {
   const { sceneMode, sceneReady, timeline, layout, frame } = useJourney();
   const isMobile = useIsMobile();
   const anchors = useMemo(() => (layout ? contactAnchors(layout) : null), [layout]);
@@ -74,7 +76,10 @@ export function ContactStretch({ contact }: ContactStretchProps) {
           </div>
         </section>
         <footer className="px-6 pb-12">
-          <CreditsCaption className="mx-auto max-w-5xl border-t border-hairline pt-6" />
+          <CreditsCaption
+            astrophotoDistances={astrophotoDistances}
+            className="mx-auto max-w-5xl border-t border-hairline pt-6"
+          />
         </footer>
       </div>
     );
@@ -103,6 +108,7 @@ export function ContactStretch({ contact }: ContactStretchProps) {
         {isMobile ? (
           <ContactCaption
             contact={contact}
+            astrophotoDistances={astrophotoDistances}
             leaderAnchor={live ? anchors.mobileLeaderAnchor : null}
             getOpacity={() => latestState.current().opacity}
           />
@@ -143,7 +149,7 @@ export function ContactStretch({ contact }: ContactStretchProps) {
             className="w-[520px] text-center"
             getState={() => latestState.current()}
           >
-            <CreditsCaption />
+            <CreditsCaption astrophotoDistances={astrophotoDistances} />
           </Plate>
         </footer>
       )}
@@ -153,6 +159,7 @@ export function ContactStretch({ contact }: ContactStretchProps) {
 
 interface ContactCaptionProps {
   contact: Section<"contact">;
+  astrophotoDistances: readonly DistanceSource[];
   /** The Sun, where the leader line points, or `null` before the live scene is ready. */
   leaderAnchor: Vec3 | null;
   getOpacity: () => number;
@@ -163,7 +170,7 @@ interface ContactCaptionProps {
  * the social links and the credits, joined to the "you are here" marker by a
  * leader line. It scrolls inside itself, so a long form never blocks the scene.
  */
-function ContactCaption({ contact, leaderAnchor, getOpacity }: ContactCaptionProps) {
+function ContactCaption({ contact, astrophotoDistances, leaderAnchor, getOpacity }: ContactCaptionProps) {
   // The caption fades with the Contact Plate state. Its leader line leaves near the
   // caption's left end, so the line runs up to the Sun clear of the 3D heading.
   const { captionRef, lineRef, dotRef } = usePhoneCaption({
@@ -186,7 +193,7 @@ function ContactCaption({ contact, leaderAnchor, getOpacity }: ContactCaptionPro
         <ContactForm compact messageRows={3} />
         <SocialLinks links={contact.socialLinks} variant="compact" className="mt-5" />
         <footer className="mt-4 border-t border-hairline pt-3">
-          <CreditsCaption />
+          <CreditsCaption astrophotoDistances={astrophotoDistances} />
         </footer>
       </div>
       {leaderAnchor && <CaptionLeaderLine lineRef={lineRef} dotRef={dotRef} />}

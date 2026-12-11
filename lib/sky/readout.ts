@@ -36,6 +36,21 @@ export function deepSkyReadout({
   return `${label} · ${deepSkyLightYears(distance.lightYears)}`;
 }
 
+/**
+ * The readout under an Astrophoto's name, such as "M42 · 1,350 light-years".
+ * When the photo has its own distance, it names what that distance is
+ * measured to, such as "Sgr A* · 26,700 light-years".
+ */
+export function astrophotoReadout({
+  distance,
+  target,
+}: {
+  distance?: { label: string };
+  target: { label: string; distance?: Pick<DeepSkyDistance, "lightYears"> };
+}): string {
+  return deepSkyReadout({ label: distance?.label ?? target.label, distance: target.distance });
+}
+
 /** A deep-sky distance, such as "1,350 light-years" or "2.56 million light-years". */
 export function deepSkyLightYears(lightYears: number): string {
   return lightYears >= 1_000_000

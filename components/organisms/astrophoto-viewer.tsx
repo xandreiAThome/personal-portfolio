@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { Astrophoto } from "@/lib/content";
-import { catalogNames, deepSkyReadout } from "@/lib/sky/readout";
+import { astrophotoReadout, catalogNames } from "@/lib/sky/readout";
 
 interface AstrophotoViewerProps {
   /** The open Astrophoto, or null when the viewer is closed. */
@@ -35,7 +35,7 @@ export function AstrophotoViewer({ astrophoto, onClose }: AstrophotoViewerProps)
           <FrameCorners />
           <ZoomableImage
             src={astrophoto.image}
-            alt={`${astrophoto.target.label}, photographed by the owner`}
+            alt={`${astrophoto.name}, photographed by the owner`}
             className="min-h-[45dvh] flex-1 bg-black"
           />
           <AstrophotoDetails astrophoto={astrophoto} />
@@ -60,10 +60,10 @@ function AstrophotoDetails({ astrophoto }: { astrophoto: Astrophoto }) {
     <aside className="max-h-[45dvh] shrink-0 space-y-6 overflow-y-auto border-t border-hairline p-6 lg:max-h-none lg:w-96 lg:border-t-0 lg:border-l">
       <DialogHeader className="gap-2 pr-10 text-left">
         <DialogTitle className="font-display text-4xl font-normal leading-none tracking-tight">
-          {target.commonName ?? target.label}
+          {astrophoto.name}
         </DialogTitle>
         <DialogDescription className="data-label text-muted-foreground">
-          {deepSkyReadout(target)}
+          {astrophotoReadout(astrophoto)}
         </DialogDescription>
       </DialogHeader>
 

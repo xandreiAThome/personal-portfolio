@@ -21,19 +21,31 @@ const SKY_CREDITS = [
   },
 ];
 
-/** The papers of the deep-sky distances. Several objects can share one paper. */
-const DISTANCE_CREDITS = [
-  ...new Map(
-    Object.values(distances).map(({ cite, url }) => [url, { label: cite, href: url }]),
-  ).values(),
-];
+/** A paper of a deep-sky distance. */
+export interface DistanceSource {
+  cite: string;
+  url: string;
+}
+
+/** The papers of the deep-sky distances, each once. Several objects can share one paper. */
+function distanceCredits(sources: readonly DistanceSource[]) {
+  return [...new Map(sources.map(({ cite, url }) => [url, { label: cite, href: url }])).values()];
+}
 
 /**
  * The data credits and the copyright, set as a small mono caption, like the
  * caption under a plate in a star atlas.
  */
-export function CreditsCaption({ className }: { className?: string }) {
+export function CreditsCaption({
+  astrophotoDistances = [],
+  className,
+}: {
+  /** The papers of the Astrophotos' own distances, besides data/sky/deep-sky-distances.json. */
+  astrophotoDistances?: readonly DistanceSource[];
+  className?: string;
+}) {
   const currentYear = new Date().getFullYear();
+  const credits = distanceCredits([...Object.values(distances), ...astrophotoDistances]);
 
   return (
     <div className={cn("font-mono text-[10px] leading-relaxed text-muted-foreground", className)}>
@@ -44,7 +56,7 @@ export function CreditsCaption({ className }: { className?: string }) {
         Sky data: <CreditLinks credits={SKY_CREDITS} />.
       </p>
       <p>
-        Deep-sky distances: <CreditLinks credits={DISTANCE_CREDITS} />.
+        Deep-sky distances: <CreditLinks credits={credits} />.
       </p>
       <p className="data-label mt-1.5 text-[10px]">© {currentYear} xandrei@home Cosmic Portfolio</p>
     </div>

@@ -90,6 +90,7 @@ OpenNGC has no distances for most objects, and no open data set has good distanc
 | NGC 224 (M31, Andromeda Galaxy) | 785 kpc = 2.56 million light-years | McConnachie et al. 2005, MNRAS 356, 979, https://arxiv.org/abs/astro-ph/0410489 |
 | Mel 22 (M45, Pleiades) | 136.2 pc = 444 light-years | Melis et al. 2014, Science 345, 1029, https://arxiv.org/abs/1408.6544 |
 | NGC 7000 (North America Nebula) | 795 pc = 2,590 light-years | Kuhn, Hillenbrand, Carpenter & Avelar Menendez 2020, ApJ 899, 128, https://arxiv.org/abs/2006.08622 |
+| NGC 6523 (M8, Lagoon Nebula) | 1,325 pc = 4,320 light-years, measured for NGC 6530, the cluster in the nebula | Damiani, Prisinzano, Micela & Sciortino 2019, A&A 623, A25, https://arxiv.org/abs/1812.11402 |
 
 Each row has `lightYears` (rounded), `parsecs` (the value in the paper), `cite` (a short citation for the footer), `source` (the full citation) and `url`.
 

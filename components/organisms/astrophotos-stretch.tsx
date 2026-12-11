@@ -19,7 +19,7 @@ import {
   type ItemAnchors,
 } from "@/lib/journey/anchors";
 import { plateNumber } from "@/lib/plate-number";
-import { catalogNames, deepSkyReadout } from "@/lib/sky/readout";
+import { astrophotoReadout, catalogNames, deepSkyReadout } from "@/lib/sky/readout";
 
 interface AstrophotosStretchProps {
   section: Section<"astrophotos">;
@@ -68,7 +68,7 @@ export function AstrophotosStretch({ section, astrophotos }: AstrophotosStretchP
       astrophotos.map((astrophoto, index) => ({
         key: astrophoto.slug,
         number: String(index + 1).padStart(2, "0"),
-        title: astrophoto.target.commonName ?? astrophoto.target.label,
+        title: astrophoto.name,
         meta: astrophoto.target.label,
       })),
     [astrophotos],
@@ -98,9 +98,8 @@ export function AstrophotosStretch({ section, astrophotos }: AstrophotosStretchP
                 <li key={astrophoto.slug}>
                   <AstrophotoCard
                     figure={astrophotoFigure(index, astrophoto)}
-                    label={astrophoto.target.label}
-                    commonName={astrophoto.target.commonName}
-                    readout={deepSkyReadout(astrophoto.target)}
+                    name={astrophoto.name}
+                    readout={astrophotoReadout(astrophoto)}
                     image={astrophoto.image}
                     date={astrophoto.date}
                     onOpen={() => setOpen(astrophoto)}
@@ -181,8 +180,8 @@ function AstrophotoHold({ astrophoto, index, anchors, isMobile, onOpen }: Astrop
   const titleId = `astrophoto-title-${astrophoto.slug}`;
   const { target } = astrophoto;
   const figure = astrophotoFigure(index, astrophoto);
-  const name = target.commonName ?? target.label;
-  const readout = deepSkyReadout({ label: name, distance: target.distance });
+  const { name, bodyName } = astrophoto;
+  const readout = deepSkyReadout({ label: bodyName, distance: target.distance });
   const details = [astrophoto.date, astrophoto.location, astrophoto.equipment, astrophoto.exposure].filter(
     (detail): detail is string => detail !== undefined,
   );

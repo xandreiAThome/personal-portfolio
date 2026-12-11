@@ -195,6 +195,8 @@ My **first** nebula.
         equipment: "80 mm refractor, ZWO ASI533MC, EQ6-R",
         exposure: "120 × 30 s",
         draft: false,
+        name: "Great Orion Nebula",
+        bodyName: "Great Orion Nebula",
         target: expect.objectContaining({
           name: "NGC 1976",
           ra: expect.closeTo(83.8187, 3),
@@ -203,6 +205,73 @@ My **first** nebula.
         body: "<p>My <strong>first</strong> nebula.</p>",
       },
     ]);
+  });
+
+  it("names an Astrophoto by its `title`, or else by its object's common name, or else by its catalog name", async () => {
+    await writeContent(
+      "astrophotos/core.md",
+      "---\ntitle: Galactic Core\nobject: M8\nimage: /astrophotos/core.jpg\norder: 1\n---\n",
+    );
+    await writeContent(
+      "astrophotos/pleiades.md",
+      "---\nobject: M45\nimage: /astrophotos/pleiades.jpg\norder: 2\n---\n",
+    );
+    await writeContent(
+      "astrophotos/ngc.md",
+      "---\nobject: NGC 6531\nimage: /astrophotos/ngc.jpg\norder: 3\n---\n",
+    );
+
+    const astrophotos = await loadAstrophotos(root, { includeDrafts: false });
+
+    expect(astrophotos.map(({ name }) => name)).toEqual(["Galactic Core", "Pleiades", "M21"]);
+    expect(astrophotos.map(({ bodyName }) => bodyName)).toEqual(["Lagoon Nebula", "Pleiades", "M21"]);
+    expect(astrophotos[0].target.commonName).toBe("Lagoon Nebula");
+  });
+
+  it("uses the photo's own `distance` in place of the object's distance", async () => {
+    await writeContent(
+      "astrophotos/core.md",
+      `---
+title: Galactic Core
+object: M8
+image: /astrophotos/core.jpg
+order: 1
+distance:
+  label: Sgr A*
+  lightYears: 26700
+  parsecs: 8178
+  cite: GRAVITY Collaboration 2019
+  source: GRAVITY Collaboration 2019, A&A 625, L10
+  url: https://arxiv.org/abs/1904.05721
+---
+`,
+    );
+
+    const [core] = await loadAstrophotos(root, { includeDrafts: false });
+
+    expect(core.distance?.label).toBe("Sgr A*");
+    expect(core.name).toBe("Galactic Core");
+    expect(core.bodyName).toBe("Sgr A*");
+    expect(core.target).toMatchObject({
+      name: "NGC 6523",
+      distance: {
+        lightYears: 26700,
+        parsecs: 8178,
+        cite: "GRAVITY Collaboration 2019",
+        url: "https://arxiv.org/abs/1904.05721",
+      },
+    });
+  });
+
+  it("fails on a `distance` without its citation", async () => {
+    await writeContent(
+      "astrophotos/core.md",
+      "---\nobject: M8\nimage: /astrophotos/core.jpg\norder: 1\ndistance:\n  label: Sgr A*\n  lightYears: 26700\n---\n",
+    );
+
+    const error = await loadAstrophotos(root, { includeDrafts: false }).catch((e: unknown) => e);
+
+    expect((error as Error).message).toContain("distance");
   });
 
   it("fails on an `object` that is not in the catalog, naming the file and the object", async () => {
@@ -431,15 +500,17 @@ describe("the site's content directory", () => {
     ]);
   });
 
-  it("has valid Astrophoto files: three placeholders, all drafts", async () => {
+  it("has valid Astrophoto files: three published photos", async () => {
     const all = await loadAstrophotos(undefined, { includeDrafts: true });
     const published = await loadAstrophotos(undefined, { includeDrafts: false });
 
-    expect(all.map((a) => [a.object, a.draft])).toEqual([
-      ["M42", true],
-      ["M31", true],
-      ["M45", true],
+    expect(all.map((a) => [a.name, a.object, a.draft])).toEqual([
+      ["Galactic Core", "M8", false],
+      ["Orion Constellation", "M42", false],
+      ["Venus and Pleiades", "M45", false],
     ]);
-    expect(published).toEqual([]);
+    expect(published).toEqual(all);
+    expect(all.map((a) => a.target.distance?.lightYears)).toEqual([26700, 1350, 444]);
+    expect(all.map((a) => a.bodyName)).toEqual(["Sgr A*", "Great Orion Nebula", "Pleiades"]);
   });
 });

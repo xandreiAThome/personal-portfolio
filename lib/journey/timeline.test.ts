@@ -136,14 +136,13 @@ describe("Astrophotos visibility on timeline", () => {
   it("includes the Astrophotos Intro Hold when astrophotos are present", async () => {
     const astrophotos = await loadAstrophotos(undefined, { includeDrafts: true });
     const timeline = buildTimeline({ projectCount: 7, astrophotoCount: astrophotos.length });
-    expect(astrophotos.map((a) => a.object)).toEqual(["M42", "M31", "M45"]);
+    expect(astrophotos.map((a) => a.object)).toEqual(["M8", "M42", "M45"]);
     expect(timeline.holdOf("astrophotos")).toMatchObject({ id: "hold-astrophotos", start: 13.0, end: 14.0 });
     expect(timeline.flightBetween("projects", "astrophotos")).toMatchObject({ start: 10.5, end: 13.0 });
   });
 
-  it("has no Astrophotos Hold and no Astrophotos Flight in production when every Astrophoto is a draft", async () => {
-    const published = await loadAstrophotos(undefined, { includeDrafts: false });
-    const timeline = buildTimeline({ projectCount: 7, astrophotoCount: published.length });
+  it("has no Astrophotos Hold and no Astrophotos Flight when no Astrophoto is published", () => {
+    const timeline = buildTimeline({ projectCount: 7, astrophotoCount: 0 });
 
     expect(timeline.holdOf("astrophotos")).toBeUndefined();
     expect(
