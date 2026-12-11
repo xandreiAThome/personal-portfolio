@@ -10,6 +10,7 @@ import {
   objectCssMatrix,
   PLATE_TRANSFORM_ORIGIN,
   plateBasis,
+  plateFitScale,
   plateWorldScale,
 } from "./plate";
 
@@ -17,6 +18,19 @@ describe("plateWorldScale", () => {
   it("maps 1 CSS pixel to exact world size at the Plate's Hold distance", () => {
     const worldPerPx = plateWorldScale(100, 60, 900);
     expect(worldPerPx * 900).toBeCloseTo(2 * 100 * Math.tan(Math.PI / 6), 5);
+  });
+});
+
+describe("plateFitScale", () => {
+  it("keeps a Plate at full size on a screen at least `fitHeight` tall, or without a `fitHeight`", () => {
+    expect(plateFitScale(900, 760)).toBe(1);
+    expect(plateFitScale(760, 760)).toBe(1);
+    expect(plateFitScale(600)).toBe(1);
+  });
+
+  it("shrinks a Plate with the screen height below `fitHeight`", () => {
+    expect(plateFitScale(684, 760)).toBeCloseTo(0.9, 5);
+    expect(plateFitScale(380, 760)).toBeCloseTo(0.5, 5);
   });
 });
 

@@ -25,6 +25,7 @@ import {
   PLATE_TRANSFORM_ORIGIN,
   plateBasis,
   type PlateAlign,
+  plateFitScale,
   plateWorldScale,
 } from "@/lib/journey/plate";
 import { cn } from "@/lib/utils";
@@ -45,6 +46,8 @@ export interface PlateProjection {
   holdDistance: number;
   /** Which point of the Plate sits on the anchor. Default `center`. */
   align?: PlateAlign;
+  /** On a screen shorter than this many CSS pixels, the Plate shrinks with the screen (see `plateFitScale`). */
+  fitHeight?: number;
 }
 
 /** Descriptor for one 3D HTML Plate projected into the scene. */
@@ -213,6 +216,7 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
           entry.screenRect = null;
           const { opacity, faceWeight } = descriptor.getState();
           const align = descriptor.align ?? "center";
+          const fit = plateFitScale(size.height, descriptor.fitHeight);
           const inFront = isInFrontOfCamera(
             descriptor.anchor,
             camPos,
@@ -235,7 +239,7 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
             const target = canvasPixels(projected.set(...descriptor.anchor).project(camera), size);
             stage.style.perspective = "none";
             cameraLayer.style.transform = "none";
-            const scale = descriptor.holdDistance / depth;
+            const scale = (descriptor.holdDistance / depth) * fit;
             box.style.transform = `translate(${target.x.toFixed(2)}px, ${target.y.toFixed(2)}px) ${PLATE_ALIGN_TRANSLATE[align]} scale(${scale.toFixed(4)})`;
             if (isObstacle) {
               entry.screenRect = anchoredRect(target, entry.size.width, entry.size.height, scale, align);
@@ -251,7 +255,7 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
           plateBasis(descriptor.restQuaternion, camera.quaternion, faceWeight, quat);
           posVec.set(...descriptor.anchor);
           worldMatrix.compose(posVec, quat, oneScale);
-          const worldPerPx = plateWorldScale(descriptor.holdDistance, camera.fov, size.height);
+          const worldPerPx = plateWorldScale(descriptor.holdDistance, camera.fov, size.height) * fit;
 
           box.style.transform = objectCssMatrix(worldMatrix, worldPerPx, align);
           if (isObstacle) {
@@ -331,6 +335,8 @@ export interface PlateProps {
   isIntroPlate?: boolean;
   /** Which point of the Plate sits on its anchor: its center (default), or the middle of its top edge. */
   align?: PlateAlign;
+  /** On a screen shorter than this many CSS pixels, the Plate shrinks with the screen. */
+  fitHeight?: number;
   /** True for the Hero Plate: the Arrival hides it during the descent (see `globals.css`). */
   arrivalChrome?: boolean;
   /**
@@ -357,6 +363,7 @@ export function Plate({
   inert = false,
   isIntroPlate = false,
   align = "center",
+  fitHeight,
   arrivalChrome = false,
   interactive = false,
   className,
@@ -396,10 +403,11 @@ export function Plate({
         restQuaternion,
         holdDistance,
         align,
+        fitHeight,
         getState: () => latestState.current(),
       },
     );
-  }, [stage, id, anchor, restQuaternion, holdDistance, align]);
+  }, [stage, id, anchor, restQuaternion, holdDistance, align, fitHeight]);
 
   return (
     <div

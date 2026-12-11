@@ -8,7 +8,7 @@ import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
 import { entryId } from "@/lib/journey/step-scroll";
 import { Plate } from "@/components/organisms/scene/plate-stage";
 import { CaptionLeaderLine, usePhoneCaption } from "@/components/organisms/phone-caption";
-import type { ItemAnchors } from "@/lib/journey/anchors";
+import { ITEM_PLATE_FIT_HEIGHT, type ItemAnchors } from "@/lib/journey/anchors";
 import { entryPlateState, sampleEntryView } from "@/lib/journey/entry-view";
 import type { ItemWaypointId } from "@/lib/journey/timeline";
 
@@ -92,6 +92,8 @@ export function EntryPlate({
           }
           backing="framed"
           interactive
+          align="top"
+          fitHeight={ITEM_PLATE_FIT_HEIGHT}
           stop={entryId(waypoint, index)}
           className={plateClassName}
           getState={() => latestState.current()}

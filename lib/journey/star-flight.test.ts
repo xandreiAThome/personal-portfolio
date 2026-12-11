@@ -134,7 +134,9 @@ describe("projectsIntroAnchors and projectContentLayout", () => {
 
     expect(plate.x).toBeGreaterThan(250);
     expect(plate.x).toBeLessThan(sunSeen.x - 300);
-    expect(heading.y).toBeLessThan(plate.y - 200);
+    // The anchor is the Plate's top edge: just under the heading, in the top third of the screen.
+    expect(heading.y).toBeLessThan(plate.y - 40);
+    expect(plate.y).toBeLessThan(300);
     expect(heading.y).toBeGreaterThan(80);
   });
 
@@ -150,7 +152,9 @@ describe("projectsIntroAnchors and projectContentLayout", () => {
 
       expect(plate.x).toBeGreaterThan(300);
       expect(plate.x).toBeLessThan(starSeen.x - 400);
-      expect(heading.y).toBeLessThan(plate.y - 200);
+      // The anchor is the Plate's top edge: just under the title, in the top third of the screen.
+      expect(heading.y).toBeLessThan(plate.y - 40);
+      expect(plate.y).toBeLessThan(300);
       expect(heading.y).toBeGreaterThan(120);
       expect(Math.abs(heading.x - plate.x)).toBeLessThan(5);
       expect(plateHoldDistance).toBeGreaterThan(0);

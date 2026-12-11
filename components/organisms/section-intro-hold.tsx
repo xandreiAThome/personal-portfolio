@@ -9,7 +9,7 @@ import { useJourney } from "@/components/organisms/journey-provider";
 import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
 import { Plate } from "@/components/organisms/scene/plate-stage";
 import { CaptionLeaderLine, usePhoneCaption } from "@/components/organisms/phone-caption";
-import type { ItemAnchors } from "@/lib/journey/anchors";
+import { ITEM_PLATE_FIT_HEIGHT, type ItemAnchors } from "@/lib/journey/anchors";
 import { introPlateState, sampleEntryView } from "@/lib/journey/entry-view";
 import { sampleTimeline, type ItemWaypointId } from "@/lib/journey/timeline";
 import { cn } from "@/lib/utils";
@@ -209,6 +209,8 @@ export function SectionIntroHold({
               : null
           }
           backing="framed"
+          align="top"
+          fitHeight={ITEM_PLATE_FIT_HEIGHT}
           isIntroPlate
           stop={waypoint}
           className="w-[400px] text-left"

@@ -247,12 +247,12 @@ function ProjectHold({ project, index, total, anchors, isMobile, onOpen }: Proje
       isMobile={isMobile}
       plateClassName="w-[360px] bg-background/75 p-0 text-left"
       plate={
-        <a {...link} className="group block px-6 py-5">
+        <a {...link} className="group block px-6 py-4">
           <FrameLabel className="bg-background/90 text-[10px]">
             {plate} / {String(total).padStart(2, "0")}
           </FrameLabel>
           <p className="data-label mb-3 text-[10px] text-accent">{starText}</p>
-          <div className="relative mb-4 h-44 overflow-hidden bg-muted">
+          <div className="relative mb-4 h-40 overflow-hidden bg-muted">
             <Image
               src={project.image}
               alt=""
@@ -272,7 +272,7 @@ function ProjectHold({ project, index, total, anchors, isMobile, onOpen }: Proje
               <Tag key={tag} label={tag} className="text-[10px]" />
             ))}
           </div>
-          <ActionCue label={OPEN_PROJECT_LABEL} icon={ArrowRight} className="mt-5" />
+          <ActionCue label={OPEN_PROJECT_LABEL} icon={ArrowRight} className="mt-4" />
         </a>
       }
       caption={

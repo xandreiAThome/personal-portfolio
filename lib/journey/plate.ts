@@ -41,6 +41,17 @@ export function plateWorldScale(distance: number, fovDeg: number, viewportHeight
   return visibleWorldHeight / Math.max(viewportHeight, 1);
 }
 
+/**
+ * How much a Plate shrinks on a screen shorter than `fitHeight` CSS pixels:
+ * `viewportHeight / fitHeight` there, and `1` (no change) on a taller screen
+ * or without a `fitHeight`. The 3D scene shrinks with the screen height, so a
+ * Plate that shrinks with it keeps its place next to its 3D heading.
+ */
+export function plateFitScale(viewportHeight: number, fitHeight?: number): number {
+  if (fitHeight === undefined || viewportHeight >= fitHeight) return 1;
+  return Math.max(viewportHeight, 1) / fitHeight;
+}
+
 /** True when `point` lies at least `minDistance` ahead of the camera along `cameraForward`. */
 export function isInFrontOfCamera(
   point: Vec3,

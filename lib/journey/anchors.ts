@@ -173,6 +173,7 @@ export interface ItemAnchors {
   /** Cap height of the 3D heading in scene units, on a wide screen and on a phone. */
   headingDesktopSize: number;
   headingMobileSize: number;
+  /** The middle of the Plate's top edge on a wide screen: the Plate hangs down from it (`align: "top"`). */
   plateAnchor: Vec3;
   plateRestQuaternion: Quaternion;
   plateHoldDistance: number;
@@ -180,10 +181,19 @@ export interface ItemAnchors {
   mobileLeaderAnchor: Vec3;
 }
 
+/**
+ * The screen height in CSS pixels below which a Section Intro, Project or
+ * Astrophoto Plate shrinks with the screen, so it fits under its 3D heading.
+ */
+export const ITEM_PLATE_FIT_HEIGHT = 800;
+
 /** Where content sits at its Hold, as tangent offsets (x right, y up) per unit of depth. */
 interface ItemPlacement {
-  /** The Plate's center on a wide screen, or right over the star or object. */
-  plate: { x: number; y: number } | "over-object";
+  /**
+   * The middle of the Plate's top edge on a wide screen, just under the 3D
+   * heading. The Plate hangs down from it, so a taller Plate never covers the heading.
+   */
+  plate: { x: number; y: number };
   /** The 3D heading on a wide screen and on a phone. */
   heading: { wide: { x: number; y: number }; narrow: { x: number; y: number } };
   /** The 3D heading's cap height, per unit of depth, on a wide screen and on a phone. */
@@ -196,7 +206,7 @@ interface ItemPlacement {
  */
 function itemAnchors(wide: HoldFrame, narrow: HoldFrame, placement: ItemPlacement): ItemAnchors {
   const { plate } = placement;
-  const plateAnchor = plate === "over-object" ? wide.object : pointInFrame(wide, plate.x, plate.y);
+  const plateAnchor = pointInFrame(wide, plate.x, plate.y);
   // Resting orientation turned away from the camera, so the Plate turns to face the visitor on arrival.
   const restTarget = add(wide.position, scale(wide.right, wide.depth * 0.55));
   return {
@@ -213,21 +223,24 @@ function itemAnchors(wide: HoldFrame, narrow: HoldFrame, placement: ItemPlacemen
 
 /** A Section Intro Plate sits left of the regional sky overview on desktop, with its 3D heading above. */
 const SECTION_INTRO_PLACEMENT: ItemPlacement = {
-  plate: { x: -0.44, y: -0.05 },
+  plate: { x: -0.44, y: 0.26 },
   heading: { wide: { x: -0.44, y: 0.34 }, narrow: { x: 0, y: 0.31 } },
   headingSize: { wide: 0.062, narrow: 0.048 },
 };
 
 /** A Project's Plate sits left of its star on a wide screen, with the 3D title above it. */
 const PROJECT_PLACEMENT: ItemPlacement = {
-  plate: { x: -0.4, y: -0.06 },
+  plate: { x: -0.4, y: 0.225 },
   heading: { wide: { x: -0.4, y: 0.3 }, narrow: { x: 0, y: 0.3 } },
   headingSize: { wide: 0.06, narrow: 0.045 },
 };
 
-/** An Astrophoto's framed Plate hangs over its glowing object, with the 3D object name above it. */
+/**
+ * An Astrophoto's framed Plate hangs over its glowing object (which sits on the
+ * screen's vertical center line), with the 3D object name above it.
+ */
 const ASTROPHOTO_PLACEMENT: ItemPlacement = {
-  plate: "over-object",
+  plate: { x: 0, y: 0.23 },
   heading: { wide: { x: 0, y: 0.3 }, narrow: { x: 0, y: 0.32 } },
   headingSize: { wide: 0.055, narrow: 0.042 },
 };

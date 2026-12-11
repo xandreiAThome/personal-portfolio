@@ -205,7 +205,9 @@ describe("astrophotosIntroAnchors and astrophotoContentLayout", () => {
     expect(plate.inFront).toBe(true);
     expect(plate.x).toBeGreaterThan(250);
     expect(plate.x).toBeLessThan(650);
-    expect(heading.y).toBeLessThan(plate.y - 200);
+    // The anchor is the Plate's top edge: just under the heading, in the top third of the screen.
+    expect(heading.y).toBeLessThan(plate.y - 40);
+    expect(plate.y).toBeLessThan(300);
   });
 
   it("hangs each Astrophoto Plate over its object and the 3D name above it", () => {
@@ -219,9 +221,10 @@ describe("astrophotosIntroAnchors and astrophotoContentLayout", () => {
       const objectSeen = onScreen(object, pose, 1440, 900);
       const heading = onScreen(headingDesktopPosition, pose, 1440, 900);
 
+      // The Plate hangs from its top edge, centered over the object and covering it.
       expect(Math.abs(plate.x - objectSeen.x)).toBeLessThan(2);
-      expect(Math.abs(plate.y - objectSeen.y)).toBeLessThan(2);
-      expect(heading.y).toBeLessThan(plate.y - 220);
+      expect(plate.y).toBeLessThan(objectSeen.y - 150);
+      expect(heading.y).toBeLessThan(plate.y - 40);
       expect(heading.y).toBeGreaterThan(60);
       expect(Math.abs(heading.x - plate.x)).toBeLessThan(5);
       expect(plateHoldDistance).toBeCloseTo(length(sub(object, pose.position)), 0);
