@@ -24,6 +24,10 @@ const SKY_CREDITS = [
     label: "Earth maps: NASA Earth Observatory (Blue Marble, Black Marble)",
     href: "https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/",
   },
+  {
+    label: "Jupiter map: NASA/JPL/Space Science Institute (Cassini, PIA07782)",
+    href: "https://photojournal.jpl.nasa.gov/catalog/PIA07782",
+  },
 ];
 
 /** A paper of a deep-sky distance. */
