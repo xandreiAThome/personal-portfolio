@@ -60,7 +60,7 @@ Each file in `projects/` is one Project. The file name, without `.md`, is the Pr
 
 If a Project has no `star`, the site gives it one: the Projects without a `star` get the nearest free stars, in `order`. So the first Project usually sits at Proxima Centauri, 4.2 light-years away.
 
-The body is the full description of the Project. It shows in the Project panel, which opens when a visitor clicks the card. The panel has its own link, `#project-<id>`, for example `#project-navidrome-playlist-mcp`.
+The body is the full description of the Project. It is optional. It shows under the `summary` in the Project panel, so do not repeat the `summary` in it. The panel opens when a visitor clicks the card. The panel has its own link, `#project-<id>`, for example `#project-navidrome-playlist-mcp`.
 
 ## Astrophoto files
 

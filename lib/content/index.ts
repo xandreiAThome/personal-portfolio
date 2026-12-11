@@ -36,7 +36,7 @@ export type Project = Omit<z.infer<typeof projectSchema>, "star"> & {
   slug: string;
   /** The real nearby star where the Project sits on the Journey. */
   star: NearbyStar;
-  /** The full description, rendered to HTML. */
+  /** The full description, rendered to HTML. Empty when the file has no body. */
   body: string;
 };
 

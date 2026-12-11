@@ -63,10 +63,12 @@ export function ProjectPanel({ project, onClose }: ProjectPanelProps) {
                 ))}
               </div>
 
-              <Markdown
-                html={project.body}
-                className="space-y-4 text-muted-foreground leading-relaxed"
-              />
+              {project.body && (
+                <Markdown
+                  html={project.body}
+                  className="space-y-4 text-muted-foreground leading-relaxed"
+                />
+              )}
 
               <div className="flex flex-wrap items-center gap-4 pt-2">
                 {project.link && (
@@ -76,7 +78,7 @@ export function ProjectPanel({ project, onClose }: ProjectPanelProps) {
                     rel="noopener noreferrer"
                     className="data-label inline-flex items-center gap-2 px-6 py-3 bg-foreground text-background hover:bg-foreground/80 transition-colors"
                   >
-                    Visit Project
+                    Visit project
                     <FiExternalLink aria-hidden="true" />
                     <span className="sr-only">(opens in a new tab)</span>
                   </a>
