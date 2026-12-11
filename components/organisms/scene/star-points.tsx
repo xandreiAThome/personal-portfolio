@@ -108,8 +108,8 @@ export function starPointData(points: readonly StarPoint[]): StarPointData {
 export interface Twinkle {
   /** From 0 (no twinkle) to 1 (full twinkle). */
   strength: number;
-  /** "Up" at the camera, as a unit vector, so low points twinkle more. Use `null` if there is no horizon. */
-  up: Vector3 | null;
+  /** "Up" at the camera, as a unit vector, so low points twinkle more. */
+  up: Vector3;
 }
 
 interface StarPointsProps {
@@ -155,8 +155,7 @@ export function StarPoints({ points: data, worldSized = false, renderOrder, twin
       const { strength, up } = twinkle(camera);
       uTwinkle.value = strength;
       uTime.value = clock.elapsedTime;
-      if (up) uUp.value.copy(up);
-      else uUp.value.set(0, 0, 0);
+      uUp.value.copy(up);
     } else {
       uTwinkle.value = 0;
     }

@@ -440,6 +440,41 @@ function gaussian(random: () => number) {
 }
 
 /**
+ * A point in the central bar: a Gaussian along and across the bar, rotated by
+ * `BAR_ANGLE` into the disk, with a Gaussian height scaled by `ySpread`.
+ */
+function barPoint(random: () => number, ySpread: number): [number, number, number] {
+  const along = gaussian(random) * 1250;
+  const across = gaussian(random) * 480;
+  const x = along * Math.cos(BAR_ANGLE) - across * Math.sin(BAR_ANGLE);
+  const z = along * Math.sin(BAR_ANGLE) + across * Math.cos(BAR_ANGLE);
+  return [x, gaussian(random) * ySpread, z];
+}
+
+/**
+ * A point on a spiral arm: a logarithmic spiral from `innerRadius` outward,
+ * scattered by a Gaussian spread that widens with radius, with a Gaussian
+ * height scaled by `ySpread`. Returns the arm and radius too, for coloring.
+ */
+function spiralArmPoint(
+  random: () => number,
+  {
+    innerRadius,
+    radiusExponent,
+    spreadBase,
+    ySpread,
+  }: { innerRadius: number; radiusExponent: number; spreadBase: number; ySpread: number },
+): { arm: (typeof ARMS)[number]; radius: number; point: [number, number, number] } {
+  const arm = ARMS[random() < 0.67 ? Math.floor(random() * 2) : 2 + Math.floor(random() * 2)];
+  const r = innerRadius + Math.pow(random(), radiusExponent) * (DISK_RADIUS - innerRadius);
+  const angle = arm.phase - Math.log(r / innerRadius) / Math.tan(PITCH);
+  const spread = spreadBase + r * 0.05;
+  const x = r * Math.cos(angle) + gaussian(random) * spread;
+  const z = r * Math.sin(angle) + gaussian(random) * spread;
+  return { arm, radius: r, point: [x, gaussian(random) * ySpread, z] };
+}
+
+/**
  * Crisp 3D stars layered through the galactic bulge, spiral arms, disk, and
  * halo. Screen size is clamped so nearby stars stay jewel-like points during
  * inside-the-disk Astrophotos views instead of blowing up into wide discs.
@@ -460,23 +495,19 @@ function galaxyStarPoints(share: number) {
 
     if (kind < 0.10) {
       // Sparse 3D bulge and bar stars so they add sparkle without whitewashing the bar map.
-      const along = gaussian(random) * 1250;
-      const across = gaussian(random) * 480;
-      x = along * Math.cos(BAR_ANGLE) - across * Math.sin(BAR_ANGLE);
-      z = along * Math.sin(BAR_ANGLE) + across * Math.cos(BAR_ANGLE);
-      y = gaussian(random) * 340;
+      [x, y, z] = barPoint(random, 340);
       const bright = random() < 0.14 ? 1.8 : 1;
       color = [0.075 * bright, 0.055 * bright, 0.032 * bright];
       size = 11 + random() * 14;
     } else if (kind < 0.72) {
       // Spiral-arm stars, young blue OB clusters, and pink H-II knots.
-      const arm = ARMS[random() < 0.67 ? Math.floor(random() * 2) : 2 + Math.floor(random() * 2)];
-      const r = 1000 + Math.pow(random(), 0.82) * (DISK_RADIUS - 1000);
-      const angle = arm.phase - Math.log(r / 1000) / Math.tan(PITCH);
-      const spread = 75 + r * 0.05;
-      x = r * Math.cos(angle) + gaussian(random) * spread;
-      z = r * Math.sin(angle) + gaussian(random) * spread;
-      y = gaussian(random) * 85;
+      const { arm, radius: r, point } = spiralArmPoint(random, {
+        innerRadius: 1000,
+        radiusExponent: 0.82,
+        spreadBase: 75,
+        ySpread: 85,
+      });
+      [x, y, z] = point;
       const pink = random() < 0.055;
       const bright = random() < 0.1 ? 2.2 : 1;
       const fade = arm.weight * (1 - (0.45 * r) / DISK_RADIUS);
@@ -535,22 +566,18 @@ function galaxyNebulaPoints(share: number) {
 
     if (kind < 0.34) {
       // Warm golden-amber clouds of the galactic core and bar.
-      const along = gaussian(random) * 1250;
-      const across = gaussian(random) * 480;
-      x = along * Math.cos(BAR_ANGLE) - across * Math.sin(BAR_ANGLE);
-      z = along * Math.sin(BAR_ANGLE) + across * Math.cos(BAR_ANGLE);
-      y = gaussian(random) * 170;
+      [x, y, z] = barPoint(random, 170);
       color = [0.015, 0.010, 0.0055];
       size = 260 + random() * 260;
     } else if (kind < 0.88) {
       // Luminous blue-violet spiral-arm star clouds and soft rose H-II regions.
-      const arm = ARMS[random() < 0.67 ? Math.floor(random() * 2) : 2 + Math.floor(random() * 2)];
-      const r = 950 + Math.pow(random(), 0.8) * (DISK_RADIUS - 950);
-      const angle = arm.phase - Math.log(r / 950) / Math.tan(PITCH);
-      const spread = 100 + r * 0.05;
-      x = r * Math.cos(angle) + gaussian(random) * spread;
-      z = r * Math.sin(angle) + gaussian(random) * spread;
-      y = gaussian(random) * 60;
+      const { arm, radius: r, point } = spiralArmPoint(random, {
+        innerRadius: 950,
+        radiusExponent: 0.8,
+        spreadBase: 100,
+        ySpread: 60,
+      });
+      [x, y, z] = point;
       const pink = random() < 0.14;
       const fade = arm.weight * (1 - (0.4 * r) / DISK_RADIUS);
       color = pink
