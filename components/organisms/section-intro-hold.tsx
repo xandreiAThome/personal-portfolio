@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { FrameCorners } from "@/components/atoms/frame";
 import { Markdown } from "@/components/atoms/markdown";
 import { useJourney } from "@/components/organisms/journey-provider";
+import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
 import { Plate, usePlateStage } from "@/components/organisms/scene/plate-stage";
 import type { ItemAnchors } from "@/lib/journey/anchors";
 import { introPlateState, sampleInspect } from "@/lib/journey/entry-inspect";
@@ -62,7 +63,8 @@ export function SectionIntroHold({
   const captionRef = useRef<HTMLDivElement>(null);
   const lineRef = useRef<SVGLineElement>(null);
   const dotRef = useRef<SVGCircleElement>(null);
-  const isIntroActive = sceneMode === "live" && sceneReady && activeStop === waypoint;
+  const isLive = sceneMode === "live" && sceneReady;
+  const isIntroActive = isLive && activeStop === waypoint;
 
   const getState = () => {
     if (sceneMode !== "live") {
@@ -223,8 +225,9 @@ export function SectionIntroHold({
           }
           backing="framed"
           isIntroPlate
-          ariaHidden={!isIntroActive}
-          inert={!isIntroActive}
+          stop={waypoint}
+          ariaHidden={!isLive}
+          inert={!isLive}
           className="w-[400px] text-left"
           getState={() => latestState.current()}
         >
@@ -235,8 +238,9 @@ export function SectionIntroHold({
           ref={captionRef}
           data-lenis-prevent
           data-intro-plate="true"
-          aria-hidden={!isIntroActive || undefined}
-          inert={!isIntroActive || undefined}
+          {...{ [JOURNEY_STOP_ATTRIBUTE]: waypoint }}
+          aria-hidden={!isLive || undefined}
+          inert={!isLive || undefined}
           className="pointer-events-none fixed inset-x-3 bottom-3 z-30 max-h-[42dvh] overflow-y-auto border border-hairline bg-background/75 px-3.5 py-3 opacity-0 backdrop-blur-[2px]"
         >
           <FrameCorners />

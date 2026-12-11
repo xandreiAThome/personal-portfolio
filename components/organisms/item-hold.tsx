@@ -4,6 +4,8 @@ import type React from "react";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { FrameCorners } from "@/components/atoms/frame";
 import { useJourney } from "@/components/organisms/journey-provider";
+import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
+import { itemHoldId } from "@/lib/journey/step-scroll";
 import { Plate, usePlateStage } from "@/components/organisms/scene/plate-stage";
 import type { ItemAnchors } from "@/lib/journey/anchors";
 import { entryPlateState, sampleInspect } from "@/lib/journey/entry-inspect";
@@ -50,16 +52,13 @@ export function ItemHold({
   plate,
   caption,
 }: ItemHoldProps) {
-  const { inspectRef, inspectedEntry, sceneMode, sceneReady } = useJourney();
+  const { inspectRef, sceneMode, sceneReady } = useJourney();
   const stage = usePlateStage();
   const captionRef = useRef<HTMLDivElement>(null);
   const lineRef = useRef<SVGLineElement>(null);
   const dotRef = useRef<SVGCircleElement>(null);
-  const isEntryActive =
-    sceneMode === "live" &&
-    sceneReady &&
-    inspectedEntry?.section === waypoint &&
-    inspectedEntry.index === index;
+  // Every entry stays in the reading and Tab order: focus on one flies the camera to it.
+  const isLive = sceneMode === "live" && sceneReady;
 
   const getState = () => {
     if (sceneMode !== "live") return { opacity: 0, faceWeight: 0 };
@@ -120,8 +119,9 @@ export function ItemHold({
               : null
           }
           backing="framed"
-          ariaHidden={!isEntryActive}
-          inert={!isEntryActive}
+          stop={itemHoldId(waypoint, index)}
+          ariaHidden={!isLive}
+          inert={!isLive}
           className={plateClassName}
           getState={() => latestState.current()}
         >
@@ -131,8 +131,9 @@ export function ItemHold({
         <div
           ref={captionRef}
           data-lenis-prevent
-          aria-hidden={!isEntryActive || undefined}
-          inert={!isEntryActive || undefined}
+          {...{ [JOURNEY_STOP_ATTRIBUTE]: itemHoldId(waypoint, index) }}
+          aria-hidden={!isLive || undefined}
+          inert={!isLive || undefined}
           className="pointer-events-none fixed inset-x-3 bottom-[60px] z-30 max-h-[36dvh] overflow-y-auto border border-hairline bg-background/75 px-3.5 py-3 opacity-0 backdrop-blur-[2px]"
         >
           <FrameCorners />

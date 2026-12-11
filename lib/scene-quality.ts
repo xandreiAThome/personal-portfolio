@@ -5,14 +5,20 @@ export interface QualitySettings {
   bloom: boolean;
   /** The most device pixels the canvas draws for each CSS pixel. */
   maxPixelRatio: number;
+  /** True when Plates face the screen with no 3D tilt. */
+  flatPlates: boolean;
 }
 
 /** The quality levels, best first. On a low frame rate the scene steps down one level. */
 const LEVELS: readonly QualitySettings[] = [
-  { particleShare: 1, bloom: true, maxPixelRatio: 2 },
-  { particleShare: 0.5, bloom: true, maxPixelRatio: 1.5 },
-  { particleShare: 0.5, bloom: false, maxPixelRatio: 1 },
+  { particleShare: 1, bloom: true, maxPixelRatio: 2, flatPlates: false },
+  { particleShare: 0.5, bloom: true, maxPixelRatio: 1.5, flatPlates: false },
+  { particleShare: 0.5, bloom: false, maxPixelRatio: 1, flatPlates: false },
+  { particleShare: 0.5, bloom: false, maxPixelRatio: 1, flatPlates: true },
 ];
+
+/** The level that phones start at: fewer particles and no bloom, but tilted Plates. */
+const NO_BLOOM_LEVEL = 2;
 
 export interface Quality {
   /** An index in `LEVELS`. */
@@ -33,7 +39,7 @@ export type FrameRateEvent = "decline" | "incline" | "settle";
 
 /**
  * The quality after a frame rate change. A low frame rate first lowers the
- * particle count, then turns off the bloom. When the frame rate keeps
+ * particle count, then turns off the bloom, then flattens the Plates. When the frame rate keeps
  * flipping, the quality settles at the lowest level it reached, so the scene
  * does not keep changing.
  */
@@ -59,11 +65,24 @@ export interface Device {
 
 /**
  * The quality to start with, before the performance monitor has measured the
- * frame rate. Phones and computers with few cores start at the lowest level:
- * fewer particles and no bloom. The monitor can step them up.
+ * frame rate. Phones and computers with few cores start with fewer particles
+ * and no bloom, but with tilted Plates: only a measured low frame rate
+ * flattens the Plates. The monitor can step them up or down.
  */
 export function startingQuality({ cores, touchScreen }: Device): Quality {
   if (!touchScreen && cores > 4) return FULL_QUALITY;
-  const lowest = LEVELS.length - 1;
-  return { level: lowest, lowest, settled: false };
+  return { level: NO_BLOOM_LEVEL, lowest: NO_BLOOM_LEVEL, settled: false };
+}
+
+/**
+ * The quality step that the `quality` URL parameter pins, such as `?quality=3`
+ * for flat Plates, for screenshots and for testing on a slow device. The step
+ * is settled, so the performance monitor does not change it. `null` when the
+ * parameter is missing or is not a step.
+ */
+export function pinnedQuality(param: string | null): Quality | null {
+  if (param === null || !/^\d+$/.test(param)) return null;
+  const level = Number(param);
+  if (level >= LEVELS.length) return null;
+  return { level, lowest: level, settled: true };
 }

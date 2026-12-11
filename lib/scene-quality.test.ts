@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FULL_QUALITY, nextQuality, qualitySettings, startingQuality } from "./scene-quality";
+import { FULL_QUALITY, nextQuality, pinnedQuality, qualitySettings, startingQuality } from "./scene-quality";
 
 describe("scene quality", () => {
   it("draws every particle with bloom at full quality", () => {
@@ -18,6 +18,19 @@ describe("scene quality", () => {
     const settings = qualitySettings(quality);
     expect(settings.particleShare).toBeLessThan(1);
     expect(settings.bloom).toBe(false);
+  });
+
+  it("steps down in order on a low frame rate: fewer particles, then no bloom, then flat Plates", () => {
+    const steps = [FULL_QUALITY];
+    for (let i = 0; i < 3; i++) steps.push(nextQuality(steps[i], "decline"));
+    expect(steps.map(qualitySettings).map(({ particleShare, bloom, flatPlates }) => ({ particleShare, bloom, flatPlates }))).toEqual([
+      { particleShare: 1, bloom: true, flatPlates: false },
+      { particleShare: 0.5, bloom: true, flatPlates: false },
+      { particleShare: 0.5, bloom: false, flatPlates: false },
+      { particleShare: 0.5, bloom: false, flatPlates: true },
+    ]);
+    // Flat Plates is the last step.
+    expect(nextQuality(steps[3], "decline")).toMatchObject({ level: steps[3].level });
   });
 
   it("draws fewer pixels on a sharp screen as the quality goes down", () => {
@@ -56,7 +69,20 @@ describe("scene quality", () => {
       const start = startingQuality(device);
       expect(qualitySettings(start).particleShare).toBeLessThan(1);
       expect(qualitySettings(start).bloom).toBe(false);
+      // A phone starts with tilted Plates; only a measured low frame rate flattens them.
+      expect(qualitySettings(start).flatPlates).toBe(false);
       expect(qualitySettings(nextQuality(start, "incline")).bloom).toBe(true);
     }
+  });
+
+  it("pins a quality step from the `quality` URL parameter, so the monitor no longer changes it", () => {
+    const flat = pinnedQuality("3")!;
+    expect(qualitySettings(flat).flatPlates).toBe(true);
+    expect(nextQuality(flat, "incline")).toEqual(flat);
+    expect(pinnedQuality("0")).toEqual({ level: 0, lowest: 0, settled: true });
+  });
+
+  it("ignores a missing or unknown `quality` URL parameter", () => {
+    for (const param of [null, "", "4", "-1", "1.5", "high"]) expect(pinnedQuality(param)).toBeNull();
   });
 });

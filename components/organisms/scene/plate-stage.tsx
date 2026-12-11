@@ -21,7 +21,9 @@ import {
 import { canvasPixels } from "@/components/organisms/scene/labels";
 import { cn } from "@/lib/utils";
 import { FrameCorners } from "@/components/atoms/frame";
-import type { Vec3 } from "@/lib/sky/vector";
+import { dot, sub, type Vec3 } from "@/lib/sky/vector";
+import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
+import type { JourneyStopId } from "@/lib/journey/step-scroll";
 
 /** Geometric anchor and resting pose for projecting one Plate into the 3D scene. */
 export interface PlateProjection {
@@ -80,8 +82,16 @@ export interface PlateStageApi {
     dot: SVGCircleElement,
     descriptor: LeaderDescriptor,
   ) => () => void;
-  /** Syncs in-place CSS3D Plates and mobile leader lines from the live Three.js camera. */
-  projectFrame: (camera: PerspectiveCamera, size: { width: number; height: number }) => void;
+  /**
+   * Syncs in-place CSS3D Plates and mobile leader lines from the live Three.js
+   * camera. With `flat`, the Plates face the screen with no 3D tilt: a plain 2D
+   * move and scale at their projected anchor, the cheapest quality step.
+   */
+  projectFrame: (
+    camera: PerspectiveCamera,
+    size: { width: number; height: number },
+    flat?: boolean,
+  ) => void;
 }
 
 const PlateStageContext = createContext<PlateStageApi | null>(null);
@@ -120,7 +130,7 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
           leadersRef.current.delete(id);
         };
       },
-      projectFrame: (camera, size) => {
+      projectFrame: (camera, size, flat = false) => {
         camera.updateMatrixWorld();
         camera.getWorldDirection(camForward);
         const camPos: Vec3 = [camera.position.x, camera.position.y, camera.position.z];
@@ -152,6 +162,18 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
             continue;
           }
 
+          box.style.opacity = opacity.toFixed(3);
+          box.style.pointerEvents = opacity > 0.25 ? "auto" : "none";
+
+          if (flat) {
+            const depth = dot(sub(descriptor.anchor, camPos), camFwd);
+            const target = canvasPixels(projected.set(...descriptor.anchor).project(camera), size);
+            stage.style.perspective = "none";
+            cameraLayer.style.transform = "none";
+            box.style.transform = `translate(${target.x.toFixed(2)}px, ${target.y.toFixed(2)}px) translate(-50%,-50%) scale(${(descriptor.holdDistance / depth).toFixed(4)})`;
+            continue;
+          }
+
           stage.style.perspective = perspective;
           cameraLayer.style.width = widthPx;
           cameraLayer.style.height = heightPx;
@@ -162,8 +184,6 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
           worldMatrix.compose(posVec, quat, oneScale);
           const worldPerPx = plateWorldScale(descriptor.holdDistance, camera.fov, size.height);
 
-          box.style.opacity = opacity.toFixed(3);
-          box.style.pointerEvents = opacity > 0.25 ? "auto" : "none";
           box.style.transform = objectCssMatrix(worldMatrix, worldPerPx);
         }
 
@@ -202,11 +222,11 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
  * Updates CSS3D Plate transforms and mobile SVG leader lines every animation
  * frame from the live Three.js camera. Place inside `<Canvas>`.
  */
-export function PlateProjector() {
+export function PlateProjector({ flat = false }: { flat?: boolean }) {
   const stage = usePlateStage();
 
   useFrame(({ camera, size }) => {
-    stage?.projectFrame(camera as PerspectiveCamera, size);
+    stage?.projectFrame(camera as PerspectiveCamera, size, flat);
   });
 
   return null;
@@ -214,6 +234,8 @@ export function PlateProjector() {
 
 export interface PlateProps {
   id: string;
+  /** The Journey stop the Plate belongs to: keyboard focus on it flies the camera there. */
+  stop: JourneyStopId;
   /** 3D anchor and resting pose, or `null` before the live scene layout is ready. */
   projection: PlateProjection | null;
   /** Frame-by-frame opacity and facing weight (`0` = resting, `1` = facing visitor). */
@@ -223,7 +245,7 @@ export interface PlateProps {
    * (faint hairline-framed backing with corner ticks).
    */
   backing: "glow" | "framed";
-  /** Hides the Plate from assistive technology when another representation is active. */
+  /** Hides the Plate from assistive technology when another representation is active (the HTML Hero before the scene is ready). */
   ariaHidden?: boolean;
   /** Prevents keyboard focus when another representation is active (e.g. pre-WebGL Hero). */
   inert?: boolean;
@@ -240,6 +262,7 @@ export interface PlateProps {
  */
 export function Plate({
   id,
+  stop,
   projection,
   getState,
   backing,
@@ -290,9 +313,12 @@ export function Plate({
   return (
     <div
       ref={stageRef}
+      {...{ [JOURNEY_STOP_ATTRIBUTE]: stop }}
       aria-hidden={ariaHidden || undefined}
       inert={inert || undefined}
-      className="pointer-events-none fixed inset-0 z-20 overflow-hidden"
+      // `clip`, not `hidden`: a clipped box is no scroll container, so focus on a
+      // control in the Plate never scrolls the stage out of line with the camera.
+      className="pointer-events-none fixed inset-0 z-20 overflow-clip"
     >
       <div
         ref={cameraLayerRef}

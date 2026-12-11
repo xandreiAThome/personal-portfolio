@@ -46,11 +46,14 @@ export function showAccessibleModeOption({
 
 /**
  * The moment of the sky in the static image (`public/scene-fallback.webp`):
- * the Home Sky above Manila at 10:00 PM on 10 December 2026. To make the
- * image again, open the page with `?sky-time=` set to this time in ISO
- * format, at full quality, 1920 × 1080. Hide everything but the canvas and
- * its labels, take a screenshot, and save it as WebP. If you change this
- * time, make the image again.
+ * the Home Sky above Manila at 10:00 PM on 10 December 2026, at the Hero
+ * Hold. To make the image again, open the page with `?sky-time=` set to this
+ * time in ISO format and `&quality=0` (full quality), at 1920 × 1080. Hide
+ * everything but the canvas and its labels, and leave out the 3D Hero heading
+ * (the stacked HTML heading shows over the image), for example by making its
+ * opacity 0 in `AnchoredHeadings` while you take the screenshot. Save it as
+ * WebP, and save a 1200 × 630 crop above the horizon as `assets/og/sky.jpg`.
+ * If you change this time, make the image again.
  */
 export const FALLBACK_SKY_TIME = new Date("2026-12-10T14:00:00Z");
 

@@ -8,6 +8,7 @@ import { CreditsCaption } from "@/components/molecules/credits-caption";
 import { SectionHeading } from "@/components/molecules/section-heading";
 import { SocialLinks } from "@/components/molecules/social-links";
 import { useJourney } from "@/components/organisms/journey-provider";
+import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
 import { Plate, usePlateStage, type PlateProjection } from "@/components/organisms/scene/plate-stage";
 import { useIsMobile } from "@/lib/browser-support";
 import type { Section } from "@/lib/content";
@@ -37,10 +38,9 @@ interface ContactStretchProps {
  * widget and its ids stay unique.
  */
 export function ContactStretch({ contact }: ContactStretchProps) {
-  const { sceneMode, sceneReady, timeline, layout, frame, activeStop } = useJourney();
+  const { sceneMode, sceneReady, timeline, layout, frame } = useJourney();
   const isMobile = useIsMobile();
   const anchors = useMemo(() => (layout ? contactAnchors(layout) : null), [layout]);
-  const isContactActive = sceneMode === "live" && sceneReady && activeStop === "contact";
 
   const getState = () => {
     if (sceneMode !== "live") return { opacity: 0, faceWeight: 0 };
@@ -100,7 +100,7 @@ export function ContactStretch({ contact }: ContactStretchProps) {
         {isMobile ? (
           <ContactCaption
             contact={contact}
-            active={isContactActive}
+            active={live}
             leaderAnchor={live ? anchors.mobileLeaderAnchor : null}
             getOpacity={() => latestState.current().opacity}
           />
@@ -110,8 +110,9 @@ export function ContactStretch({ contact }: ContactStretchProps) {
               id="contact-form-plate"
               projection={projection(anchors?.form)}
               backing="framed"
-              ariaHidden={!isContactActive}
-              inert={!isContactActive}
+              stop="contact"
+              ariaHidden={!live}
+              inert={!live}
               className="w-[420px] text-left"
               getState={() => latestState.current()}
             >
@@ -123,8 +124,9 @@ export function ContactStretch({ contact }: ContactStretchProps) {
               id="contact-links-plate"
               projection={projection(anchors?.links)}
               backing="glow"
-              ariaHidden={!isContactActive}
-              inert={!isContactActive}
+              stop="contact"
+              ariaHidden={!live}
+              inert={!live}
               className="w-[420px] text-left"
               getState={() => latestState.current()}
             >
@@ -139,8 +141,9 @@ export function ContactStretch({ contact }: ContactStretchProps) {
             id="credits-plate"
             projection={projection(anchors?.credits)}
             backing="glow"
-            ariaHidden={!isContactActive}
-            inert={!isContactActive}
+            stop="contact"
+            ariaHidden={!live}
+            inert={!live}
             className="w-[520px] text-center"
             getState={() => latestState.current()}
           >
@@ -213,6 +216,7 @@ function ContactCaption({ contact, active, leaderAnchor, getOpacity }: ContactCa
       <div
         ref={captionRef}
         data-lenis-prevent
+        {...{ [JOURNEY_STOP_ATTRIBUTE]: "contact" }}
         aria-hidden={!active || undefined}
         inert={!active || undefined}
         className="pointer-events-none fixed inset-x-3 bottom-3 z-30 max-h-[44dvh] overflow-y-auto border border-hairline bg-background/80 px-3.5 py-3 opacity-0 backdrop-blur-[2px]"

@@ -85,6 +85,7 @@ import {
   stopSectionId,
 } from "@/lib/section-hash";
 import { PlateStageProvider } from "@/components/organisms/scene/plate-stage";
+import { usePlateFocusFlights } from "@/lib/journey/plate-focus";
 
 export interface EntryRef {
   readonly section: ItemWaypointId;
@@ -1245,6 +1246,13 @@ export function JourneyProvider({
   const activeStop: JourneyStopId = effectiveInspectedEntry
     ? itemHoldId(effectiveInspectedEntry.section, effectiveInspectedEntry.index)
     : verticalStop;
+
+  usePlateFocusFlights({
+    enabled: effectiveSceneReady,
+    activeStop,
+    stops: controlledStopsRef,
+    flyToStop,
+  });
 
   const entryCounts = useMemo(
     () => ({ projects: projectCount, astrophotos: astrophotoCount }),

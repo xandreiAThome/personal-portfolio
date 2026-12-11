@@ -10,6 +10,7 @@ import { HeroActions, ResumeDialog } from "@/components/molecules/hero-actions";
 import { HeroSection } from "@/components/organisms/hero-section";
 import { AboutSection } from "@/components/organisms/about-section";
 import { useJourney } from "@/components/organisms/journey-provider";
+import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
 import { Plate, usePlateStage } from "@/components/organisms/scene/plate-stage";
 import type { Section } from "@/lib/content";
 import { anchoredContentLayout } from "@/lib/journey/anchors";
@@ -254,6 +255,7 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
         {!isMobile ? (
           <Plate
             id="hero-plate"
+            stop="home"
             projection={heroProjection}
             backing="glow"
             ariaHidden={!sceneReady}
@@ -287,6 +289,7 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
         ) : (
           <div
             ref={mobileHeroBoxRef}
+            {...{ [JOURNEY_STOP_ATTRIBUTE]: "home" }}
             aria-hidden={!sceneReady || undefined}
             inert={!sceneReady || undefined}
             className="pointer-events-none fixed inset-x-3 bottom-3 z-30 border border-hairline bg-background/65 px-4 py-4 opacity-0 backdrop-blur-[2px]"
@@ -323,6 +326,7 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
         {!isMobile ? (
           <Plate
             id="about-plate"
+            stop="about"
             projection={aboutProjection}
             backing="framed"
             className="w-[380px] text-left"
@@ -356,6 +360,7 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
         ) : (
           <div
             ref={mobileAboutBoxRef}
+            {...{ [JOURNEY_STOP_ATTRIBUTE]: "about" }}
             data-lenis-prevent
             className="pointer-events-none fixed inset-x-3 bottom-3 z-30 max-h-[42dvh] overflow-y-auto border border-hairline bg-background/70 px-3.5 py-3 opacity-0 backdrop-blur-[2px]"
           >
