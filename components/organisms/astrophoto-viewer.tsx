@@ -116,7 +116,7 @@ function AstrophotoDetails({ astrophoto, className }: { astrophoto: Astrophoto; 
             <dt className="data-label pt-0.5 text-muted-foreground">
               {term}
             </dt>
-            <dd className="font-mono text-[13px] tabular-nums text-foreground">{value}</dd>
+            <dd className="text-[13px] tabular-nums text-foreground">{value}</dd>
           </div>
         ))}
       </dl>

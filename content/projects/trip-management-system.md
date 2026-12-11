@@ -6,5 +6,3 @@ tags: ["WebSockets", "GPS", "Node.js", "Next.js", "TypeScript", "Shadcn", "Tailw
 link: "https://github.com/xandreiAThome/trip-management-system"
 order: 7
 ---
-
-Manages and tracks the sales of bus tickets and the position of the bus through GPS and WebSockets for real-time updates.

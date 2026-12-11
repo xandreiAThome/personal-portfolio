@@ -41,7 +41,7 @@ Each item in `socialLinks` has these fields:
 
 The `photo` in `about.md` shows in the About Section.
 
-In `projects.md` and `astrophotos.md`, `eyebrow` is the small label above the intro, for example `Showcase`, and `exploreLabel` is the text on the button that flies to the first Project or Astrophoto, for example `Start with the first project`. The `eyebrow` of `astrophotos.md` is also the distance readout at the Astrophotos when no photo has a known distance.
+In `projects.md` and `astrophotos.md`, `eyebrow` is the small label above the intro, for example `Nearby stars`, and `exploreLabel` is the text on the button that flies to the first Project or Astrophoto, for example `Start with the first project`. The `eyebrow` of `astrophotos.md` is also the distance readout at the Astrophotos when no photo has a known distance.
 
 ## Project files
 
@@ -60,7 +60,7 @@ Each file in `projects/` is one Project. The file name, without `.md`, is the Pr
 
 If a Project has no `star`, the site gives it one: the Projects without a `star` get the nearest free stars, in `order`. So the first Project usually sits at Proxima Centauri, 4.2 light-years away.
 
-The body is the full description of the Project. It shows in the Project panel, which opens when a visitor clicks the card. The panel has its own link, `#project-<id>`, for example `#project-pyscribe`.
+The body is the full description of the Project. It is optional. It shows under the `summary` in the Project panel, so do not repeat the `summary` in it. The panel opens when a visitor clicks the card. The panel has its own link, `#project-<id>`, for example `#project-navidrome-playlist-mcp`.
 
 ## Astrophoto files
 
@@ -108,4 +108,4 @@ In a body, asterisks highlight words against the dimmer body text:
 - `*text*` shows the text in the italic heading font, in full white.
 - `**text**` shows the text in full white, a little bolder.
 
-In the `heading` of `hero.md`, put asterisks around a word to set it in italic. For example: `Welcome to my *Digital* *Cosmos*`.
+In the `heading` of `hero.md`, put asterisks around a word to set it in italic. For example: `Software and the *night sky*`.

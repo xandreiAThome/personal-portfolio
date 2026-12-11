@@ -133,12 +133,12 @@ export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadou
     >
       <FrameCorners />
       <div className="data-label text-[10px] text-muted-foreground">Distance from Earth</div>
-      <div ref={valueRef} className="mt-1 font-mono text-xs md:text-sm tabular-nums text-accent">
+      <div ref={valueRef} className="mt-1 text-xs md:text-sm tabular-nums text-accent">
         {staticText}
       </div>
       <div
         ref={subtextRef}
-        className="mt-1 font-mono text-[10px] md:text-[11px] tabular-nums text-muted-foreground"
+        className="mt-1 text-[10px] md:text-[11px] tabular-nums text-muted-foreground"
         style={{ display: waypoint.sectionId === "home" ? undefined : "none" }}
       >
         {manilaLabel}

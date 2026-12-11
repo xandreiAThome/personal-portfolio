@@ -15,7 +15,7 @@ const CONTENT_ROOT = path.join(process.cwd(), "content");
 const projectSchema = z.object({
   title: z.string(),
   summary: z.string(),
-  // A path under public/, such as /showcase/pyscribe.jpg. Not a URL.
+  // A path under public/, such as /showcase/grain.png. Not a URL.
   image: z
     .string()
     .regex(/^\/(?!\/)/, "must be a path under public/ that starts with /, not a URL"),
@@ -36,7 +36,7 @@ export type Project = Omit<z.infer<typeof projectSchema>, "star"> & {
   slug: string;
   /** The real nearby star where the Project sits on the Journey. */
   star: NearbyStar;
-  /** The full description, rendered to HTML. */
+  /** The full description, rendered to HTML. Empty when the file has no body. */
   body: string;
 };
 
@@ -149,7 +149,7 @@ const noExtras = () => ({});
 /**
  * The Projects and Astrophotos Section files: the heading and the Intro
  * Plate's copy, the small label above the intro (`eyebrow`, such as
- * "Showcase") and the label of the button that flies to the first entry
+ * "Nearby stars") and the label of the button that flies to the first entry
  * (`exploreLabel`, such as "Start with the first project").
  */
 const itemSectionFields = {

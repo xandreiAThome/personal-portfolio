@@ -69,7 +69,7 @@ export function CreditsCaption({
     <Popover>
       {/* The panel opens above the whole caption, not only above the button. */}
       <PopoverAnchor asChild>
-        <div className={cn("data-label font-mono text-[10px] leading-relaxed text-muted-foreground", className)}>
+        <div className={cn("data-label text-[10px] leading-relaxed text-muted-foreground", className)}>
           <p className="text-foreground/80">The Milky Way, seen from outside · procedural, no image texture</p>
           <p className="mt-1">
             © {currentYear} xandrei@home Cosmic Portfolio ·{" "}
@@ -82,7 +82,7 @@ export function CreditsCaption({
       <PopoverContent
         side="top"
         data-lenis-prevent
-        className="max-h-[min(60dvh,28rem)] w-[min(26rem,calc(100vw-1.5rem))] overflow-y-auto font-mono text-[11px] leading-relaxed text-muted-foreground"
+        className="max-h-[min(60dvh,28rem)] w-[min(26rem,calc(100vw-1.5rem))] overflow-y-auto text-[11px] tabular-nums leading-relaxed text-muted-foreground"
       >
         <CreditList title="Sky data" credits={SKY_CREDITS} />
         <CreditList title="Deep-sky distances" credits={credits} className="mt-4" />

@@ -1,12 +1,14 @@
 import type React from "react";
-import type { Metadata } from "next";
-import { Inter, Instrument_Serif, JetBrains_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Inter, Instrument_Serif } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { LenisProvider } from "@/components/atoms/lenis-provider";
 import { cn } from "@/lib/utils";
+import { BACKGROUND_HEX } from "@/lib/theme";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
-// Body text.
+// Body text and labels.
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 // Headings.
 const instrumentSerif = Instrument_Serif({
@@ -15,19 +17,14 @@ const instrumentSerif = Instrument_Serif({
   style: ["normal", "italic"],
   variable: "--font-instrument-serif",
 });
-// Data labels: coordinates, distances, magnitudes, exposure times.
-const jetBrainsMono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains-mono" });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_APP_URL || "https://xandreiat.homes",
-  ),
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: "Ellexandrei Esponilla | Cosmic Portfolio",
-    template: "%s | Ellexandrei Esponilla",
+    default: SITE_TITLE,
+    template: `%s | ${SITE_NAME}`,
   },
-  description:
-    "Explore my projects and journey through the cosmos of web development. Software Quality Assurance Intern at Diwa Learning Systems and Computer Science student at De La Salle University.",
+  description: SITE_DESCRIPTION,
   keywords: [
     "Ellexandrei Esponilla",
     "Esponilla",
@@ -61,31 +58,33 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_US",
-    url: process.env.NEXT_PUBLIC_APP_URL || "https://xandreiat.homes",
-    title: "Ellexandrei Esponilla | Cosmic Portfolio",
-    description:
-      "Explore my projects and journey through the cosmos of web development. Software Quality Assurance Intern at Diwa Learning Systems and Computer Science student at De La Salle University.",
+    url: SITE_URL,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
     siteName: "Ellexandrei Esponilla Portfolio",
     images: [
       {
         url: "/opengraph-image",
         width: 1200,
         height: 630,
-        alt: "Ellexandrei Esponilla | Cosmic Portfolio",
+        alt: SITE_TITLE,
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Ellexandrei Esponilla | Cosmic Portfolio",
-    description:
-      "Explore my projects and journey through the cosmos of web development. Software Quality Assurance Intern at Diwa Learning Systems and Computer Science student at De La Salle University.",
-    creator: "@xandreiAThome",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
     images: ["/opengraph-image"],
   },
   alternates: {
     canonical: "/",
   },
+};
+
+// Mobile browsers color the address bar with it, and Discord colors the link preview.
+export const viewport: Viewport = {
+  themeColor: BACKGROUND_HEX,
 };
 
 export default function RootLayout({
@@ -96,7 +95,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={cn(inter.variable, instrumentSerif.variable, jetBrainsMono.variable)}
+      className={cn(inter.variable, instrumentSerif.variable)}
     >
       <body className="font-sans antialiased overflow-x-hidden w-full">
         <LenisProvider>{children}</LenisProvider>

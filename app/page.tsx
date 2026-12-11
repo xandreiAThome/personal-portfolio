@@ -12,6 +12,7 @@ import { EntryBar } from "@/components/molecules/entry-bar";
 import { loadAstrophotos, loadProjects, loadSection } from "@/lib/content";
 import { deepSkyDistanceRange } from "@/lib/journey/readout-text";
 import { deepSkyReadout, lightYearRange } from "@/lib/sky/readout";
+import { personJsonLd } from "@/lib/site";
 
 export default async function Home() {
   const [hero, about, projectsSection, astrophotosSection, contact, projects, astrophotos] =
@@ -59,6 +60,12 @@ export default async function Home() {
           dec: target.dec,
           distance: target.distance?.lightYears,
         }))}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: personJsonLd(contact.socialLinks.map(({ url }) => url)),
+        }}
       />
       <main className="relative text-foreground pointer-events-none">
         <Navigation showAstrophotos={showAstrophotos} />

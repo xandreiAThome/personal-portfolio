@@ -1,5 +1,5 @@
 ---
-heading: Let's Connect
+heading: Contact
 socialLinks:
   - label: GitHub
     url: https://github.com/xandreiAThome
@@ -12,4 +12,4 @@ socialLinks:
     icon: MdOutlineEmail
 ---
 
-Interested in collaborating or want to discuss your next cosmic project? Feel free to reach out via the form or social links.
+To work with me or to ask about a project, send a message with this form. You can also find me on GitHub and LinkedIn, or send an email.

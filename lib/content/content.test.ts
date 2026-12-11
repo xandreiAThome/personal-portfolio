@@ -56,6 +56,24 @@ Scans **antibiotic** prescriptions.
     ]);
   });
 
+  it("loads a Project without a body, with an empty body", async () => {
+    await writeContent(
+      "projects/short.md",
+      `---
+title: Short
+summary: Only a summary.
+image: /showcase/short.png
+tags: []
+order: 1
+---
+`,
+    );
+
+    const [project] = await loadProjects(root);
+
+    expect(project.body).toBe("");
+  });
+
   it("fails on a `star` that is not a known nearby star, naming the file and the star", async () => {
     await writeContent(
       "projects/pyscribe.md",
@@ -483,20 +501,21 @@ describe("the site's content directory", () => {
     const projects = await loadProjects();
 
     expect(sections.map((s) => s.heading)).toEqual([
-      "Welcome to my *Digital* *Cosmos*",
-      "About Me",
-      "Featured Projects",
+      'print("Hello, universe")',
+      "About me",
+      "Projects",
       "Astrophotos",
-      "Let's Connect",
+      "Contact",
     ]);
     expect(projects.map((p) => p.title)).toEqual([
       "BetterAllen.org",
       "Grain Disease Vision Model",
       "La Salle Computer Society Website",
-      "Pyscribe",
+      "Navidrome Playlist MCP",
       "LSCS CMS",
       "LEAP Week 2025",
       "Trip Management System",
+      "Distributed Enrollment",
     ]);
   });
 

@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { motion } from "motion/react";
 import { IoIosMenu } from "react-icons/io";
+import { BrandMark } from "@/components/atoms/brand-mark";
 import { NavLink } from "@/components/molecules/nav-link";
 import { useJourney } from "@/components/organisms/journey-provider";
 import { REVEAL_TRANSITION } from "@/lib/motion";
@@ -54,13 +55,14 @@ export function Navigation({ showAstrophotos }: NavigationProps) {
       data-arrival-chrome=""
     >
       <div className="max-w-7xl mx-auto px-6 py-5 flex items-center justify-between">
-        <div className="flex items-baseline gap-3 text-foreground">
+        <div className="flex items-center text-foreground">
           <a
             href="#home"
             onClick={(e) => handleNavigate(e, "home")}
-            className="font-display text-2xl italic leading-none hover:text-accent transition-colors"
+            className="inline-flex items-center gap-2.5 font-display text-2xl italic leading-none hover:text-accent transition-colors"
           >
-            xandreiat.homes
+            <BrandMark className="size-[22px] drop-shadow-[0_1px_10px_rgb(5_6_12/0.95)]" />
+            <span>xandreiat.homes</span>
           </a>
         </div>
 

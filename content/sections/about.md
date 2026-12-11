@@ -1,5 +1,5 @@
 ---
-heading: About Me
+heading: About me
 photo: /taguro.jpg
 skills:
   - React
@@ -26,6 +26,6 @@ skills:
   - Cypress
 ---
 
-I'm a 4th-year Computer Science student at De La Salle University and a Software Quality Assurance Intern at Diwa Learning Systems. Before that, I led frontend work on five student projects as the Frontend Domain Lead at La Salle Computer Society.
+I am a fourth-year computer science student at De La Salle University. I also work as a software quality assurance intern at Diwa Learning Systems. Before that, I was the frontend lead of the La Salle Computer Society, and I led the frontend work on five student projects.
 
-I also build natural language processing and computer vision projects, and I run a homelab where I self-host my own tools.
+In my own time, I build machine learning projects for text and images. I also run a homelab, a small server at home where I host my own tools.
