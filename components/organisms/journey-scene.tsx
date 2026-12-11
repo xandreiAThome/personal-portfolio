@@ -599,9 +599,9 @@ function AnchoredHeadings({
     <>
       <StarHeading
         lines={heroLines}
-        direction={anchors.hero.headingDirection}
-        quaternion={anchors.hero.headingQuaternion}
-        size={0.85}
+        direction={isNarrow ? anchors.hero.headingMobileDirection : anchors.hero.headingDesktopDirection}
+        quaternion={isNarrow ? anchors.hero.headingMobileQuaternion : anchors.hero.headingDesktopQuaternion}
+        size={isNarrow ? 0.85 : 1.1}
         maxViewportWidthFraction={isNarrow ? 0.85 : 0.76}
         getOpacity={getHeroOpacity}
         maskRef={skyTextMaskRef}
