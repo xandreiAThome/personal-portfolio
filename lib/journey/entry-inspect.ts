@@ -49,6 +49,12 @@ export interface InspectFlight {
   readonly fromPose?: CameraPose;
 }
 
+/** One Project or Astrophoto: its Section and its index in `order`. */
+export interface EntryRef {
+  readonly section: ItemWaypointId;
+  readonly index: number;
+}
+
 export interface EntryInspectState {
   /** Section currently inspecting an entry (`null` when resting on the main vertical Journey). */
   readonly section: ItemWaypointId | null;
@@ -222,6 +228,44 @@ export function settleInspectIfElapsed(state: EntryInspectState, nowMs: number):
     return { section: flight.section, index: flight.toIndex, flight: null };
   }
   return createIdleInspect();
+}
+
+/** Settles `ref.current` if its Flight has completed by `nowMs`, stores the result, and returns it. */
+export function settleInspect(
+  ref: { current: EntryInspectState },
+  nowMs: number,
+): EntryInspectState {
+  ref.current = settleInspectIfElapsed(ref.current, nowMs);
+  return ref.current;
+}
+
+/** True at an entry or during the Flight into it: the visitor inspects an entry. */
+export function isInspecting(state: EntryInspectState): boolean {
+  return state.section !== null && state.index !== null;
+}
+
+/** True during the Flight from an entry back to its Section's Intro. */
+export function isExitingEntry(state: EntryInspectState): boolean {
+  return state.flight?.kind === "exit";
+}
+
+/**
+ * The entry the camera is at or flying to, or else the entry it is flying
+ * away from. `null` when no entry is involved.
+ */
+export function currentEntry(state: EntryInspectState): EntryRef | null {
+  const section = state.section ?? state.flight?.section ?? null;
+  const index = state.index ?? state.flight?.toIndex ?? state.flight?.fromIndex ?? null;
+  return section !== null && index !== null ? { section, index } : null;
+}
+
+/**
+ * The Section whose Intro Hold the inspection keeps the camera at, or `null`.
+ * A departure has already left for a vertical Flight, so it keeps none.
+ */
+export function sectionUnderInspection(state: EntryInspectState): ItemWaypointId | null {
+  if (state.section !== null) return state.section;
+  return state.flight && state.flight.kind !== "depart" ? state.flight.section : null;
 }
 
 /**
