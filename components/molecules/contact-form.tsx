@@ -152,7 +152,7 @@ export function ContactForm({ compact = false, messageRows = 5, className }: Con
           <input
             id="contact-name"
             type="text"
-            placeholder="John Doe"
+            placeholder="Juan Tamad"
             value={formState.name}
             onChange={(e) => setFormState({ ...formState, name: e.target.value })}
             className={field}
@@ -166,7 +166,7 @@ export function ContactForm({ compact = false, messageRows = 5, className }: Con
           <input
             id="contact-email"
             type="email"
-            placeholder="john@example.com"
+            placeholder="juan@example.com"
             value={formState.email}
             onChange={(e) => setFormState({ ...formState, email: e.target.value })}
             className={field}

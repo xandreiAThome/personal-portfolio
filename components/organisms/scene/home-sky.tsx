@@ -2,7 +2,17 @@
 
 import { type RefObject, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, type Group, ShaderMaterial, Vector3 } from "three";
+import {
+  AdditiveBlending,
+  BackSide,
+  BufferAttribute,
+  BufferGeometry,
+  type Camera,
+  Color,
+  type Group,
+  ShaderMaterial,
+  Vector3,
+} from "three";
 import { EARTH_SURFACE_POS } from "@/lib/journey/earth-to-sun";
 import visibleStars from "@/data/sky/stars.json";
 import constellationLines from "@/data/sky/constellation-lines.json";
@@ -20,9 +30,10 @@ import {
   type SkylineBuilding,
 } from "@/lib/sky/skyline";
 import { starBrightness, starColor, starPixelSize } from "@/lib/sky/star-color";
+import { twinkleStrength } from "@/lib/sky/twinkle";
 import { length, scale, type Vec3 } from "@/lib/sky/vector";
 import { FadeGroup } from "./fade";
-import { StarPoints, starPointData } from "./star-points";
+import { StarPoints, starPointData, type Twinkle } from "./star-points";
 import { applySkyTextMask, SKY_TEXT_MASK_GLSL, skyTextMaskUniforms, type SkyTextMask } from "./star-heading";
 
 /** One row of data/sky/stars.json. See data/sky/README.md. */
@@ -73,8 +84,23 @@ export function HomeSky({
 /**
  * The stars the eye can see. At a lower quality, only the brightest `share`
  * of them: the file lists the stars brightest first.
+ *
+ * On the ground at Manila the stars twinkle, most strongly near the horizon.
+ * The twinkle stops as the camera climbs out of the air (see `twinkleStrength`).
+ * Like the rest of the live scene, it does not stop for the system reduced-motion
+ * setting: the accessible mode, offered then, shows the static sky.
  */
 function Stars({ layout, share }: { layout: SceneLayout; share: number }) {
+  const twinkleState = useRef({ strength: 0, up: new Vector3() });
+  const twinkle = (camera: Camera): Twinkle => {
+    const state = twinkleState.current;
+    const { x, y, z } = camera.position;
+    state.strength = twinkleStrength([x, y, z]);
+    // The center of the Earth is the scene origin, so "up" points from it to the camera.
+    state.up.copy(camera.position).normalize();
+    return state;
+  };
+
   const points = useMemo(
     () =>
       starPointData(
@@ -87,7 +113,7 @@ function Stars({ layout, share }: { layout: SceneLayout; share: number }) {
     [layout, share],
   );
 
-  return <StarPoints points={points} renderOrder={0} />;
+  return <StarPoints points={points} renderOrder={0} twinkle={twinkle} />;
 }
 
 const constellationVertexShader = /* glsl */ `
