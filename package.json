@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint .",
     "test": "vitest run",
-    "sky": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/build-sky.ts"
+    "sky": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/build-sky.ts",
+    "skyline": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/build-skyline.ts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

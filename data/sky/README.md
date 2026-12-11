@@ -96,6 +96,21 @@ Each row has `lightYears` (rounded), `parsecs` (the value in the paper), `cite` 
 
 To add a distance, add a row with a published value and its paper. A test checks that each row names an object of `deep-sky.json`. An Astrophoto whose object has no row shows its name without a distance.
 
+## `manila-skyline.json`
+
+Real Metro Manila buildings and `building:part` towers (`1–12 km` from `MANILA` at `14.5995° N, 120.9842° E`) with explicit `height` or `building:levels >= 3` tags, projected onto the 360° horizon and pruned of buildings completely hidden behind nearer towers.
+
+Each row is `[azimuthDeg, widthDeg, heightM, distanceKm]`:
+- `azimuthDeg`: center azimuth clockwise from north, in degrees (`[0, 360)`). Manila Bay (`200°–320°`) is kept open water.
+- `widthDeg`: angular footprint width along the horizon, in degrees.
+- `heightM`: building height in meters (from OSM `height` or `building:levels * 3.4 m`). At runtime `lib/sky/skyline.ts` projects this into angular height (`<= 3°`) with gentle distance compression (ADR 0002).
+- `distanceKm`: true horizontal distance from `MANILA`, in kilometers, used for both height projection and multi-depth atmospheric shading.
+
+- Source: OpenStreetMap via Overpass API (`https://overpass-api.de/api/interpreter`).
+- Attribution: `© OpenStreetMap contributors`.
+- License: Open Database License (ODbL) 1.0 (https://opendatacommons.org/licenses/odbl/).
+- Script: `scripts/build-skyline.ts` (`npm run skyline`).
+
 ## Computed data
 
 The Sun, the Moon and the planets are computed in the browser with Astronomy Engine (https://github.com/cosinekitty/astronomy), MIT license. The Milky Way at the Contact Waypoint is procedural. No data file is used for them.

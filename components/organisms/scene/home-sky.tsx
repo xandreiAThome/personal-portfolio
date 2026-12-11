@@ -2,7 +2,7 @@
 
 import { type RefObject, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, type Group, ShaderMaterial, Vector3 } from "three";
+import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, type Group, ShaderMaterial, Vector3 } from "three";
 import { EARTH_SURFACE_POS } from "@/lib/journey/earth-to-sun";
 import visibleStars from "@/data/sky/stars.json";
 import constellationLines from "@/data/sky/constellation-lines.json";
@@ -12,7 +12,8 @@ import { SCALE, type SceneLayout } from "@/lib/sky/layout";
 import {
   DEFAULT_SKYLINE_SEED,
   generateSkyline,
-  MANILA_BAY_RANGE,
+  resolveSkylineStrips,
+  skylineBeacons,
   skylineGlowStrength,
   skylineProfile,
   skylineWindows,
@@ -236,89 +237,72 @@ function HorizonHaze() {
   );
 }
 
-interface AzimuthSpan {
-  start: number;
-  end: number;
-  heightDeg: number;
-}
+const NEAR_SILHOUETTE = new Color("#03050a");
+const MID_SILHOUETTE = new Color("#0b1222");
+const FAR_SILHOUETTE = new Color("#162138");
 
 /**
- * Resolves overlapping buildings into a single non-overlapping roofline around
- * `[0°, 360°]`, and merges it with the opaque lower hemisphere below `0°` into
- * one continuous mesh so fades during the Arrival and Flights show no seams.
+ * Turns the non-overlapping 2D visible strips of real OSM Metro Manila
+ * buildings into one merged BufferGeometry with distance-based atmospheric
+ * vertex colors, joined seamlessly to the opaque lower hemisphere below 0°.
  */
 function buildSkylineGeometry(buildings: readonly SkylineBuilding[], radius: number): BufferGeometry {
-  const spans: AzimuthSpan[] = [];
-  const cuts: number[] = [];
-
-  for (let az = 0; az <= 360; az += 5) cuts.push(az);
-  cuts.push(MANILA_BAY_RANGE.start, MANILA_BAY_RANGE.end);
-
-  for (const b of buildings) {
-    const left = b.azimuthDeg - b.widthDeg / 2;
-    const right = b.azimuthDeg + b.widthDeg / 2;
-    if (left < 0) {
-      spans.push({ start: left + 360, end: 360, heightDeg: b.heightDeg });
-      spans.push({ start: 0, end: right, heightDeg: b.heightDeg });
-      cuts.push(left + 360, right);
-    } else if (right > 360) {
-      spans.push({ start: left, end: 360, heightDeg: b.heightDeg });
-      spans.push({ start: 0, end: right - 360, heightDeg: b.heightDeg });
-      cuts.push(left, right - 360);
-    } else {
-      spans.push({ start: left, end: right, heightDeg: b.heightDeg });
-      cuts.push(left, right);
-    }
-  }
-
-  cuts.sort((a, b) => a - b);
-  const uniqueCuts: number[] = [];
-  for (const c of cuts) {
-    if (uniqueCuts.length === 0 || c - uniqueCuts[uniqueCuts.length - 1] > 1e-4) {
-      uniqueCuts.push(c);
-    }
-  }
-
+  const strips = resolveSkylineStrips(buildings);
   const positions: number[] = [];
-  const pushTri = (a: Vec3, b: Vec3, c: Vec3) => {
-    positions.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+  const colors: number[] = [];
+  const tmpColor = new Color();
+
+  const pushVertex = (p: Vec3, c: Color) => {
+    positions.push(p[0], p[1], p[2]);
+    colors.push(c.r, c.g, c.b);
   };
-  const pushQuad = (bl: Vec3, br: Vec3, tr: Vec3, tl: Vec3) => {
-    pushTri(bl, br, tr);
-    pushTri(bl, tr, tl);
+  const pushTri = (a: Vec3, b: Vec3, c: Vec3, col: Color) => {
+    pushVertex(a, col);
+    pushVertex(b, col);
+    pushVertex(c, col);
+  };
+  const pushQuad = (bl: Vec3, br: Vec3, tr: Vec3, tl: Vec3, col: Color) => {
+    pushTri(bl, br, tr, col);
+    pushTri(bl, tr, tl, col);
   };
   const pt = (alt: number, az: number): Vec3 => scale(horizonDirection(alt, az), radius);
+
+  const depthColor = (distanceKm: number): Color => {
+    const t = Math.min(Math.max((distanceKm - 1.2) / 8.5, 0), 1);
+    if (t < 0.5) return tmpColor.lerpColors(NEAR_SILHOUETTE, MID_SILHOUETTE, t * 2);
+    return tmpColor.lerpColors(MID_SILHOUETTE, FAR_SILHOUETTE, (t - 0.5) * 2);
+  };
+
+  for (const strip of strips) {
+    const col = depthColor(strip.distanceKm);
+    pushQuad(
+      pt(strip.bottomDeg, strip.startAzDeg),
+      pt(strip.bottomDeg, strip.endAzDeg),
+      pt(strip.topDeg, strip.endAzDeg),
+      pt(strip.topDeg, strip.startAzDeg),
+      col,
+    );
+  }
+
+  // Opaque lower hemisphere below 0° (strictly non-overlapping with the strips above 0°).
   const nadir: Vec3 = [0, -radius, 0];
   const lowerHemisphereRings = [0, -15, -45];
-
-  for (let i = 0; i < uniqueCuts.length - 1; i++) {
-    const az0 = uniqueCuts[i];
-    const az1 = uniqueCuts[i + 1];
-    if (az1 - az0 <= 1e-4) continue;
-    const mid = (az0 + az1) * 0.5;
-
-    let roofDeg = 0;
-    for (const s of spans) {
-      if (mid >= s.start && mid <= s.end && s.heightDeg > roofDeg) {
-        roofDeg = s.heightDeg;
-      }
-    }
-
-    if (roofDeg > 0) {
-      pushQuad(pt(0, az0), pt(0, az1), pt(roofDeg, az1), pt(roofDeg, az0));
-    }
-
+  const azSteps = 180;
+  for (let i = 0; i < azSteps; i++) {
+    const az0 = (i / azSteps) * 360;
+    const az1 = ((i + 1) / azSteps) * 360;
     for (let r = 0; r < lowerHemisphereRings.length - 1; r++) {
       const top = lowerHemisphereRings[r];
       const bot = lowerHemisphereRings[r + 1];
-      pushQuad(pt(bot, az0), pt(bot, az1), pt(top, az1), pt(top, az0));
+      pushQuad(pt(bot, az0), pt(bot, az1), pt(top, az1), pt(top, az0), NEAR_SILHOUETTE);
     }
     const lowest = lowerHemisphereRings[lowerHemisphereRings.length - 1];
-    pushTri(nadir, pt(lowest, az1), pt(lowest, az0));
+    pushTri(nadir, pt(lowest, az1), pt(lowest, az0), NEAR_SILHOUETTE);
   }
 
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
+  geometry.setAttribute("color", new BufferAttribute(new Float32Array(colors), 3));
   return geometry;
 }
 
@@ -426,19 +410,29 @@ function Skyline({ particleShare }: { particleShare: number }) {
   );
   useEffect(() => () => glowMaterial.dispose(), [glowMaterial]);
 
-  const windowPoints = useMemo(() => {
+  const lightPoints = useMemo(() => {
     const windows = skylineWindows(buildings, particleShare, DEFAULT_SKYLINE_SEED);
-    return starPointData(
-      windows.map(({ azimuthDeg, altitudeDeg, brightness }) => {
-        // Warm amber matching the Earth globe city lights: vec3(1.0, 0.66, 0.34).
-        const intensity = 0.42 + 0.56 * brightness;
+    const beacons = skylineBeacons(buildings);
+    return starPointData([
+      ...windows.map(({ azimuthDeg, altitudeDeg, brightness, distanceKm }) => {
+        // Warm amber matching the Earth globe city lights, subtly softened with distance.
+        const distFade = 1 - 0.25 * Math.min(Math.max((distanceKm - 1.5) / 10, 0), 1);
+        const intensity = (0.5 + 0.65 * brightness) * distFade;
         return {
           position: scale(horizonDirection(altitudeDeg, azimuthDeg), R * 0.89),
-          color: [1.0 * intensity, 0.66 * intensity, 0.34 * intensity] as Vec3,
-          size: 1.7 + 1.1 * brightness,
+          color: [1.0 * intensity, 0.67 * intensity, 0.35 * intensity] as Vec3,
+          size: (1.8 + 1.0 * brightness) * (0.85 + 0.15 * distFade),
         };
       }),
-    );
+      ...beacons.map(({ azimuthDeg, altitudeDeg, distanceKm }) => {
+        const distFade = 1 - 0.2 * Math.min(Math.max((distanceKm - 1.5) / 10, 0), 1);
+        return {
+          position: scale(horizonDirection(altitudeDeg, azimuthDeg), R * 0.89),
+          color: [1.35 * distFade, 0.24 * distFade, 0.16 * distFade] as Vec3,
+          size: 2.5,
+        };
+      }),
+    ]);
   }, [buildings, particleShare]);
 
   return (
@@ -454,9 +448,9 @@ function Skyline({ particleShare }: { particleShare: number }) {
         }}
       />
       <mesh renderOrder={3} frustumCulled={false} geometry={silhouetteGeometry}>
-        <meshBasicMaterial color="#03050a" transparent opacity={1} depthWrite={false} />
+        <meshBasicMaterial vertexColors transparent opacity={1} depthWrite={false} />
       </mesh>
-      <StarPoints points={windowPoints} renderOrder={3.5} />
+      <StarPoints points={lightPoints} renderOrder={3.5} />
     </>
   );
 }
