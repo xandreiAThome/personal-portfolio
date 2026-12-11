@@ -28,12 +28,18 @@ const FALLBACK_IMAGE = "/scene-fallback.webp";
  * screen fades out.
  */
 export function SceneBackdrop(props: JourneySceneProps) {
-  const { sceneMode: mode, sceneReady, markSceneReady, reportSceneFailure } = useJourney();
+  const { sceneMode: mode, sceneReady, markSceneReady, reportSceneFailure, cancelArrival } = useJourney();
   const [painted, setPainted] = useState(false);
   const [sceneLoaded, setSceneLoaded] = useState(false);
   const markSceneLoaded = useCallback(() => setSceneLoaded(true), []);
+  const [mapsLoaded, setMapsLoaded] = useState(false);
+  const markMapsLoaded = useCallback(() => setMapsLoaded(true), []);
   const [skipped, setSkipped] = useState(false);
-  const skip = useCallback(() => setSkipped(true), []);
+  // A visitor who skips the loading screen is already reading: the scene then shows the Hero view at once.
+  const skip = useCallback(() => {
+    setSkipped(true);
+    cancelArrival();
+  }, [cancelArrival]);
   // The loading screen shows only for the first load. When the visitor
   // switches from accessible mode back to the live scene, it does not show again.
   const [loadingDone, setLoadingDone] = useState(false);
@@ -43,7 +49,9 @@ export function SceneBackdrop(props: JourneySceneProps) {
   const loadStage: SceneLoadStage = sceneReady
     ? "ready"
     : sceneLoaded
-      ? "drawing"
+      ? mapsLoaded
+        ? "drawing"
+        : "maps"
       : mode === "live" && painted
         ? "downloading"
         : "preparing";
@@ -74,6 +82,7 @@ export function SceneBackdrop(props: JourneySceneProps) {
               <JourneyScene
                 {...props}
                 onLoad={markSceneLoaded}
+                onMapsLoaded={markMapsLoaded}
                 onReady={markSceneReady}
                 onFail={reportSceneFailure}
               />

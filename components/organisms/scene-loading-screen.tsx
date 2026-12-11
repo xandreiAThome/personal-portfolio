@@ -5,15 +5,16 @@ import { FrameCorners, FrameLabel } from "@/components/atoms/frame";
 import { cn } from "@/lib/utils";
 
 /** How far the 3D scene got: the steps that the loading screen shows. */
-export type SceneLoadStage = "preparing" | "downloading" | "drawing" | "ready";
+export type SceneLoadStage = "preparing" | "downloading" | "maps" | "drawing" | "ready";
 
 const STEPS: Record<SceneLoadStage, { number: number; text: string; progress: number }> = {
-  preparing: { number: 1, text: "Preparing the scene", progress: 0.12 },
-  downloading: { number: 2, text: "Downloading the star catalog", progress: 0.5 },
-  drawing: { number: 3, text: "Drawing the first frame", progress: 0.85 },
-  ready: { number: 3, text: "Ready", progress: 1 },
+  preparing: { number: 1, text: "Preparing the scene", progress: 0.1 },
+  downloading: { number: 2, text: "Downloading the star catalog", progress: 0.4 },
+  maps: { number: 3, text: "Downloading the Earth maps", progress: 0.7 },
+  drawing: { number: 4, text: "Drawing the first frame", progress: 0.9 },
+  ready: { number: 4, text: "Ready", progress: 1 },
 };
-const STEP_COUNT = 3;
+const STEP_COUNT = 4;
 
 /** After this time, the visitor can go to the page before the scene is ready. */
 const SKIP_DELAY_MS = 8000;

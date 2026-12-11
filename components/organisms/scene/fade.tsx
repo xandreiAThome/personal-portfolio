@@ -4,6 +4,7 @@ import type React from "react";
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import type { Group, Material } from "three";
+import { activeArrival, arrivalVisibility } from "@/lib/journey/arrival";
 import { earthToSunVisibility, type ScenePart } from "@/lib/journey/earth-to-sun";
 import { blendByWaypoint } from "@/lib/journey/progress";
 import { PROJECTS_VISIBILITY, starFlightVisibility } from "@/lib/journey/star-flight";
@@ -20,7 +21,7 @@ export type { ScenePart };
  * leaves the Milky Way.
  */
 const VISIBILITY: Record<WaypointId, Partial<Record<ScenePart, number>>> = {
-  home: { stars: 1, homeSky: 1 },
+  home: { stars: 1, homeSky: 1, horizonHaze: 1 },
   about: { stars: 0.55, solarSystem: 1, skillConstellation: 1, nearbyStars: 0.15 },
   // Matches the Project Holds, where the anchored stretch hands off to this table.
   projects: PROJECTS_VISIBILITY,
@@ -28,6 +29,21 @@ const VISIBILITY: Record<WaypointId, Partial<Record<ScenePart, number>>> = {
   astrophotos: ASTROPHOTOS_VISIBILITY,
   contact: { milkyWay: 1 },
 };
+
+/**
+ * The visibility of a part of the scene in the stretch from the Hero to the
+ * Skill Constellation, with the Arrival on top. Outside the anchored stretch it is 0.
+ */
+export function useEarthToSunVisibility(): (part: ScenePart) => number {
+  const { timeline, frame, arrivalRef } = useJourney();
+  return (part) => {
+    const { inAnchoredStretch, scrollScreens } = frame.current;
+    if (!inAnchoredStretch) return 0;
+    const arrival = activeArrival(arrivalRef.current, timeline, frame.current);
+    if (arrival) return arrivalVisibility(part, arrival.s);
+    return earthToSunVisibility(part, timeline, scrollScreens);
+  };
+}
 
 /** The id of the Waypoint the visitor is at, or undefined before the page is measured. */
 export function useCurrentWaypointId(): WaypointId | undefined {
@@ -43,12 +59,15 @@ export function useCurrentWaypointId(): WaypointId | undefined {
  */
 export function FadeGroup({ part, children }: { part: ScenePart; children: React.ReactNode }) {
   const group = useRef<Group>(null);
-  const { waypoints, progress, timeline, frame } = useJourney();
+  const { waypoints, progress, timeline, frame, arrivalRef } = useJourney();
 
   useFrame(() => {
     if (!group.current || waypoints.length === 0) return;
     let weight: number;
-    if (frame.current.inAnchoredStretch) {
+    const arrival = activeArrival(arrivalRef.current, timeline, frame.current);
+    if (arrival) {
+      weight = arrivalVisibility(part, arrival.s);
+    } else if (frame.current.inAnchoredStretch) {
       const { scrollScreens } = frame.current;
       const sample = sampleTimeline(timeline, scrollScreens);
       weight =

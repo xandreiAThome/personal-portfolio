@@ -45,6 +45,8 @@ export type ScenePart =
   | "stars"
   /** The rest of the Home Sky: constellation lines, the Sun, the Moon, the planets and the horizon. */
   | "homeSky"
+  /** The faint haze along the horizon of the Home Sky, which grows during the Arrival. */
+  | "horizonHaze"
   | "earthGlobe"
   | "earthHalo"
   | "manilaMarker"
@@ -523,6 +525,7 @@ export function earthToSunVisibility(
     switch (part) {
       case "stars":
       case "homeSky":
+      case "horizonHaze":
         return 1;
       default:
         return 0;
@@ -534,6 +537,7 @@ export function earthToSunVisibility(
       case "stars":
         return piecewiseStops(t, [[0, 1], [1, 0.85]]);
       case "homeSky":
+      case "horizonHaze":
         return piecewiseStops(t, [[0, 1], [0.1, 0.6], [0.24, 0]]);
       case "earthGlobe":
         return piecewiseStops(t, [[0.02, 0], [0.18, 1], [1, 1]]);

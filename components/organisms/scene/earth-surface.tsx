@@ -12,6 +12,7 @@ import {
   type Texture,
   type WebGLRenderer,
 } from "three";
+import { useJourney } from "@/components/organisms/journey-provider";
 import { NARROW_SCREEN } from "@/lib/browser-support";
 import { earthBasis } from "@/lib/sky/earth-orientation";
 import { normalize, type Vec3 } from "@/lib/sky/vector";
@@ -33,7 +34,7 @@ let earthTextures: Promise<EarthTextures> | undefined;
  * much GPU memory. The textures go to the GPU at once, so the first time the
  * globe shows does not stall a Flight.
  */
-function loadEarthTextures(gl: WebGLRenderer): Promise<EarthTextures> {
+export function loadEarthTextures(gl: WebGLRenderer): Promise<EarthTextures> {
   earthTextures ??= (async () => {
     const loader = new TextureLoader();
     const phone = window.matchMedia(`(max-width: ${NARROW_SCREEN - 1}px)`).matches;
@@ -68,6 +69,7 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uSun;
   uniform float uOpacity;
   uniform float uTextureMix;
+  uniform float uForceNight;
   uniform sampler2D uDay;
   uniform sampler2D uNight;
   varying vec2 vUv;
@@ -76,10 +78,15 @@ const fragmentShader = /* glsl */ `
   void main() {
     vec3 n = normalize(vNormal);
     vec3 view = normalize(cameraPosition - vWorld);
-    float light = dot(n, uSun);
+    // The Arrival shows the night side at any hour, as the Home Sky shows the night sky.
+    float light = mix(dot(n, uSun), -0.6, uForceNight);
     float daylight = smoothstep(-0.12, 0.3, light);
     float fresnel = pow(1.0 - max(dot(n, view), 0.0), 3.0);
     vec3 rim = vec3(0.25, 0.55, 1.3) * fresnel * (0.35 + 0.65 * smoothstep(-0.3, 0.5, light));
+    // Low over the surface, every point is seen edge-on, so the rim would wash the whole globe blue.
+    // During the Arrival, it fades as the camera comes down.
+    float cameraHeight = length(cameraPosition) / length(vWorld) - 1.0;
+    rim *= mix(1.0, smoothstep(0.03, 0.22, cameraHeight), uForceNight);
 
     // The placeholder until the maps arrive: the plain navy globe.
     vec3 placeholder = mix(vec3(0.010, 0.016, 0.034), vec3(0.045, 0.11, 0.24), smoothstep(-0.2, 0.4, light));
@@ -117,6 +124,7 @@ class EarthMaterial extends ShaderMaterial {
         uSun: { value: new Vector3(...normalize(sun)) },
         uOpacity: { value: 1 },
         uTextureMix: { value: 0 },
+        uForceNight: { value: 0 },
         uDay: { value: null },
         uNight: { value: null },
       },
@@ -141,14 +149,15 @@ const EARTH_ROTATION = (() => {
 
 /**
  * Earth with the NASA day map, night lights and sun glint on water, in its
- * true orientation for the moment of the visit. It loads the maps after the
- * scene drew its first frame, and shows a plain navy globe until then.
+ * true orientation for the moment of the visit. It shows a plain navy globe
+ * until the maps loaded. The scene starts to load them when the canvas is made.
  */
 export function EarthSurface({
   radius,
   sun,
   renderOrder,
   getVisibility,
+  getForceNight,
 }: {
   radius: number;
   /** The Sun's scene position. */
@@ -156,8 +165,11 @@ export function EarthSurface({
   renderOrder?: number;
   /** How visible the Earth is in this frame, from 0 to 1. */
   getVisibility: () => number;
+  /** 1 to show the night side everywhere (during the Arrival), 0 for the true sunlight. */
+  getForceNight?: () => number;
 }) {
   const gl = useThree((state) => state.gl);
+  const { sceneReady } = useJourney();
   const material = useRef<EarthMaterial>(null);
   const [textures, setTextures] = useState<EarthTextures>();
   const started = useRef(false);
@@ -173,13 +185,15 @@ export function EarthSurface({
     if (!m) return;
     const visibility = getVisibility();
     m.uniforms.uOpacity.value = visibility;
+    m.uniforms.uForceNight.value = getForceNight?.() ?? 0;
     m.visible = visibility > 0.002;
     if (textures && m.uniforms.uDay.value !== textures.day) {
       m.uniforms.uDay.value = textures.day;
       m.uniforms.uNight.value = textures.night;
     }
     const mix = m.uniforms.uTextureMix;
-    if (textures && mix.value < 1) mix.value = Math.min(1, mix.value + delta / TEXTURE_FADE_S);
+    // Before the scene shows (the Arrival waits for the maps), there is nothing to crossfade from.
+    if (textures && mix.value < 1) mix.value = sceneReady ? Math.min(1, mix.value + delta / TEXTURE_FADE_S) : 1;
   });
 
   return (

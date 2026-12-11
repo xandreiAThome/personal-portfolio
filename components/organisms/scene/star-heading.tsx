@@ -16,6 +16,7 @@ import {
 } from "three";
 import type { Font } from "three-stdlib";
 import { useJourney } from "@/components/organisms/journey-provider";
+import { sampleArrival } from "@/lib/journey/arrival";
 import { getHeadingFonts, type HeadingLine } from "@/components/organisms/scene/heading-3d";
 import { LABEL_OBSTACLE_MIN_OPACITY, usePlateStage } from "@/components/organisms/scene/plate-stage";
 import { CAMERA_FOV_DEG } from "@/lib/journey/hold-frame";
@@ -39,12 +40,6 @@ import type { Vec3 } from "@/lib/sky/vector";
 const SKY_DISTANCE = SCALE.skyRadius * 0.85;
 /** The heading sizes are given as if the title were this far away, as the other 3D headings are. */
 const REFERENCE_DISTANCE = 10;
-/**
- * The wait between the scene becoming ready and the start of the gather, in
- * seconds. The loading screen and the HTML Hero fade out over 0.7 s from that
- * moment, so the gather starts when the sky shows through.
- */
-const GATHER_START_DELAY = 0.45;
 /** The real constellation lines fade out this far around the title, in units of the sky distance. */
 const MASK_MARGIN = 0.012;
 const MASK_FEATHER = 0.03;
@@ -356,7 +351,7 @@ export function StarHeading({
   const hazePoints = useRef<Points>(null);
   const linkLines = useRef<LineSegments>(null);
   const { gl, size: viewport } = useThree();
-  const { sceneReady } = useJourney();
+  const { sceneReady, arrivalRef } = useJourney();
   const layout = useMemo(() => layoutLetters(lines, size), [lines, size]);
   const titleWidth = Math.max(layout.bounds.right - layout.bounds.left, size);
   const { fit, pxPerUnit } = screenFit(viewport, titleWidth, maxViewportWidthFraction);
@@ -421,7 +416,9 @@ export function StarHeading({
     if (!visible) return;
 
     const now = clock.elapsedTime;
-    if (sceneReady) gatherStart.current ??= now + GATHER_START_DELAY;
+    // The Arrival says when the gather starts: late in the descent, or soon after the scene shows without it.
+    const { gatherDelaySec } = sampleArrival(arrivalRef.current, performance.now());
+    if (sceneReady && gatherDelaySec !== null) gatherStart.current ??= now + gatherDelaySec;
     // Before the gather starts, the stars wait out of sight at their start places.
     const elapsed = gatherStart.current === null ? -1 : now - gatherStart.current;
     const settle = Math.min(Math.max(elapsed - GATHER.linksTo + 0.2, 0), 1);

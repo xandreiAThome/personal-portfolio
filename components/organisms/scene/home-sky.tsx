@@ -2,14 +2,15 @@
 
 import { type RefObject, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { BackSide, type Group, ShaderMaterial, Vector3 } from "three";
+import { AdditiveBlending, BackSide, type Group, ShaderMaterial, Vector3 } from "three";
+import { EARTH_SURFACE_POS } from "@/lib/journey/earth-to-sun";
 import visibleStars from "@/data/sky/stars.json";
 import constellationLines from "@/data/sky/constellation-lines.json";
 import { LABEL_PRIORITY } from "@/lib/journey/label-overlap";
 import { horizonDirection } from "@/lib/sky/coordinates";
 import { SCALE, type SceneLayout } from "@/lib/sky/layout";
 import { starBrightness, starColor, starPixelSize } from "@/lib/sky/star-color";
-import { scale, type Vec3 } from "@/lib/sky/vector";
+import { length, scale, type Vec3 } from "@/lib/sky/vector";
 import { FadeGroup } from "./fade";
 import type { SceneLabel } from "./labels";
 import { StarPoints, starPointData } from "./star-points";
@@ -45,6 +46,9 @@ export function HomeSky({
     <group ref={group}>
       <FadeGroup part="stars">
         <Stars layout={layout} share={particleShare} />
+      </FadeGroup>
+      <FadeGroup part="horizonHaze">
+        <HorizonHaze />
       </FadeGroup>
       <FadeGroup part="homeSky">
         <ConstellationLines layout={layout} textMaskRef={textMaskRef} />
@@ -208,6 +212,61 @@ function SolarSystemMarkers({ layout }: { layout: SceneLayout }) {
   );
 
   return <StarPoints points={points} renderOrder={1} />;
+}
+
+const hazeFragmentShader = /* glsl */ `
+  uniform float uOpacity;
+  uniform float uHorizonRadius;
+  varying vec3 vDir;
+  void main() {
+    vec3 dir = normalize(vDir);
+    // The Earth's center is the scene origin, so "up" at the camera points away from it.
+    vec3 up = normalize(cameraPosition);
+    float elevation = asin(clamp(dot(dir, up), -1.0, 1.0));
+    // High up, the horizon dips below the level. At the Hero pose it is level.
+    float dip = acos(clamp(uHorizonRadius / length(cameraPosition), 0.0, 1.0));
+    float x = elevation + dip;
+    // Wide above the horizon (about 4°), thin below it.
+    float glow = x >= 0.0 ? exp(-x / 0.07) : exp(x / 0.015);
+    gl_FragColor = vec4(0.32, 0.5, 1.0, glow * uOpacity);
+  }
+`;
+
+/**
+ * A faint blue haze along the horizon: the air seen edge-on. It grows as the
+ * Arrival comes down, and stays, faint, at the Hero.
+ */
+function HorizonHaze() {
+  const material = useMemo(
+    () =>
+      new ShaderMaterial({
+        vertexShader: constellationVertexShader,
+        fragmentShader: hazeFragmentShader,
+        uniforms: { uOpacity: { value: 0.22 }, uHorizonRadius: { value: length(EARTH_SURFACE_POS) } },
+        // `FadeGroup` scales this opacity. It reaches the shader in `onBeforeRender`.
+        opacity: 0.22,
+        transparent: true,
+        depthWrite: false,
+        blending: AdditiveBlending,
+        side: BackSide,
+      }),
+    [],
+  );
+  useEffect(() => () => material.dispose(), [material]);
+
+  return (
+    <mesh
+      renderOrder={3}
+      frustumCulled={false}
+      material={material}
+      onBeforeRender={(_renderer, _scene, _camera, _geometry, drawn) => {
+        const haze = drawn as ShaderMaterial;
+        haze.uniforms.uOpacity.value = haze.opacity;
+      }}
+    >
+      <sphereGeometry args={[R * 0.88, 64, 48]} />
+    </mesh>
+  );
 }
 
 /** The ground hides most of what is below the horizon. */
