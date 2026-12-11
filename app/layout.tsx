@@ -1,9 +1,11 @@
 import type React from "react";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Instrument_Serif } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { LenisProvider } from "@/components/atoms/lenis-provider";
 import { cn } from "@/lib/utils";
+import { BACKGROUND_HEX } from "@/lib/theme";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 // Body text and labels.
@@ -17,15 +19,12 @@ const instrumentSerif = Instrument_Serif({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_APP_URL || "https://xandreiat.homes",
-  ),
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: "Ellexandrei Esponilla | Cosmic Portfolio",
-    template: "%s | Ellexandrei Esponilla",
+    default: SITE_TITLE,
+    template: `%s | ${SITE_NAME}`,
   },
-  description:
-    "Projects and astrophotos by Ellexandrei Esponilla, a computer science student at De La Salle University and a software quality assurance intern at Diwa Learning Systems.",
+  description: SITE_DESCRIPTION,
   keywords: [
     "Ellexandrei Esponilla",
     "Esponilla",
@@ -59,31 +58,33 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_US",
-    url: process.env.NEXT_PUBLIC_APP_URL || "https://xandreiat.homes",
-    title: "Ellexandrei Esponilla | Cosmic Portfolio",
-    description:
-      "Projects and astrophotos by Ellexandrei Esponilla, a computer science student at De La Salle University and a software quality assurance intern at Diwa Learning Systems.",
+    url: SITE_URL,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
     siteName: "Ellexandrei Esponilla Portfolio",
     images: [
       {
         url: "/opengraph-image",
         width: 1200,
         height: 630,
-        alt: "Ellexandrei Esponilla | Cosmic Portfolio",
+        alt: SITE_TITLE,
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Ellexandrei Esponilla | Cosmic Portfolio",
-    description:
-      "Projects and astrophotos by Ellexandrei Esponilla, a computer science student at De La Salle University and a software quality assurance intern at Diwa Learning Systems.",
-    creator: "@xandreiAThome",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
     images: ["/opengraph-image"],
   },
   alternates: {
     canonical: "/",
   },
+};
+
+// Mobile browsers color the address bar with it, and Discord colors the link preview.
+export const viewport: Viewport = {
+  themeColor: BACKGROUND_HEX,
 };
 
 export default function RootLayout({
