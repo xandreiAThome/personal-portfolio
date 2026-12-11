@@ -79,7 +79,8 @@ export function anchoredContentLayout(layout: SceneLayout): AnchoredContentLayou
   // The desktop title is larger, so it sits higher to keep a gap above the Hero Plate.
   const heroHeadingDesktopDir = horizonDirection(27, az);
   const heroHeadingDesktopPos = add(surface, scale(heroHeadingDesktopDir, heroDist));
-  const heroPlatePos = add(surface, scale(horizonDirection(7.8, az), heroDist));
+  // High enough that the desktop Hero Plate clears the 3° Skyline at any azimuth and on shorter desktop screens.
+  const heroPlatePos = add(surface, scale(horizonDirection(9.5, az), heroDist));
   const heroMobileLeader = add(surface, scale(horizonDirection(5.0, az), heroDist));
 
   // Tilt the resting Hero Plate slightly in space so it visibly tilts as the camera climbs off Manila.
