@@ -8,6 +8,7 @@ import {
   heroPlateState,
   isInFrontOfCamera,
   objectCssMatrix,
+  PLATE_TRANSFORM_ORIGIN,
   plateBasis,
   plateWorldScale,
 } from "./plate";
@@ -55,6 +56,14 @@ describe("CSS3D matrices", () => {
     expect(objCss.startsWith("translate(-50%,-50%) matrix3d(")).toBe(true);
     expect(camCss).not.toContain("NaN");
     expect(objCss).not.toContain("NaN");
+  });
+
+  it("hangs a top-aligned Plate from the middle of its top edge", () => {
+    const objMat = new Matrix4().makeTranslation(0, 0, 0);
+    expect(objectCssMatrix(objMat, 0.1, "top").startsWith("translate(-50%,0) matrix3d(")).toBe(true);
+    // The transform turns the box about the same point that the anchor holds.
+    expect(PLATE_TRANSFORM_ORIGIN.center).toBe("50% 50%");
+    expect(PLATE_TRANSFORM_ORIGIN.top).toBe("50% 0");
   });
 });
 

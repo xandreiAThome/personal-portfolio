@@ -13,7 +13,7 @@ import { Plate, type PlateProjection } from "@/components/organisms/scene/plate-
 import { CaptionLeaderLine, usePhoneCaption } from "@/components/organisms/phone-caption";
 import { useIsMobile } from "@/lib/browser-support";
 import type { Section } from "@/lib/content";
-import { contactAnchors, type PlateAnchor } from "@/lib/journey/anchors";
+import { CONTACT_CARD_CONTENT_MAX_HEIGHT_CSS, contactAnchors, type PlateAnchor } from "@/lib/journey/anchors";
 import { contactPlateState } from "@/lib/journey/plate";
 import { sampleTimeline } from "@/lib/journey/timeline";
 import type { Vec3 } from "@/lib/sky/vector";
@@ -29,9 +29,9 @@ interface ContactStretchProps {
  *
  * - Live scene: the Contact Hold, the last span of the timeline. The 3D
  *   heading is in the scene (see `ContactHeading` in journey-scene.tsx). On
- *   wide screens the Section intro and the contact form sit on a framed Plate
- *   and the social links on a glow Plate, beside the "you are here" marker,
- *   and the data credits and the copyright are a small mono caption under the
+ *   wide screens the Section intro, the contact form and the social links sit
+ *   on one framed card that hangs under the heading, beside the "you are here"
+ *   marker, and the data credits and the copyright are a small mono caption under the
  *   galaxy. On phones all of it shows in the bottom caption area, joined to
  *   the Sun by a leader line.
  * - Static fallback (no WebGL or accessible mode): Contact and the footer
@@ -113,30 +113,30 @@ export function ContactStretch({ contact, astrophotoDistances }: ContactStretchP
             getOpacity={() => latestState.current().opacity}
           />
         ) : (
-          <>
-            <Plate
-              id="contact-form-plate"
-              projection={projection(anchors?.form)}
-              backing="framed"
-              stop="contact"
-              className="w-[420px] text-left"
-              getState={() => latestState.current()}
+          <Plate
+            id="contact-card-plate"
+            projection={projection(anchors?.card)}
+            align="top"
+            backing="framed"
+            stop="contact"
+            className="w-[420px] text-left"
+            getState={() => latestState.current()}
+          >
+            {/* On a short screen the card stops above the credits caption and scrolls inside itself. */}
+            <div
+              data-lenis-prevent
+              className="-mr-3 overflow-y-auto pr-3"
+              style={{ maxHeight: CONTACT_CARD_CONTENT_MAX_HEIGHT_CSS }}
             >
-              <p className="data-label mb-3 text-[10px] text-muted-foreground">Engagement</p>
               <Markdown html={contact.body} className="mb-5 text-sm leading-relaxed text-foreground/90" />
-              <ContactForm messageRows={4} />
-            </Plate>
-            <Plate
-              id="contact-links-plate"
-              projection={projection(anchors?.links)}
-              backing="glow"
-              stop="contact"
-              className="w-[420px] text-left"
-              getState={() => latestState.current()}
-            >
-              <SocialLinks links={contact.socialLinks} variant="row" />
-            </Plate>
-          </>
+              <ContactForm messageRows={3} />
+              <SocialLinks
+                links={contact.socialLinks}
+                variant="row"
+                className="mt-5 border-t border-hairline pt-3"
+              />
+            </div>
+          </Plate>
         )}
       </section>
       {!isMobile && (

@@ -37,7 +37,7 @@ interface SocialLinksProps {
   links: Section<"contact">["socialLinks"];
   /**
    * "list": one link per row with hairlines between them (the stacked page).
-   * "row": the links side by side on one line, for the short glow Plate in the scene.
+   * "row": the links side by side on one line, at the foot of the contact card in the scene.
    * "compact": smaller rows, for the phone caption.
    */
   variant?: "list" | "row" | "compact";
@@ -56,7 +56,13 @@ export function SocialLinks({ links, variant = "list", className }: SocialLinksP
 
   return (
     <div className={className}>
-      <h3 className={cn("data-label text-muted-foreground", compact || row ? "mb-1.5 text-[10px]" : "mb-2")}>
+      {/* In the row, the hairline above the links sets them apart: the heading is for screen readers only. */}
+      <h3
+        className={cn(
+          "data-label text-muted-foreground",
+          row ? "sr-only" : compact ? "mb-1.5 text-[10px]" : "mb-2",
+        )}
+      >
         Orbital Links
       </h3>
       <ul className={cn("flex", row ? "flex-wrap gap-x-6 gap-y-1" : "flex-col border-t border-hairline")}>

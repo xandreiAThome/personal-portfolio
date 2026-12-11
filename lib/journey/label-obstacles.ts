@@ -4,7 +4,7 @@
 import type { Camera } from "three/src/cameras/Camera.js";
 import type { Matrix4 } from "three/src/math/Matrix4.js";
 import { Vector3 } from "three/src/math/Vector3.js";
-import { canvasPixels } from "./plate";
+import { canvasPixels, type PlateAlign } from "./plate";
 import type { ScreenRect } from "./label-overlap";
 
 /** A rectangle in the local plane of an object (its x and y axes), in scene units. */
@@ -49,19 +49,19 @@ export function projectedPlaneRect(
   return { left, top, right, bottom };
 }
 
-/** The screen box of a `width` x `height` px element drawn at `scale` around `center`. */
-export function centeredRect(
-  center: { x: number; y: number },
+/**
+ * The screen box of a flat Plate of `width` by `height` CSS pixels, drawn at
+ * `scale` around its projected anchor (`center`) or hanging from it (`top`).
+ */
+export function anchoredRect(
+  anchor: { x: number; y: number },
   width: number,
   height: number,
   scale = 1,
+  align: PlateAlign = "center",
 ): ScreenRect {
   const halfWidth = (width * scale) / 2;
-  const halfHeight = (height * scale) / 2;
-  return {
-    left: center.x - halfWidth,
-    top: center.y - halfHeight,
-    right: center.x + halfWidth,
-    bottom: center.y + halfHeight,
-  };
+  const scaledHeight = height * scale;
+  const top = align === "top" ? anchor.y : anchor.y - scaledHeight / 2;
+  return { left: anchor.x - halfWidth, top, right: anchor.x + halfWidth, bottom: top + scaledHeight };
 }

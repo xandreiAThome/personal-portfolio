@@ -9,7 +9,7 @@ import {
   EARTH_SURFACE_POS,
   earthToSunPath,
 } from "./earth-to-sun";
-import { pointInFrame, type HoldFrame } from "./hold-frame";
+import { CAMERA_FOV_DEG, pointInFrame, type HoldFrame } from "./hold-frame";
 import { projectsIntroFrame, starHoldFrame, type ProjectStarPosition } from "./star-flight";
 import {
   astrophotosIntroFrame,
@@ -269,15 +269,17 @@ export interface PlateAnchor {
 
 /** The 3D anchors of the Contact Hold at the Milky Way. */
 export interface ContactAnchors {
-  /** The 3D Contact heading on a wide screen (above the form Plate) and on a phone. */
+  /** The 3D Contact heading on a wide screen (above the contact card) and on a phone. */
   headingDesktopPosition: Vec3;
   headingMobilePosition: Vec3;
   headingDesktopSize: number;
   headingMobileSize: number;
-  /** The framed Plate with the Section intro and the contact form, left of the "you are here" marker. */
-  form: PlateAnchor;
-  /** The glow Plate with the social links, in a row under the form Plate. */
-  links: PlateAnchor;
+  /**
+   * The framed card with the Section intro, the contact form and the social
+   * links, left of the "you are here" marker. The anchor is the middle of the
+   * card's top edge: the card hangs down from it.
+   */
+  card: PlateAnchor;
   /** The small mono credits caption under the galaxy, like the caption on an atlas plate. */
   credits: PlateAnchor;
   /** The Sun ("you are here"), where the phone caption's leader line points. */
@@ -286,16 +288,43 @@ export interface ContactAnchors {
 
 /** Where the Contact content sits in the galaxy view, as tangent offsets (x right, y up) per unit of depth. */
 const CONTACT_PLACEMENT = {
-  form: { x: -0.56, y: 0.03 },
-  links: { x: -0.56, y: -0.33 },
+  card: { x: -0.56, y: 0.35 },
   credits: { x: 0.1, y: -0.47 },
   heading: { wide: { x: -0.56, y: 0.42 }, narrow: { x: 0.035, y: 0.0 } },
   headingSize: { wide: 0.05, narrow: 0.04 },
 } as const;
 
+/** Where a point at tangent offset `y` shows on the screen, as a share of the screen height from the top. */
+const screenFractionFromTop = (y: number) => (1 - y / Math.tan(((CAMERA_FOV_DEG / 2) * Math.PI) / 180)) / 2;
+
+/** Where the contact card's top edge sits on a wide screen at the Contact Hold, as a share of the screen height from the top. */
+export const contactCardTop = screenFractionFromTop(CONTACT_PLACEMENT.card.y);
+
+/** Where the center of the credits caption sits on a wide screen at the Contact Hold, as a share of the screen height from the top. */
+export const contactCaptionCenter = screenFractionFromTop(CONTACT_PLACEMENT.credits.y);
+
 /**
- * The 3D anchors of the Contact Hold: the 3D heading, the form and links
- * Plates in a column left of the "you are here" marker, and the credits
+ * The pixels that the contact card leaves out between its top edge and the
+ * caption's center: half the two-line caption (19), the gap above the
+ * caption (16), and the card's padding and border (42).
+ */
+const CARD_RESERVED_PX = 77;
+
+/**
+ * The most height, in CSS pixels, that the contact card's content takes on a
+ * wide screen `viewportHeight` pixels tall, so the card stops above the
+ * credits caption. A taller content scrolls inside the card.
+ */
+export function contactCardContentMaxHeight(viewportHeight: number): number {
+  return (contactCaptionCenter - contactCardTop) * viewportHeight - CARD_RESERVED_PX;
+}
+
+/** `contactCardContentMaxHeight` as a CSS length, for any screen height. */
+export const CONTACT_CARD_CONTENT_MAX_HEIGHT_CSS = `calc(${((contactCaptionCenter - contactCardTop) * 100).toFixed(2)}dvh - ${CARD_RESERVED_PX}px)`;
+
+/**
+ * The 3D anchors of the Contact Hold: the 3D heading, the contact card in a
+ * column left of the "you are here" marker, and the credits
  * caption under the galaxy, placed in the galaxy camera frames on a wide screen and on a phone.
  */
 export function contactAnchors(layout: SceneLayout): ContactAnchors {
@@ -317,8 +346,7 @@ export function contactAnchors(layout: SceneLayout): ContactAnchors {
     headingMobilePosition: pointInFrame(narrow, heading.narrow.x, heading.narrow.y),
     headingDesktopSize: wide.depth * headingSize.wide,
     headingMobileSize: narrow.depth * headingSize.narrow,
-    form: plate(CONTACT_PLACEMENT.form),
-    links: plate(CONTACT_PLACEMENT.links),
+    card: plate(CONTACT_PLACEMENT.card),
     credits: plate(CONTACT_PLACEMENT.credits),
     mobileLeaderAnchor: wide.object,
   };

@@ -2,6 +2,9 @@ import type { CameraPose } from "./progress";
 import { orthogonalUp } from "./earth-to-sun";
 import { add, cross, normalize, scale, sub, type Vec3 } from "@/lib/sky/vector";
 
+/** The scene camera's vertical field of view, in degrees. */
+export const CAMERA_FOV_DEG = 60;
+
 /** Where an object sits on the screen at its Hold, as tangent offsets from the screen center, per unit of depth. */
 export interface ScreenOffset {
   right: number;

@@ -81,14 +81,33 @@ export function cameraCssMatrix(matrixWorldInverse: Matrix4): string {
 }
 
 /**
- * Formats an object's world matrix (rotation + translation, unit scale) as a
- * CSS3D transform where each CSS pixel measures `worldPerPx` scene units.
+ * Which point of a Plate sits on its anchor: its center, or the middle of its
+ * top edge, so a Plate of any height hangs down from the anchor.
  */
-export function objectCssMatrix(worldMatrix: Matrix4, worldPerPx: number): string {
+export type PlateAlign = "center" | "top";
+
+/** The CSS `transform-origin` that goes with each `PlateAlign`: the box turns about its anchored point. */
+export const PLATE_TRANSFORM_ORIGIN: Record<PlateAlign, string> = {
+  center: "50% 50%",
+  top: "50% 0",
+};
+
+/** The CSS translation that moves each `PlateAlign`'s anchored point to the box's own origin. */
+export const PLATE_ALIGN_TRANSLATE: Record<PlateAlign, string> = {
+  center: "translate(-50%,-50%)",
+  top: "translate(-50%,0)",
+};
+
+/**
+ * Formats an object's world matrix (rotation + translation, unit scale) as a
+ * CSS3D transform where each CSS pixel measures `worldPerPx` scene units. Use
+ * it with `PLATE_TRANSFORM_ORIGIN[align]` as the box's transform origin.
+ */
+export function objectCssMatrix(worldMatrix: Matrix4, worldPerPx: number, align: PlateAlign = "center"): string {
   const e = worldMatrix.elements;
   const s = worldPerPx;
   return (
-    "translate(-50%,-50%) matrix3d(" +
+    `${PLATE_ALIGN_TRANSLATE[align]} matrix3d(` +
     `${epsilon(e[0] * s)},${epsilon(e[1] * s)},${epsilon(e[2] * s)},${epsilon(e[3])},` +
     `${epsilon(-e[4] * s)},${epsilon(-e[5] * s)},${epsilon(-e[6] * s)},${epsilon(e[7])},` +
     `${epsilon(e[8] * s)},${epsilon(e[9] * s)},${epsilon(e[10] * s)},${epsilon(e[11])},` +

@@ -21,14 +21,17 @@ import {
   cameraCssMatrix,
   isInFrontOfCamera,
   objectCssMatrix,
+  PLATE_ALIGN_TRANSLATE,
+  PLATE_TRANSFORM_ORIGIN,
   plateBasis,
+  type PlateAlign,
   plateWorldScale,
 } from "@/lib/journey/plate";
 import { cn } from "@/lib/utils";
 import { FrameCorners } from "@/components/atoms/frame";
 import { dot, sub, type Vec3 } from "@/lib/sky/vector";
 import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
-import { centeredRect, projectedPlaneRect } from "@/lib/journey/label-obstacles";
+import { anchoredRect, projectedPlaneRect } from "@/lib/journey/label-obstacles";
 import type { ScreenRect } from "@/lib/journey/label-overlap";
 import type { JourneyStopId } from "@/lib/journey/step-scroll";
 
@@ -40,6 +43,8 @@ export interface PlateProjection {
   restQuaternion: Quaternion;
   /** Reference distance at the Plate's Hold where 1 CSS px = 1 screen px. */
   holdDistance: number;
+  /** Which point of the Plate sits on the anchor. Default `center`. */
+  align?: PlateAlign;
 }
 
 /** Descriptor for one 3D HTML Plate projected into the scene. */
@@ -207,6 +212,7 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
           const { stage, cameraLayer, box } = elements;
           entry.screenRect = null;
           const { opacity, faceWeight } = descriptor.getState();
+          const align = descriptor.align ?? "center";
           const inFront = isInFrontOfCamera(
             descriptor.anchor,
             camPos,
@@ -230,9 +236,9 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
             stage.style.perspective = "none";
             cameraLayer.style.transform = "none";
             const scale = descriptor.holdDistance / depth;
-            box.style.transform = `translate(${target.x.toFixed(2)}px, ${target.y.toFixed(2)}px) translate(-50%,-50%) scale(${scale.toFixed(4)})`;
+            box.style.transform = `translate(${target.x.toFixed(2)}px, ${target.y.toFixed(2)}px) ${PLATE_ALIGN_TRANSLATE[align]} scale(${scale.toFixed(4)})`;
             if (isObstacle) {
-              entry.screenRect = centeredRect(target, entry.size.width, entry.size.height, scale);
+              entry.screenRect = anchoredRect(target, entry.size.width, entry.size.height, scale, align);
             }
             continue;
           }
@@ -247,14 +253,15 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
           worldMatrix.compose(posVec, quat, oneScale);
           const worldPerPx = plateWorldScale(descriptor.holdDistance, camera.fov, size.height);
 
-          box.style.transform = objectCssMatrix(worldMatrix, worldPerPx);
+          box.style.transform = objectCssMatrix(worldMatrix, worldPerPx, align);
           if (isObstacle) {
-            // The box is drawn centered on its anchor, each CSS pixel `worldPerPx` scene units.
+            // The box is drawn on its anchor as `align` says, each CSS pixel `worldPerPx` scene units.
             const halfWidth = (entry.size.width * worldPerPx) / 2;
-            const halfHeight = (entry.size.height * worldPerPx) / 2;
+            const height = entry.size.height * worldPerPx;
+            const top = align === "top" ? 0 : height / 2;
             entry.screenRect = projectedPlaneRect(
               worldMatrix,
-              { left: -halfWidth, right: halfWidth, bottom: -halfHeight, top: halfHeight },
+              { left: -halfWidth, right: halfWidth, bottom: top - height, top },
               camera,
               size,
             );
@@ -311,6 +318,8 @@ export interface PlateProps {
   inert?: boolean;
   /** Marks the outer framed box (including its padding) as an intro plate so 3D sky picking ignores it. */
   isIntroPlate?: boolean;
+  /** Which point of the Plate sits on its anchor: its center (default), or the middle of its top edge. */
+  align?: PlateAlign;
   className?: string;
   children: React.ReactNode;
 }
@@ -329,6 +338,7 @@ export function Plate({
   ariaHidden = false,
   inert = false,
   isIntroPlate = false,
+  align = "center",
   className,
   children,
 }: PlateProps) {
@@ -365,10 +375,11 @@ export function Plate({
         anchor,
         restQuaternion,
         holdDistance,
+        align,
         getState: () => latestState.current(),
       },
     );
-  }, [stage, id, anchor, restQuaternion, holdDistance]);
+  }, [stage, id, anchor, restQuaternion, holdDistance, align]);
 
   return (
     <div
@@ -388,7 +399,7 @@ export function Plate({
         <div
           ref={boxRef}
           className="pointer-events-none absolute left-0 top-0 opacity-0 will-change-transform"
-          style={{ backfaceVisibility: "hidden" }}
+          style={{ backfaceVisibility: "hidden", transformOrigin: PLATE_TRANSFORM_ORIGIN[align] }}
         >
           <div
             data-intro-plate={isIntroPlate ? "true" : undefined}

@@ -5,7 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 type TurnstileAPI = {
-  render: (container: HTMLElement, options: { sitekey: string }) => string;
+  render: (
+    container: HTMLElement,
+    options: { sitekey: string; appearance?: "always" | "execute" | "interaction-only" },
+  ) => string;
   getResponse: (widgetId: string) => string;
   reset: (widgetId: string) => void;
 };
@@ -32,7 +35,8 @@ interface ContactFormProps {
  * The contact form: name, email and message, sent as JSON to `/api/contact`
  * (SMTP on the server). A hidden honeypot field catches bots. If
  * `NEXT_PUBLIC_TURNSTILE_SITEKEY` is set, the Cloudflare Turnstile widget
- * loads and its token goes with the message. Render it once per page, so the
+ * loads, shows only when Cloudflare asks for a challenge, and its token goes
+ * with the message. Render it once per page, so the
  * widget and its ids stay unique.
  */
 export function ContactForm({ compact = false, messageRows = 5, className }: ContactFormProps) {
@@ -59,8 +63,10 @@ export function ContactForm({ compact = false, messageRows = 5, className }: Con
       try {
         if (window.turnstile && turnstileRef.current) {
           // render returns an integer widget id
+          // `interaction-only`: the widget takes no space unless Cloudflare asks the visitor for a challenge.
           widgetIdRef.current = window.turnstile.render(turnstileRef.current, {
             sitekey: siteKey,
+            appearance: "interaction-only",
           });
         }
       } catch (e) {
@@ -199,10 +205,8 @@ export function ContactForm({ compact = false, messageRows = 5, className }: Con
         />
       </div>
 
-      {/* Cloudflare Turnstile widget placeholder */}
-      <div>
-        <div id="cf-turnstile" ref={turnstileRef} />
-      </div>
+      {/* Cloudflare Turnstile widget. Before it renders, it takes no space in the form. */}
+      <div id="cf-turnstile" ref={turnstileRef} className="empty:hidden" />
 
       <div className="flex flex-col gap-3">
         <button

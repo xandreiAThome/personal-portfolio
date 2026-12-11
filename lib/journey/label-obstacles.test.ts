@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from "three";
-import { centeredRect, projectedPlaneRect } from "./label-obstacles";
+import { anchoredRect, projectedPlaneRect } from "./label-obstacles";
 
 const SIZE = { width: 1440, height: 900 };
 
@@ -63,14 +63,23 @@ describe("projectedPlaneRect", () => {
   });
 });
 
-describe("centeredRect", () => {
+describe("anchoredRect", () => {
   it("gives the screen box of a flat Plate drawn around its projected anchor", () => {
     // A 400 x 300 px Plate drawn at half size around (720, 450).
-    expect(centeredRect({ x: 720, y: 450 }, 400, 300, 0.5)).toEqual({
+    expect(anchoredRect({ x: 720, y: 450 }, 400, 300, 0.5)).toEqual({
       left: 620,
       top: 375,
       right: 820,
       bottom: 525,
+    });
+  });
+
+  it("gives the screen box of a flat Plate that hangs from its projected anchor", () => {
+    expect(anchoredRect({ x: 720, y: 450 }, 400, 300, 0.5, "top")).toEqual({
+      left: 620,
+      top: 450,
+      right: 820,
+      bottom: 600,
     });
   });
 });

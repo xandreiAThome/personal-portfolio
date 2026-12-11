@@ -37,6 +37,7 @@ import {
   sampleEntryView,
   type EntryViewSample,
 } from "@/lib/journey/entry-view";
+import { CAMERA_FOV_DEG } from "@/lib/journey/hold-frame";
 import { contactPlateState } from "@/lib/journey/plate";
 import { cameraPose, type CameraPose } from "@/lib/journey/progress";
 import { DEEP_SKY_HOLD_DEPTH, deepSkyFlightPath } from "@/lib/journey/deep-sky-flight";
@@ -375,7 +376,7 @@ export default function JourneyScene({
     // `data-quality`: the quality step the scene draws at, for testing.
     <div className="absolute inset-0" data-quality={quality.level}>
       <Canvas
-        camera={{ fov: 60, near: 0.5, far: 60_000, position: [0, 0, 0] }}
+        camera={{ fov: CAMERA_FOV_DEG, near: 0.5, far: 60_000, position: [0, 0, 0] }}
         dpr={[1, maxPixelRatio]}
         gl={{ antialias: false, powerPreference: "high-performance" }}
         onCreated={({ gl }) => {

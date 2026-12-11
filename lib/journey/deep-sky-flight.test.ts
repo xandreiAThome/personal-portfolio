@@ -4,7 +4,14 @@ import { deepSkyPosition, nearbyStarPosition, sceneLayout } from "@/lib/sky/layo
 import { findNearbyStar } from "@/lib/sky/stars";
 import { add, dot, length, normalize, scale, sub, type Vec3 } from "@/lib/sky/vector";
 import type { CameraPose } from "./progress";
-import { astrophotoContentLayout, astrophotosIntroAnchors, contactAnchors } from "./anchors";
+import {
+  astrophotoContentLayout,
+  astrophotosIntroAnchors,
+  contactAnchors,
+  contactCaptionCenter,
+  contactCardContentMaxHeight,
+  contactCardTop,
+} from "./anchors";
 import { orthogonalUp } from "./earth-to-sun";
 import {
   ENTRY_FLIGHT_MS,
@@ -227,29 +234,40 @@ describe("contactAnchors", () => {
   const contactHold = timeline.holdOf("contact")!;
   const anchors = contactAnchors(layout);
 
-  it("puts the form and links Plates left of the 'you are here' marker, with the 3D heading above", () => {
+  it("hangs the contact card under the 3D heading, left of the 'you are here' marker", () => {
     const pose = deepSkyFlightPath(layout, departure, targets, { narrow: false }).poseAt(
       sampleTimeline(timeline, contactHold.start),
     )!;
-    const sun = onScreen([0, 0, 0], pose, 1440, 900);
-    const form = onScreen(anchors.form.anchor, pose, 1440, 900);
-    const links = onScreen(anchors.links.anchor, pose, 1440, 900);
-    const heading = onScreen(anchors.headingDesktopPosition, pose, 1440, 900);
-
-    // A 420 px form Plate fits left of the marker, inside the screen.
-    expect(form.x - 210).toBeGreaterThan(40);
-    expect(form.x + 210).toBeLessThan(sun.x);
-    expect(Math.abs(form.y - 450)).toBeLessThan(80);
-    expect(heading.y).toBeLessThan(form.y - 230);
-    expect(heading.y).toBeGreaterThan(70);
-    expect(Math.abs(heading.x - form.x)).toBeLessThan(5);
-    // The links sit in a row under the form, also left of the marker.
-    expect(Math.abs(links.x - form.x)).toBeLessThan(5);
-    expect(links.y).toBeGreaterThan(form.y + 220);
-    expect(links.y).toBeLessThan(800);
+    for (const [width, height] of [
+      [1874, 886],
+      [1440, 900],
+      [1920, 1080],
+      [1280, 720],
+    ]) {
+      const sun = onScreen([0, 0, 0], pose, width, height);
+      const card = onScreen(anchors.card.anchor, pose, width, height);
+      const heading = onScreen(anchors.headingDesktopPosition, pose, width, height);
+      // The 420 px card fits left of the marker, inside the screen.
+      expect(card.x - 210).toBeGreaterThan(40);
+      expect(card.x + 210).toBeLessThan(sun.x);
+      expect(Math.abs(heading.x - card.x)).toBeLessThan(5);
+      // The heading is about 6 % of the screen height tall: the card's top
+      // edge leaves a gap of at least 16 px under it.
+      expect(card.y - (heading.y + 0.031 * height)).toBeGreaterThan(16);
+      expect(heading.y).toBeGreaterThan(70);
+      // The card's top edge and the caption's center are where
+      // `contactCardTop` and `contactCaptionCenter` say, so the card's CSS can
+      // stop the card above the caption.
+      const credits = onScreen(anchors.credits.anchor, pose, width, height);
+      expect(Math.abs(card.y / height - contactCardTop)).toBeLessThan(0.01);
+      expect(Math.abs(credits.y / height - contactCaptionCenter)).toBeLessThan(0.01);
+    }
+    // On a 720 px tall screen, the card's 420 px of content fit above the caption.
+    expect(contactCardContentMaxHeight(720)).toBeGreaterThanOrEqual(420);
+    expect(contactCardContentMaxHeight(640)).toBeLessThan(420);
     // Each Plate shows at 1:1 CSS pixels at its depth in front of the camera.
     const forward = normalize(sub(pose.target, pose.position));
-    for (const plate of [anchors.form, anchors.links, anchors.credits]) {
+    for (const plate of [anchors.card, anchors.credits]) {
       expect(plate.holdDistance).toBeCloseTo(dot(sub(plate.anchor, pose.position), forward), -1);
     }
   });
