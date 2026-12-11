@@ -125,6 +125,14 @@ describe("letterStars", () => {
 });
 
 describe("letterHaze", () => {
+  it("is brighter for a small title, as its stars are larger", () => {
+    const mean = (pxPerUnit: number) => {
+      const blobs = letterHaze([{ rings: O, style: 0, line: 0 }], { ...OPTIONS, pxPerUnit });
+      return blobs.reduce((sum, b) => sum + b.brightness, 0) / blobs.length;
+    };
+    expect(mean(30)).toBeGreaterThan(mean(120));
+  });
+
   it("covers only the ink", () => {
     const blobs = letterHaze([{ rings: O, style: 0, line: 0 }], OPTIONS);
     expect(blobs.length).toBeGreaterThan(0);

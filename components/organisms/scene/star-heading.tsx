@@ -179,7 +179,7 @@ const linkFragmentShader = /* glsl */ `
 `;
 
 const LINK_COLOR = new Vector3(0.62, 0.7, 1);
-const LINK_ALPHA = 0.16;
+const LINK_ALPHA = 0.08;
 
 interface Layout {
   letters: LetterShape[];

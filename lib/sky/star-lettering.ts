@@ -65,18 +65,18 @@ export const LETTERING = {
   /** Ink stars per square CSS pixel of letter ink on screen. */
   starsPerInkPx: 0.5,
   /** The legibility floor: no letter gets fewer ink stars than this. */
-  minStarsPerLetter: 36,
+  minStarsPerLetter: 60,
   /** The fringe stars just outside the outline, as a share of the ink stars. */
-  fringeShare: 0.1,
+  fringeShare: 0.04,
   /** How far the fringe reaches outside the outline, in CSS pixels. */
-  fringePx: 2.5,
+  fringePx: 1.5,
   /** Below this cap height in CSS pixels, the stars get larger to stay legible. */
   boostBelowCapPx: 48,
   maxSizeBoost: 1.4,
   /** The haze blob diameter as a share of the font size on screen. */
-  hazeSizeOfCap: 0.1,
+  hazeSizeOfCap: 0.08,
   /** How many haze blobs cover each blob area of ink. */
-  hazeCoverage: 3,
+  hazeCoverage: 5,
 } as const;
 
 /** The timing of the gather, in seconds from its start. */
@@ -246,7 +246,7 @@ export function letterStars(letters: readonly LetterShape[], options: LetteringO
       const depth = Math.min(edge / strokeDepth, 1);
       // Few bright stars, many faint ones.
       const r = random() ** 4;
-      place(x, y, letter, style, "ink", (0.4 + 0.6 * depth) * (0.45 + 1.2 * r), (0.9 + 1.6 * r) * boost);
+      place(x, y, letter, style, "ink", (0.75 + 0.25 * depth) * (0.55 + 0.9 * r), (0.8 + 1.3 * r) * boost);
       placed++;
     }
 
@@ -264,7 +264,7 @@ export function letterStars(letters: readonly LetterShape[], options: LetteringO
     }
 
     if (anchor) {
-      place(anchor.x, anchor.y, letter, style, "anchor", 1.7 + 0.5 * random(), 3.2 * boost);
+      place(anchor.x, anchor.y, letter, style, "anchor", 1.6 + 0.4 * random(), 2.6 * boost);
     }
   });
 
@@ -276,6 +276,8 @@ export function letterHaze(letters: readonly LetterShape[], options: Omit<Letter
   const { pxPerUnit, fontSize, seed = 2 } = options;
   const random = seededRandom(seed);
   const sizePx = fontSize * pxPerUnit * LETTERING.hazeSizeOfCap;
+  // A small title gets a brighter haze, as its stars get larger.
+  const boost = starSizeBoost(fontSize * pxPerUnit);
   const blobs: HazeBlob[] = [];
 
   letters.forEach(({ rings, style }) => {
@@ -288,7 +290,7 @@ export function letterHaze(letters: readonly LetterShape[], options: Omit<Letter
       const x = box.minX + random() * (box.maxX - box.minX);
       const y = box.minY + random() * (box.maxY - box.minY);
       if (!insideRings(x, y, rings)) continue;
-      blobs.push({ x, y, style, size: sizePx * (0.8 + 0.4 * random()), brightness: 0.12 + 0.04 * random() });
+      blobs.push({ x, y, style, size: sizePx * (0.8 + 0.4 * random()), brightness: (0.2 + 0.05 * random()) * boost });
       placed++;
     }
   });
