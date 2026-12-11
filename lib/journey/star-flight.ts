@@ -7,7 +7,7 @@ import {
   type PreparedKeys,
   type ScenePart,
 } from "./earth-to-sun";
-import { blendCameraPoses, type InspectSample } from "./entry-inspect";
+import { blendCameraPoses, type EntryViewSample } from "./entry-view";
 import { flightAt, isHoldAt, piecewiseStops, type TimelineSample } from "./timeline";
 import { nearbyStarPosition, type SceneLayout } from "@/lib/sky/layout";
 import type { SkyPosition } from "@/lib/sky/coordinates";
@@ -109,10 +109,10 @@ export interface StarFlightPath {
    */
   poseAt: (sample: TimelineSample) => CameraPose | null;
   /**
-   * The cross-axis camera pose while entering, inspecting, switching, or
-   * exiting a Project entry. `null` when not inspecting Projects.
+   * The cross-axis camera pose while opening, showing, switching, or
+   * exiting a Project entry. `null` when no Project Entry is open.
    */
-  inspectPose: (inspect: InspectSample) => CameraPose | null;
+  entryViewPose: (entryView: EntryViewSample) => CameraPose | null;
   /** The camera pose at Project `index` (`t` in `[0, 1]`). */
   entryPose: (index: number, t?: number) => CameraPose | null;
   /** The pose at the end of the Projects Intro Hold, where the next Waypoint takes over. */
@@ -123,7 +123,7 @@ export interface StarFlightPath {
  * The camera path among the nearby stars:
  * - Vertical Journey: the long Flight out of the Solar System to the wide
  *   Projects Intro overview, and the Projects Intro Hold.
- * - Cross-axis opt-in inspection: smooth flights from the overview into any
+ * - Opt-in Entry views: smooth flights from the overview into any
  *   Project star, arced flights between Project stars, and back to the overview.
  */
 export function starFlightPath(
@@ -188,13 +188,13 @@ export function starFlightPath(
   const entryPose = (index: number, t = 0): CameraPose | null =>
     frames[index] ? holdPoseOf(frames[index], t) : null;
 
-  const inspectPose = (inspect: InspectSample): CameraPose | null => {
-    if (inspect.section !== "projects") return null;
-    if (!inspect.flight) {
-      return inspect.settledIndex !== null ? entryPose(inspect.settledIndex, 0) : null;
+  const entryViewPose = (entryView: EntryViewSample): CameraPose | null => {
+    if (entryView.section !== "projects") return null;
+    if (!entryView.flight) {
+      return entryView.settledIndex !== null ? entryPose(entryView.settledIndex, 0) : null;
     }
 
-    const { kind, fromIndex, toIndex, t, fromPose } = inspect.flight;
+    const { kind, fromIndex, toIndex, t, fromPose } = entryView.flight;
     if (kind === "depart") return null;
 
     if (kind === "enter" && toIndex !== null && frames[toIndex]) {
@@ -219,7 +219,7 @@ export function starFlightPath(
     return null;
   };
 
-  return { poseAt, inspectPose, entryPose, exitPose };
+  return { poseAt, entryViewPose, entryPose, exitPose };
 }
 
 /**

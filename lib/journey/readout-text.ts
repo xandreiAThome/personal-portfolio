@@ -210,7 +210,7 @@ const CONTACT_READOUT: ReadoutText = {
  * The live readout for a vertical timeline sample: the counting distance
  * during a Flight, and the distance to the galactic center at the Contact
  * Hold. `null` during the other Holds (where `DistanceReadout` shows the
- * Waypoint's regional readout, unless an opt-in entry is being inspected).
+ * Waypoint's regional readout, unless an opt-in entry is open in its Entry).
  */
 export function liveReadout(sample: TimelineSample, distances: FlightDistanceOptions): ReadoutText | null {
   if (isHoldAt(sample, "contact")) return CONTACT_READOUT;

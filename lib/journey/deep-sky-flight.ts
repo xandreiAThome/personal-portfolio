@@ -8,7 +8,7 @@ import {
   type PreparedKeys,
   type ScenePart,
 } from "./earth-to-sun";
-import { blendCameraPoses, type InspectSample } from "./entry-inspect";
+import { blendCameraPoses, type EntryViewSample } from "./entry-view";
 import { flightAt, isHoldAt, piecewiseStops, type TimelineSample } from "./timeline";
 import { deepSkyPosition, type SceneLayout } from "@/lib/sky/layout";
 import type { SkyPosition } from "@/lib/sky/coordinates";
@@ -226,10 +226,10 @@ export interface DeepSkyFlightPath {
    */
   poseAt: (sample: TimelineSample) => CameraPose | null;
   /**
-   * The cross-axis camera pose while entering, inspecting, switching, or
-   * exiting an Astrophoto entry. `null` when not inspecting Astrophotos.
+   * The cross-axis camera pose while opening, showing, switching, or
+   * exiting an Astrophoto entry. `null` when no Astrophoto Entry is open.
    */
-  inspectPose: (inspect: InspectSample) => CameraPose | null;
+  entryViewPose: (entryView: EntryViewSample) => CameraPose | null;
   /** The camera pose at Astrophoto `index` (`t` in `[0, 1]`). */
   entryPose: (index: number, t?: number) => CameraPose | null;
   /** The pose where the Flight out of the galaxy to the Milky Way starts. */
@@ -242,7 +242,7 @@ export interface DeepSkyFlightPath {
  *   Intro overview (and its Hold), then out of the galaxy to the whole Milky
  *   Way and the Contact Hold. Without Astrophotos, the Flight goes from the
  *   Projects Intro straight to the Milky Way.
- * - Cross-axis opt-in inspection: smooth flights from the overview out to each
+ * - Opt-in Entry views: smooth flights from the overview out to each
  *   deep-sky object in its true direction, great-circle flights between objects,
  *   and back to the overview.
  */
@@ -282,13 +282,13 @@ export function deepSkyFlightPath(
   const entryPose = (index: number, t = 0): CameraPose | null =>
     frames[index] ? holdPoseOf(frames[index], t) : null;
 
-  const inspectPose = (inspect: InspectSample): CameraPose | null => {
-    if (inspect.section !== "astrophotos" || frames.length === 0) return null;
-    if (!inspect.flight) {
-      return inspect.settledIndex !== null ? entryPose(inspect.settledIndex, 0) : null;
+  const entryViewPose = (entryView: EntryViewSample): CameraPose | null => {
+    if (entryView.section !== "astrophotos" || frames.length === 0) return null;
+    if (!entryView.flight) {
+      return entryView.settledIndex !== null ? entryPose(entryView.settledIndex, 0) : null;
     }
 
-    const { kind, fromIndex, toIndex, t, fromPose } = inspect.flight;
+    const { kind, fromIndex, toIndex, t, fromPose } = entryView.flight;
     if (kind === "depart") return null;
 
     if (kind === "enter" && toIndex !== null && frames[toIndex]) {
@@ -313,7 +313,7 @@ export function deepSkyFlightPath(
     return null;
   };
 
-  return { poseAt, inspectPose, entryPose, exitPose };
+  return { poseAt, entryViewPose, entryPose, exitPose };
 }
 
 /** How visible each part of the scene is at the Astrophotos Intro Hold and Astrophoto entries. */

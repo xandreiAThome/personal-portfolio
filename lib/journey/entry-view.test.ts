@@ -1,25 +1,25 @@
 import { describe, expect, it } from "vitest";
 import {
   blendCameraPoses,
-  createIdleInspect,
+  createIdleEntryView,
   currentEntry,
   entryPlateState,
-  INSPECT_DURATIONS_MS,
-  inspectFlightCaption,
-  inspectReadout,
+  ENTRY_FLIGHT_MS,
+  entryFlightCaption,
+  entryReadout,
   introPlateState,
   isExitingEntry,
-  isInspecting,
-  sampleInspect,
-  sectionUnderInspection,
-  settleInspect,
-  settleInspectIfElapsed,
-  startDepartInspect,
-  startEnterInspect,
-  startExitInspect,
-  startSwitchInspect,
+  isInEntry,
+  sampleEntryView,
+  entryViewSection,
+  settleEntryView,
+  settleEntryViewIfElapsed,
+  startLeaveEntry,
+  startOpenEntry,
+  startCloseEntry,
+  startSwitchEntry,
   wrapEntryIndex,
-} from "./entry-inspect";
+} from "./entry-view";
 import { buildTimeline, sampleTimeline } from "./timeline";
 
 describe("wrapEntryIndex", () => {
@@ -32,74 +32,74 @@ describe("wrapEntryIndex", () => {
   });
 });
 
-describe("entry inspection Flights and Plate states", () => {
+describe("Entry view Flights and Plate states", () => {
   const timeline = buildTimeline({ projectCount: 3, astrophotoCount: 2 });
   const projectsSample = sampleTimeline(timeline, timeline.holdOf("projects")!.start + 0.5);
   const toProjectsSample = sampleTimeline(timeline, timeline.flightById("flight-about-to-projects")!.start + 0.9 * 2.5);
 
   it("shows the Section Intro Plate at its vertical Hold and hides it when entering an entry", () => {
-    const idle = sampleInspect(createIdleInspect(), 1000);
+    const idle = sampleEntryView(createIdleEntryView(), 1000);
     expect(introPlateState(projectsSample, idle, "projects")).toEqual({ opacity: 1, faceWeight: 1 });
     expect(introPlateState(projectsSample, idle, "astrophotos")).toEqual({ opacity: 0, faceWeight: 0 });
     expect(introPlateState(toProjectsSample, idle, "projects").opacity).toBeGreaterThan(0);
 
     // Entering Project #1: Intro tilts away early, Project #1 turns in near arrival.
-    const entering = startEnterInspect("projects", 1, 1000);
-    const early = sampleInspect(entering, 1000 + INSPECT_DURATIONS_MS.enter * 0.12);
+    const entering = startOpenEntry("projects", 1, 1000);
+    const early = sampleEntryView(entering, 1000 + ENTRY_FLIGHT_MS.enter * 0.12);
     expect(introPlateState(projectsSample, early, "projects").opacity).toBeGreaterThan(0);
     expect(introPlateState(projectsSample, early, "projects").opacity).toBeLessThan(1);
     expect(entryPlateState(early, "projects", 1)).toEqual({ opacity: 0, faceWeight: 0 });
 
-    const late = sampleInspect(entering, 1000 + INSPECT_DURATIONS_MS.enter * 0.85);
+    const late = sampleEntryView(entering, 1000 + ENTRY_FLIGHT_MS.enter * 0.85);
     expect(introPlateState(projectsSample, late, "projects")).toEqual({ opacity: 0, faceWeight: 0 });
     expect(entryPlateState(late, "projects", 1).opacity).toBeGreaterThan(0);
     expect(entryPlateState(late, "projects", 0)).toEqual({ opacity: 0, faceWeight: 0 });
 
     // Settled at Project #1: Intro hidden, only Project #1 faces visitor at opacity 1.
-    const settled = sampleInspect(entering, 1000 + INSPECT_DURATIONS_MS.enter + 50);
+    const settled = sampleEntryView(entering, 1000 + ENTRY_FLIGHT_MS.enter + 50);
     expect(introPlateState(projectsSample, settled, "projects")).toEqual({ opacity: 0, faceWeight: 0 });
     expect(entryPlateState(settled, "projects", 1)).toEqual({ opacity: 1, faceWeight: 1 });
     expect(entryPlateState(settled, "projects", 0)).toEqual({ opacity: 0, faceWeight: 0 });
   });
 
   it("hands over smoothly when switching entries and brings the Intro back on exit", () => {
-    const switching = startSwitchInspect("projects", 1, 2, 2000);
-    const early = sampleInspect(switching, 2000 + INSPECT_DURATIONS_MS.switch * 0.15);
+    const switching = startSwitchEntry("projects", 1, 2, 2000);
+    const early = sampleEntryView(switching, 2000 + ENTRY_FLIGHT_MS.switch * 0.15);
     expect(entryPlateState(early, "projects", 1).opacity).toBeGreaterThan(0);
     expect(entryPlateState(early, "projects", 2)).toEqual({ opacity: 0, faceWeight: 0 });
 
-    const late = sampleInspect(switching, 2000 + INSPECT_DURATIONS_MS.switch * 0.85);
+    const late = sampleEntryView(switching, 2000 + ENTRY_FLIGHT_MS.switch * 0.85);
     expect(entryPlateState(late, "projects", 1)).toEqual({ opacity: 0, faceWeight: 0 });
     expect(entryPlateState(late, "projects", 2).opacity).toBeGreaterThan(0);
 
     // Exiting back to Intro: Project #2 tilts away early, Intro returns near end.
-    const exiting = startExitInspect("projects", 2, 4000);
-    const exitEarly = sampleInspect(exiting, 4000 + INSPECT_DURATIONS_MS.exit * 0.15);
+    const exiting = startCloseEntry("projects", 2, 4000);
+    const exitEarly = sampleEntryView(exiting, 4000 + ENTRY_FLIGHT_MS.exit * 0.15);
     expect(entryPlateState(exitEarly, "projects", 2).opacity).toBeGreaterThan(0);
     expect(introPlateState(projectsSample, exitEarly, "projects")).toEqual({ opacity: 0, faceWeight: 0 });
 
-    const exitLate = sampleInspect(exiting, 4000 + INSPECT_DURATIONS_MS.exit * 0.85);
+    const exitLate = sampleEntryView(exiting, 4000 + ENTRY_FLIGHT_MS.exit * 0.85);
     expect(entryPlateState(exitLate, "projects", 2)).toEqual({ opacity: 0, faceWeight: 0 });
     expect(introPlateState(projectsSample, exitLate, "projects").opacity).toBeGreaterThan(0);
 
-    const settled = settleInspectIfElapsed(exiting, 4000 + INSPECT_DURATIONS_MS.exit + 10);
-    expect(settled).toEqual(createIdleInspect());
+    const settled = settleEntryViewIfElapsed(exiting, 4000 + ENTRY_FLIGHT_MS.exit + 10);
+    expect(settled).toEqual(createIdleEntryView());
   });
 
   it("keeps the Intro hidden and fades out the entry during a vertical departure", () => {
     const pose = { position: [0, 0, 10] as const, target: [0, 0, 0] as const, up: [0, 1, 0] as const };
-    const departing = startDepartInspect("projects", 0, 5000, pose);
-    const early = sampleInspect(departing, 5000 + INSPECT_DURATIONS_MS.depart * 0.1);
+    const departing = startLeaveEntry("projects", 0, 5000, pose);
+    const early = sampleEntryView(departing, 5000 + ENTRY_FLIGHT_MS.depart * 0.1);
     expect(entryPlateState(early, "projects", 0).opacity).toBeGreaterThan(0);
     expect(introPlateState(projectsSample, early, "projects")).toEqual({ opacity: 0, faceWeight: 0 });
 
-    const done = sampleInspect(departing, 5000 + INSPECT_DURATIONS_MS.depart + 10);
+    const done = sampleEntryView(departing, 5000 + ENTRY_FLIGHT_MS.depart + 10);
     expect(done.section).toBeNull();
     expect(done.flight).toBeNull();
   });
 });
 
-describe("inspectReadout and inspectFlightCaption", () => {
+describe("entryReadout and entryFlightCaption", () => {
   const distances = {
     projectStars: [
       { name: "Proxima Centauri", distance: 4.227 },
@@ -112,33 +112,33 @@ describe("inspectReadout and inspectFlightCaption", () => {
   };
 
   it("reports the star distance and name while settled on a Project, and interpolates during switch", () => {
-    const settled = sampleInspect(startEnterInspect("projects", 1, 0), 2000);
-    expect(inspectReadout(settled, distances)).toEqual({ value: "8.6 light-years", detail: "Sirius" });
-    expect(inspectFlightCaption(settled, distances)).toBeNull();
+    const settled = sampleEntryView(startOpenEntry("projects", 1, 0), 2000);
+    expect(entryReadout(settled, distances)).toEqual({ value: "8.6 light-years", detail: "Sirius" });
+    expect(entryFlightCaption(settled, distances)).toBeNull();
 
-    const switching = sampleInspect(startSwitchInspect("projects", 0, 1, 0), INSPECT_DURATIONS_MS.switch * 0.5);
-    expect(inspectReadout(switching, distances)).toEqual({ value: "6.6 light-years", detail: null });
-    expect(inspectFlightCaption(switching, distances)).toMatchObject({
+    const switching = sampleEntryView(startSwitchEntry("projects", 0, 1, 0), ENTRY_FLIGHT_MS.switch * 0.5);
+    expect(entryReadout(switching, distances)).toEqual({ value: "6.6 light-years", detail: null });
+    expect(entryFlightCaption(switching, distances)).toMatchObject({
       title: "Sirius",
       detail: "8.6 light-years",
     });
   });
 
   it("handles Astrophoto objects with known and unknown distances", () => {
-    const settledKnown = sampleInspect(startEnterInspect("astrophotos", 0, 0), 2000);
-    expect(inspectReadout(settledKnown, distances)).toEqual({
+    const settledKnown = sampleEntryView(startOpenEntry("astrophotos", 0, 0), 2000);
+    expect(entryReadout(settledKnown, distances)).toEqual({
       value: "1,350 light-years",
       detail: "Great Orion Nebula",
     });
 
-    const settledUnknown = sampleInspect(startEnterInspect("astrophotos", 1, 0), 2000);
-    expect(inspectReadout(settledUnknown, distances)).toEqual({
+    const settledUnknown = sampleEntryView(startOpenEntry("astrophotos", 1, 0), 2000);
+    expect(entryReadout(settledUnknown, distances)).toEqual({
       value: "Rosette Nebula",
       detail: null,
     });
 
-    const enteringUnknown = sampleInspect(startEnterInspect("astrophotos", 1, 0), INSPECT_DURATIONS_MS.enter * 0.45);
-    expect(inspectFlightCaption(enteringUnknown, distances)).toMatchObject({
+    const enteringUnknown = sampleEntryView(startOpenEntry("astrophotos", 1, 0), ENTRY_FLIGHT_MS.enter * 0.45);
+    expect(entryFlightCaption(enteringUnknown, distances)).toMatchObject({
       title: "Rosette Nebula",
       detail: "",
     });
@@ -161,47 +161,47 @@ describe("inspectReadout and inspectFlightCaption", () => {
   });
 });
 
-describe("inspect queries", () => {
+describe("Entry view queries", () => {
   const pose = { position: [0, 0, 10] as const, target: [0, 0, 0] as const, up: [0, 1, 0] as const };
 
   it("settles an elapsed Flight and stores the settled state", () => {
-    const ref = { current: startEnterInspect("projects", 2, 1000) };
+    const ref = { current: startOpenEntry("projects", 2, 1000) };
 
-    const flying = settleInspect(ref, 1000 + INSPECT_DURATIONS_MS.enter / 2);
+    const flying = settleEntryView(ref, 1000 + ENTRY_FLIGHT_MS.enter / 2);
     expect(flying.flight?.kind).toBe("enter");
 
-    const settled = settleInspect(ref, 1000 + INSPECT_DURATIONS_MS.enter + 1);
+    const settled = settleEntryView(ref, 1000 + ENTRY_FLIGHT_MS.enter + 1);
     expect(settled).toEqual({ section: "projects", index: 2, flight: null });
     expect(ref.current).toBe(settled);
   });
 
-  it("counts an entry as inspected from the start of the Flight into it until the visitor leaves it", () => {
-    expect(isInspecting(createIdleInspect())).toBe(false);
-    expect(isInspecting(startEnterInspect("projects", 1, 0))).toBe(true);
-    expect(isInspecting(startSwitchInspect("astrophotos", 0, 1, 0))).toBe(true);
-    expect(isInspecting(startExitInspect("projects", 1, 0))).toBe(false);
-    expect(isInspecting(startDepartInspect("projects", 1, 0, pose))).toBe(false);
+  it("counts an Entry as open from the start of the Flight into it until the visitor leaves it", () => {
+    expect(isInEntry(createIdleEntryView())).toBe(false);
+    expect(isInEntry(startOpenEntry("projects", 1, 0))).toBe(true);
+    expect(isInEntry(startSwitchEntry("astrophotos", 0, 1, 0))).toBe(true);
+    expect(isInEntry(startCloseEntry("projects", 1, 0))).toBe(false);
+    expect(isInEntry(startLeaveEntry("projects", 1, 0, pose))).toBe(false);
   });
 
   it("tells the Flight back to the Intro from the other Flights", () => {
-    expect(isExitingEntry(startExitInspect("projects", 1, 0))).toBe(true);
-    expect(isExitingEntry(startEnterInspect("projects", 1, 0))).toBe(false);
-    expect(isExitingEntry(startDepartInspect("projects", 1, 0, pose))).toBe(false);
-    expect(isExitingEntry(createIdleInspect())).toBe(false);
+    expect(isExitingEntry(startCloseEntry("projects", 1, 0))).toBe(true);
+    expect(isExitingEntry(startOpenEntry("projects", 1, 0))).toBe(false);
+    expect(isExitingEntry(startLeaveEntry("projects", 1, 0, pose))).toBe(false);
+    expect(isExitingEntry(createIdleEntryView())).toBe(false);
   });
 
   it("gives the entry the camera is at, flying to, or flying back from", () => {
-    expect(currentEntry(createIdleInspect())).toBeNull();
+    expect(currentEntry(createIdleEntryView())).toBeNull();
     expect(currentEntry({ section: "projects", index: 3, flight: null })).toEqual({ section: "projects", index: 3 });
-    expect(currentEntry(startSwitchInspect("astrophotos", 0, 2, 0))).toEqual({ section: "astrophotos", index: 2 });
-    expect(currentEntry(startExitInspect("projects", 4, 0))).toEqual({ section: "projects", index: 4 });
-    expect(currentEntry(startDepartInspect("astrophotos", 1, 0, pose))).toEqual({ section: "astrophotos", index: 1 });
+    expect(currentEntry(startSwitchEntry("astrophotos", 0, 2, 0))).toEqual({ section: "astrophotos", index: 2 });
+    expect(currentEntry(startCloseEntry("projects", 4, 0))).toEqual({ section: "projects", index: 4 });
+    expect(currentEntry(startLeaveEntry("astrophotos", 1, 0, pose))).toEqual({ section: "astrophotos", index: 1 });
   });
 
-  it("gives the Section whose Hold the inspection keeps, but not during a departure", () => {
-    expect(sectionUnderInspection(createIdleInspect())).toBeNull();
-    expect(sectionUnderInspection(startEnterInspect("projects", 0, 0))).toBe("projects");
-    expect(sectionUnderInspection(startExitInspect("astrophotos", 0, 0))).toBe("astrophotos");
-    expect(sectionUnderInspection(startDepartInspect("projects", 0, 0, pose))).toBeNull();
+  it("gives the Section whose Hold the Entry view keeps, but not during a departure", () => {
+    expect(entryViewSection(createIdleEntryView())).toBeNull();
+    expect(entryViewSection(startOpenEntry("projects", 0, 0))).toBe("projects");
+    expect(entryViewSection(startCloseEntry("astrophotos", 0, 0))).toBe("astrophotos");
+    expect(entryViewSection(startLeaveEntry("projects", 0, 0, pose))).toBeNull();
   });
 });

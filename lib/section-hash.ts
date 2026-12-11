@@ -1,5 +1,5 @@
 import type { JourneyStopId } from "@/lib/journey/step-scroll";
-import { parseItemHoldId } from "@/lib/journey/step-scroll";
+import { parseEntryId } from "@/lib/journey/step-scroll";
 import type { Waypoint, WaypointId } from "@/lib/journey/waypoints";
 import { projectSlug } from "@/lib/project-hash";
 
@@ -15,7 +15,7 @@ export function sectionHash(sectionId: WaypointId): `#${WaypointId}` {
  */
 export function stopSectionId(stopId: JourneyStopId): WaypointId {
   if (stopId === "skills") return "about";
-  const item = parseItemHoldId(stopId);
+  const item = parseEntryId(stopId);
   return item ? item.waypoint : (stopId as WaypointId);
 }
 

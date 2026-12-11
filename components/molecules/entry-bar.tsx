@@ -12,16 +12,16 @@ const ENTRY_NAMES: Record<ItemWaypointId, { sectionName: string; singular: strin
 
 /**
  * The entry bar: a fixed Star-chart bar at the bottom of the screen, shown
- * while inspecting an opt-in Project or Astrophoto entry. Keeps Overview,
+ * while a Project or Astrophoto Entry is open. Keeps Overview,
  * Prev, item counter, and Next anchored in place so rapid horizontal browsing
  * never shifts under the cursor.
  */
 export function EntryBar() {
-  const { sceneMode, inspectedEntry, entryCounts, stepEntry, exitEntry } = useJourney();
+  const { sceneMode, shownEntry, entryCounts, stepEntry, exitEntry } = useJourney();
 
-  if (sceneMode !== "live" || !inspectedEntry) return null;
+  if (sceneMode !== "live" || !shownEntry) return null;
 
-  const { section, index } = inspectedEntry;
+  const { section, index } = shownEntry;
   const total = entryCounts[section];
   if (total <= 0) return null;
 

@@ -5,14 +5,14 @@ import { useLayoutEffect, useRef } from "react";
 import { FrameCorners } from "@/components/atoms/frame";
 import { useJourney } from "@/components/organisms/journey-provider";
 import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
-import { itemHoldId } from "@/lib/journey/step-scroll";
+import { entryId } from "@/lib/journey/step-scroll";
 import { Plate } from "@/components/organisms/scene/plate-stage";
 import { CaptionLeaderLine, usePhoneCaption } from "@/components/organisms/phone-caption";
 import type { ItemAnchors } from "@/lib/journey/anchors";
-import { entryPlateState, sampleInspect } from "@/lib/journey/entry-inspect";
+import { entryPlateState, sampleEntryView } from "@/lib/journey/entry-view";
 import type { ItemWaypointId } from "@/lib/journey/timeline";
 
-interface ItemHoldProps {
+interface EntryPlateProps {
   /** The Waypoint of the item: a Project or an Astrophoto. */
   waypoint: ItemWaypointId;
   /** The item's index in `order`. */
@@ -35,13 +35,13 @@ interface ItemHoldProps {
 }
 
 /**
- * One Project at its star or one Astrophoto at its object while being
- * inspected: a framed Plate on wide screens, or the fixed bottom caption on
+ * One Project at its star or one Astrophoto at its object while its Entry is
+ * open: a framed Plate on wide screens, or the fixed bottom caption on
  * phones (positioned cleanly above the entry bar), joined to the star or
- * object by a leader line. Both fade and turn with cross-axis entry inspection.
+ * object by a leader line. Both fade and turn with Entry views.
  * A keyboard visitor who tabs into the Plate enters that entry automatically.
  */
-export function ItemHold({
+export function EntryPlate({
   waypoint,
   index,
   id,
@@ -52,14 +52,14 @@ export function ItemHold({
   plateClassName,
   plate,
   caption,
-}: ItemHoldProps) {
-  const { inspectRef, sceneMode } = useJourney();
+}: EntryPlateProps) {
+  const { entryViewRef, sceneMode } = useJourney();
   // Every entry stays in the reading and Tab order, also before the scene is ready:
   // focus on one flies the camera to it.
 
   const getState = () => {
     if (sceneMode !== "live") return { opacity: 0, faceWeight: 0 };
-    return entryPlateState(sampleInspect(inspectRef.current, performance.now()), waypoint, index);
+    return entryPlateState(sampleEntryView(entryViewRef.current, performance.now()), waypoint, index);
   };
   const latestState = useRef(getState);
   useLayoutEffect(() => {
@@ -91,7 +91,7 @@ export function ItemHold({
               : null
           }
           backing="framed"
-          stop={itemHoldId(waypoint, index)}
+          stop={entryId(waypoint, index)}
           className={plateClassName}
           getState={() => latestState.current()}
         >
@@ -101,7 +101,7 @@ export function ItemHold({
         <div
           ref={captionRef}
           data-lenis-prevent
-          {...{ [JOURNEY_STOP_ATTRIBUTE]: itemHoldId(waypoint, index) }}
+          {...{ [JOURNEY_STOP_ATTRIBUTE]: entryId(waypoint, index) }}
           className="pointer-events-none fixed inset-x-3 bottom-[60px] z-30 max-h-[36dvh] overflow-y-auto border border-hairline bg-background/75 px-3.5 py-3 opacity-0 backdrop-blur-[2px]"
         >
           <FrameCorners />

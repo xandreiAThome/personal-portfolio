@@ -10,7 +10,7 @@ import { Markdown } from "@/components/atoms/markdown";
 import { Tag } from "@/components/atoms/tag";
 import { ProjectCard } from "@/components/molecules/project-card";
 import { SectionHeading } from "@/components/molecules/section-heading";
-import { ItemHold } from "@/components/organisms/item-hold";
+import { EntryPlate } from "@/components/organisms/entry-plate";
 import { useJourney } from "@/components/organisms/journey-provider";
 import { ProjectPanel } from "@/components/organisms/project-panel";
 import { SectionIntroHold } from "@/components/organisms/section-intro-hold";
@@ -235,7 +235,7 @@ function ProjectHold({ project, index, total, anchors, isMobile, onOpen }: Proje
   };
 
   return (
-    <ItemHold
+    <EntryPlate
       waypoint="projects"
       index={index}
       id={`project-${project.slug}`}

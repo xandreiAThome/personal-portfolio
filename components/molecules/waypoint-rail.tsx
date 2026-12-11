@@ -4,9 +4,9 @@ import { cn } from "@/lib/utils";
 import { useJourney } from "@/components/organisms/journey-provider";
 
 interface WaypointRailProps {
-  /** The title of each Project, in `order`: shown as contextual sub-ticks while inspecting Projects. */
+  /** The title of each Project, in `order`: shown as contextual sub-ticks in a Project Entry. */
   projectTitles?: readonly string[];
-  /** The object name of each Astrophoto, in `order`: shown as contextual sub-ticks while inspecting Astrophotos. */
+  /** The object name of each Astrophoto, in `order`: shown as contextual sub-ticks in an Astrophoto Entry. */
   astrophotoNames?: readonly string[];
 }
 
@@ -14,15 +14,15 @@ interface WaypointRailProps {
  * A thin rail on the side of the screen with one tick for each Waypoint,
  * like the scale on the edge of a star chart. The current Waypoint has a
  * longer amber tick. Skill Constellation sits under About; Project and
- * Astrophoto sub-ticks expand contextually while inspecting entries inside
+ * Astrophoto sub-ticks expand contextually while in Entries inside
  * that section (and clicking the main tick returns to the section Intro).
  */
 export function WaypointRail({ projectTitles = [], astrophotoNames = [] }: WaypointRailProps) {
-  const { waypoints, current, activeStop, inspectedEntry, flyToStop, enterEntry, sceneMode } = useJourney();
+  const { waypoints, current, activeStop, shownEntry, flyToStop, enterEntry, sceneMode } = useJourney();
   if (waypoints.length === 0) return null;
 
-  const activeProject = inspectedEntry?.section === "projects" ? inspectedEntry.index : null;
-  const activeAstrophoto = inspectedEntry?.section === "astrophotos" ? inspectedEntry.index : null;
+  const activeProject = shownEntry?.section === "projects" ? shownEntry.index : null;
+  const activeAstrophoto = shownEntry?.section === "astrophotos" ? shownEntry.index : null;
 
   return (
     <nav
@@ -32,10 +32,10 @@ export function WaypointRail({ projectTitles = [], astrophotoNames = [] }: Waypo
       <ol className="relative flex flex-col gap-6 before:absolute before:inset-y-1 before:right-[11px] before:w-px before:bg-hairline">
         {waypoints.map((waypoint, index) => {
           const isSkillsActive = waypoint.sectionId === "about" && activeStop === "skills";
-          const isInspectingThis =
+          const isInThisEntry =
             (waypoint.sectionId === "projects" && activeProject !== null) ||
             (waypoint.sectionId === "astrophotos" && activeAstrophoto !== null);
-          const subActive = isSkillsActive || isInspectingThis;
+          const subActive = isSkillsActive || isInThisEntry;
           const active = index === current && !subActive;
           const showSkillsSubTick = waypoint.sectionId === "about" && sceneMode === "live";
           const showProjectSubTicks =

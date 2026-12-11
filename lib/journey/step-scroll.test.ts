@@ -9,9 +9,9 @@ import {
   flightEasing,
   flightTargetOf,
   handleStepGesture,
-  itemHoldId,
+  entryId,
   itemIndexIn,
-  parseItemHoldId,
+  parseEntryId,
   requestDirectFlight,
   resolveActiveStop,
   shouldBypassStepScroll,
@@ -67,10 +67,10 @@ describe("step-scroll stops and flight durations", () => {
   });
 
   it("reads the Project or Astrophoto that an entry id names", () => {
-    expect(parseItemHoldId(itemHoldId("projects", 3))).toEqual({ waypoint: "projects", index: 3 });
-    expect(parseItemHoldId("astrophotos-12")).toEqual({ waypoint: "astrophotos", index: 12 });
-    expect(parseItemHoldId("projects")).toBeNull();
-    expect(parseItemHoldId("skills")).toBeNull();
+    expect(parseEntryId(entryId("projects", 3))).toEqual({ waypoint: "projects", index: 3 });
+    expect(parseEntryId("astrophotos-12")).toEqual({ waypoint: "astrophotos", index: 12 });
+    expect(parseEntryId("projects")).toBeNull();
+    expect(parseEntryId("skills")).toBeNull();
     expect(itemIndexIn("astrophotos-2", "astrophotos")).toBe(2);
     expect(itemIndexIn("astrophotos-2", "projects")).toBeNull();
   });

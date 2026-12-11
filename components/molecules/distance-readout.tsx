@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { FrameCorners } from "@/components/atoms/frame";
 import { useJourney } from "@/components/organisms/journey-provider";
-import { inspectReadout, sampleInspect } from "@/lib/journey/entry-inspect";
+import { entryReadout, sampleEntryView } from "@/lib/journey/entry-view";
 import { EARTH_ORBIT_DISTANCE_KM, formatFlightDistance, liveReadout } from "@/lib/journey/readout-text";
 import { isAboutHold, isHoldAt, isSkillsHold, sampleTimeline } from "@/lib/journey/timeline";
 import { WAYPOINTS, type WaypointId } from "@/lib/journey/waypoints";
@@ -23,10 +23,10 @@ interface DistanceReadoutProps {
 
 /**
  * Shows the real distance from Earth for the current Waypoint and counts live
- * during vertical Flights and cross-axis entry inspection. At the Home Sky it
+ * during vertical Flights and Entry views. At the Home Sky it
  * shows Manila local time; in Earth orbit it shows "Earth orbit" beneath
  * "36,000 km"; at Projects/Astrophotos Intro it shows the regional range; while
- * inspecting an entry it shows that star or deep-sky object; at the Milky Way
+ * in an Entry it shows that star or deep-sky object; at the Milky Way
  * it shows 26,000 light-years to the galactic center.
  */
 export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadoutProps) {
@@ -37,7 +37,7 @@ export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadou
     activeAstrophoto,
     timeline,
     frame,
-    inspectRef,
+    entryViewRef,
     sceneMode,
     distances,
     canToggleAccessibleMode,
@@ -77,8 +77,8 @@ export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadou
     let raf = 0;
     const tick = () => {
       if (frame.current.inAnchoredStretch) {
-        const inspect = sampleInspect(inspectRef.current, performance.now());
-        const entryLive = inspectReadout(inspect, distances);
+        const entryView = sampleEntryView(entryViewRef.current, performance.now());
+        const entryLive = entryReadout(entryView, distances);
         if (entryLive) {
           show(entryLive.value, entryLive.detail);
         } else {
@@ -102,7 +102,7 @@ export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadou
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [sceneMode, timeline, frame, inspectRef, distances, readouts, staticText, manilaLabel, waypoint?.sectionId]);
+  }, [sceneMode, timeline, frame, entryViewRef, distances, readouts, staticText, manilaLabel, waypoint?.sectionId]);
 
   if (!waypoint) return null;
 

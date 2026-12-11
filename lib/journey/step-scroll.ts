@@ -7,7 +7,7 @@ import {
 import type { WaypointId } from "./waypoints";
 
 /** The id of one Project or Astrophoto entry: its Waypoint and its index in `order`, such as `projects-2`. */
-export type ItemHoldId = `${ItemWaypointId}-${number}`;
+export type EntryId = `${ItemWaypointId}-${number}`;
 
 /**
  * Ordered vertical stops owned by controlled step-scroll: Home, About, Skill
@@ -17,24 +17,24 @@ export type ItemHoldId = `${ItemWaypointId}-${number}`;
 export type ControlledStopId = "home" | "about" | "skills" | "projects" | "astrophotos" | "contact";
 
 /** Any stop, Waypoint, or opt-in entry along the Journey. */
-export type JourneyStopId = ControlledStopId | ItemHoldId;
+export type JourneyStopId = ControlledStopId | EntryId;
 
 /** The id of the Project or Astrophoto with `index` in `order`. */
-export function itemHoldId(waypoint: ItemWaypointId, index: number): ItemHoldId {
+export function entryId(waypoint: ItemWaypointId, index: number): EntryId {
   return `${waypoint}-${index}`;
 }
 
-const ITEM_HOLD_ID = /^(projects|astrophotos)-(\d+)$/;
+const ENTRY_ID = /^(projects|astrophotos)-(\d+)$/;
 
 /** The Project or Astrophoto whose id `id` names, or `null` for any other id. */
-export function parseItemHoldId(id: JourneyStopId): { waypoint: ItemWaypointId; index: number } | null {
-  const match = ITEM_HOLD_ID.exec(id);
+export function parseEntryId(id: JourneyStopId): { waypoint: ItemWaypointId; index: number } | null {
+  const match = ENTRY_ID.exec(id);
   return match ? { waypoint: match[1] as ItemWaypointId, index: Number(match[2]) } : null;
 }
 
 /** The index of the item of `waypoint` whose id `id` names, or `null` for any other id. */
 export function itemIndexIn(id: JourneyStopId, waypoint: ItemWaypointId): number | null {
-  const item = parseItemHoldId(id);
+  const item = parseEntryId(id);
   return item?.waypoint === waypoint ? item.index : null;
 }
 
@@ -43,7 +43,7 @@ export function itemIndexIn(id: JourneyStopId, waypoint: ItemWaypointId): number
  * `astrophotos-1`) map to their owning section's Intro stop.
  */
 export function flightTargetOf(id: JourneyStopId): ControlledStopId {
-  const item = parseItemHoldId(id);
+  const item = parseEntryId(id);
   return item ? item.waypoint : (id as ControlledStopId);
 }
 
@@ -117,7 +117,7 @@ const REGION_ORDER: readonly WaypointId[] = ["home", "about", "projects", "astro
 /** Where a stop sits along the Journey, counting Skill Constellation in About's region. */
 function regionRank(id: JourneyStopId): number {
   if (id === "skills") return 1.5;
-  return REGION_ORDER.indexOf(parseItemHoldId(id)?.waypoint ?? (id as WaypointId));
+  return REGION_ORDER.indexOf(parseEntryId(id)?.waypoint ?? (id as WaypointId));
 }
 
 /**

@@ -1,6 +1,6 @@
 import {
   flightTargetOf,
-  parseItemHoldId,
+  parseEntryId,
   type ControlledStop,
   type ControlledStopId,
   type JourneyStopId,
@@ -47,7 +47,7 @@ const SECTION_RANK: Record<ControlledStopId, number> = {
 
 /** Where a stop sits along the Journey: each entry right after its Section's Intro. */
 function journeyRank(stop: JourneyStopId): number {
-  const item = parseItemHoldId(stop);
+  const item = parseEntryId(stop);
   return item ? SECTION_RANK[item.waypoint] + (item.index + 1) / 1000 : SECTION_RANK[stop as ControlledStopId];
 }
 

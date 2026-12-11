@@ -23,7 +23,7 @@ import {
 } from "./readout-text";
 
 /** Durations (in milliseconds) of the short cross-axis Flights between an Intro Hold and its entries. */
-export const INSPECT_DURATIONS_MS = {
+export const ENTRY_FLIGHT_MS = {
   /** Intro overview -> entry star/object. */
   enter: 1100,
   /** Entry -> neighbouring or jumped entry. */
@@ -34,10 +34,10 @@ export const INSPECT_DURATIONS_MS = {
   depart: 700,
 } as const;
 
-export type InspectFlightKind = "enter" | "switch" | "exit" | "depart";
+export type EntryFlightKind = "enter" | "switch" | "exit" | "depart";
 
-export interface InspectFlight {
-  readonly kind: InspectFlightKind;
+export interface EntryFlight {
+  readonly kind: EntryFlightKind;
   readonly section: ItemWaypointId;
   /** Entry being left (`null` when entering from the Intro overview). */
   readonly fromIndex: number | null;
@@ -55,25 +55,25 @@ export interface EntryRef {
   readonly index: number;
 }
 
-export interface EntryInspectState {
-  /** Section currently inspecting an entry (`null` when resting on the main vertical Journey). */
+export interface EntryViewState {
+  /** Section currently in an Entry (`null` when resting on the main vertical Journey). */
   readonly section: ItemWaypointId | null;
   /** Currently settled entry index, or destination entry index while entering/switching (`null` when idle or exiting). */
   readonly index: number | null;
   /** Active timed cross-axis Flight, or `null` when settled. */
-  readonly flight: InspectFlight | null;
+  readonly flight: EntryFlight | null;
 }
 
-export interface InspectSample {
+export interface EntryViewSample {
   /** Active section (`null` when completely idle on the main vertical Journey). */
   readonly section: ItemWaypointId | null;
   /** Settled entry index (`null` during Flights or when idle). */
   readonly settledIndex: number | null;
   /** Active Flight with eased progress `t` in `[0, 1]`, or `null` when settled/idle. */
-  readonly flight: (InspectFlight & { readonly rawT: number; readonly t: number }) | null;
+  readonly flight: (EntryFlight & { readonly rawT: number; readonly t: number }) | null;
 }
 
-export function createIdleInspect(): EntryInspectState {
+export function createIdleEntryView(): EntryViewState {
   return { section: null, index: null, flight: null };
 }
 
@@ -84,12 +84,12 @@ export function wrapEntryIndex(index: number, delta: number, count: number): num
 }
 
 /** Starts flying from a section's Intro overview into entry `index`. */
-export function startEnterInspect(
+export function startOpenEntry(
   section: ItemWaypointId,
   index: number,
   nowMs: number,
   fromPose?: CameraPose,
-): EntryInspectState {
+): EntryViewState {
   return {
     section,
     index,
@@ -99,20 +99,20 @@ export function startEnterInspect(
       fromIndex: null,
       toIndex: index,
       startedAtMs: nowMs,
-      durationMs: INSPECT_DURATIONS_MS.enter,
+      durationMs: ENTRY_FLIGHT_MS.enter,
       fromPose,
     },
   };
 }
 
 /** Starts flying from one entry to another inside the same section. */
-export function startSwitchInspect(
+export function startSwitchEntry(
   section: ItemWaypointId,
   fromIndex: number,
   toIndex: number,
   nowMs: number,
   fromPose?: CameraPose,
-): EntryInspectState {
+): EntryViewState {
   return {
     section,
     index: toIndex,
@@ -122,19 +122,19 @@ export function startSwitchInspect(
       fromIndex,
       toIndex,
       startedAtMs: nowMs,
-      durationMs: INSPECT_DURATIONS_MS.switch,
+      durationMs: ENTRY_FLIGHT_MS.switch,
       fromPose,
     },
   };
 }
 
 /** Starts flying back from an entry to its section's Intro overview. */
-export function startExitInspect(
+export function startCloseEntry(
   section: ItemWaypointId,
   fromIndex: number,
   nowMs: number,
   fromPose?: CameraPose,
-): EntryInspectState {
+): EntryViewState {
   return {
     section: null,
     index: null,
@@ -144,7 +144,7 @@ export function startExitInspect(
       fromIndex,
       toIndex: null,
       startedAtMs: nowMs,
-      durationMs: INSPECT_DURATIONS_MS.exit,
+      durationMs: ENTRY_FLIGHT_MS.exit,
       fromPose,
     },
   };
@@ -152,16 +152,16 @@ export function startExitInspect(
 
 /**
  * Starts a seamless departure blend when the visitor scrolls vertically (or
- * clicks another Waypoint) while inspecting an entry, so the camera lifts
+ * clicks another Waypoint) while in an Entry, so the camera lifts
  * straight off the star/object instead of snapping back to the Intro overview.
  */
-export function startDepartInspect(
+export function startLeaveEntry(
   section: ItemWaypointId,
   fromIndex: number,
   nowMs: number,
   fromPose: CameraPose,
-  durationMs: number = INSPECT_DURATIONS_MS.depart,
-): EntryInspectState {
+  durationMs: number = ENTRY_FLIGHT_MS.depart,
+): EntryViewState {
   return {
     section: null,
     index: null,
@@ -178,7 +178,7 @@ export function startDepartInspect(
 }
 
 /** Evaluates `state` at `nowMs`, auto-settling elapsed Flights without mutating `state`. */
-export function sampleInspect(state: EntryInspectState, nowMs: number): InspectSample {
+export function sampleEntryView(state: EntryViewState, nowMs: number): EntryViewSample {
   const { flight } = state;
   if (!flight) {
     return {
@@ -220,32 +220,32 @@ export function sampleInspect(state: EntryInspectState, nowMs: number): InspectS
 }
 
 /** Settles `state` if its active Flight has completed by `nowMs`. */
-export function settleInspectIfElapsed(state: EntryInspectState, nowMs: number): EntryInspectState {
+export function settleEntryViewIfElapsed(state: EntryViewState, nowMs: number): EntryViewState {
   const { flight } = state;
   if (!flight) return state;
   if (nowMs < flight.startedAtMs + flight.durationMs) return state;
   if (flight.kind === "enter" || flight.kind === "switch") {
     return { section: flight.section, index: flight.toIndex, flight: null };
   }
-  return createIdleInspect();
+  return createIdleEntryView();
 }
 
 /** Settles `ref.current` if its Flight has completed by `nowMs`, stores the result, and returns it. */
-export function settleInspect(
-  ref: { current: EntryInspectState },
+export function settleEntryView(
+  ref: { current: EntryViewState },
   nowMs: number,
-): EntryInspectState {
-  ref.current = settleInspectIfElapsed(ref.current, nowMs);
+): EntryViewState {
+  ref.current = settleEntryViewIfElapsed(ref.current, nowMs);
   return ref.current;
 }
 
-/** True at an entry or during the Flight into it: the visitor inspects an entry. */
-export function isInspecting(state: EntryInspectState): boolean {
+/** True at an entry or during the Flight into it: the visitor is in an Entry. */
+export function isInEntry(state: EntryViewState): boolean {
   return state.section !== null && state.index !== null;
 }
 
 /** True during the Flight from an entry back to its Section's Intro. */
-export function isExitingEntry(state: EntryInspectState): boolean {
+export function isExitingEntry(state: EntryViewState): boolean {
   return state.flight?.kind === "exit";
 }
 
@@ -253,27 +253,27 @@ export function isExitingEntry(state: EntryInspectState): boolean {
  * The entry the camera is at or flying to, or else the entry it is flying
  * away from. `null` when no entry is involved.
  */
-export function currentEntry(state: EntryInspectState): EntryRef | null {
+export function currentEntry(state: EntryViewState): EntryRef | null {
   const section = state.section ?? state.flight?.section ?? null;
   const index = state.index ?? state.flight?.toIndex ?? state.flight?.fromIndex ?? null;
   return section !== null && index !== null ? { section, index } : null;
 }
 
 /**
- * The Section whose Intro Hold the inspection keeps the camera at, or `null`.
+ * The Section whose Intro Hold the Entry view keeps the camera at, or `null`.
  * A departure has already left for a vertical Flight, so it keeps none.
  */
-export function sectionUnderInspection(state: EntryInspectState): ItemWaypointId | null {
+export function entryViewSection(state: EntryViewState): ItemWaypointId | null {
   if (state.section !== null) return state.section;
   return state.flight && state.flight.kind !== "depart" ? state.flight.section : null;
 }
 
 /**
  * Live opacity and face-camera weight for an entry's Plate and 3D heading
- * (`waypoint`, `index`), driven by cross-axis entry inspection.
+ * (`waypoint`, `index`), driven by Entry views.
  */
 export function entryPlateState(
-  sample: InspectSample,
+  sample: EntryViewSample,
   waypoint: ItemWaypointId,
   index: number,
 ): PlateMotionState {
@@ -305,12 +305,12 @@ export function entryPlateState(
 /**
  * Live opacity and face-camera weight for a Section Intro Plate and its 3D
  * heading (`projects` or `astrophotos`). Combines the vertical Journey
- * timeline with opt-in entry inspection: tilts away when entering an entry,
- * stays hidden while inspecting entries, and returns when exiting to overview.
+ * timeline with opt-in Entry views: tilts away when entering an entry,
+ * stays hidden while in Entries, and returns when exiting to overview.
  */
 export function introPlateState(
   timelineSample: TimelineSample,
-  inspectSample: InspectSample,
+  entryViewSample: EntryViewSample,
   waypoint: ItemWaypointId,
 ): PlateMotionState {
   // 1. Base vertical timeline state for this section's Intro Hold.
@@ -336,15 +336,15 @@ export function introPlateState(
 
   if (base.opacity <= 0) return base;
 
-  // 2. Modulate by cross-axis entry inspection inside this section.
-  if (inspectSample.section !== waypoint) return base;
+  // 2. Modulate by Entry views inside this section.
+  if (entryViewSample.section !== waypoint) return base;
 
-  if (!inspectSample.flight) {
+  if (!entryViewSample.flight) {
     // Settled on an entry: intro stays hidden.
-    return inspectSample.settledIndex !== null ? { opacity: 0, faceWeight: 0 } : base;
+    return entryViewSample.settledIndex !== null ? { opacity: 0, faceWeight: 0 } : base;
   }
 
-  const { kind, rawT } = inspectSample.flight;
+  const { kind, rawT } = entryViewSample.flight;
   if (kind === "enter") {
     return {
       opacity: base.opacity * (1 - ramp(rawT, 0.02, 0.26)),
@@ -398,12 +398,12 @@ export function blendCameraPoses(from: CameraPose, to: CameraPose, t: number): C
 }
 
 /**
- * Live DistanceReadout override while inspecting (or flying into/between) an
+ * Live DistanceReadout override in (or flying into or between) an
  * entry. Returns `null` when idle on the main vertical Journey (letting the
  * vertical timeline readout take over).
  */
-export function inspectReadout(
-  sample: InspectSample,
+export function entryReadout(
+  sample: EntryViewSample,
   distances: FlightDistanceOptions,
 ): ReadoutText | null {
   if (!sample.section) return null;
@@ -468,8 +468,8 @@ export function inspectReadout(
  * naming the destination star or deep-sky object mid-flight. Hidden while
  * settled or exiting.
  */
-export function inspectFlightCaption(
-  sample: InspectSample,
+export function entryFlightCaption(
+  sample: EntryViewSample,
   distances: FlightDistanceOptions,
 ): FlightCaption | null {
   const { flight } = sample;

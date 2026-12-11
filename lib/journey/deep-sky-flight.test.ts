@@ -7,11 +7,11 @@ import type { CameraPose } from "./progress";
 import { astrophotoContentLayout, astrophotosIntroAnchors, contactAnchors } from "./anchors";
 import { orthogonalUp } from "./earth-to-sun";
 import {
-  INSPECT_DURATIONS_MS,
-  sampleInspect,
-  startEnterInspect,
-  startSwitchInspect,
-} from "./entry-inspect";
+  ENTRY_FLIGHT_MS,
+  sampleEntryView,
+  startOpenEntry,
+  startSwitchEntry,
+} from "./entry-view";
 import { deepSkyFlightPath, deepSkyFlightVisibility } from "./deep-sky-flight";
 import { starFlightPath } from "./star-flight";
 import { buildTimeline, sampleTimeline } from "./timeline";
@@ -83,12 +83,12 @@ describe("deepSkyFlightPath", () => {
     }
   });
 
-  it("holds on the line from Earth to each object during cross-axis inspection, with the object in the middle of a wide screen", () => {
+  it("holds on the line from Earth to each object during an Entry view, with the object in the middle of a wide screen", () => {
     const lastStar = nearbyStarPosition(layout, stars[stars.length - 1]);
     targets.forEach((target, index) => {
       const object = deepSkyPosition(layout, target);
-      const settled = sampleInspect(startEnterInspect("astrophotos", index, 0), 2000);
-      const pose = desktop.inspectPose(settled)!;
+      const settled = sampleEntryView(startOpenEntry("astrophotos", index, 0), 2000);
+      const pose = desktop.entryViewPose(settled)!;
       // On the ray from Earth, so the object shows in its true direction from Earth.
       expect(angleBetween(pose.position, object)).toBeLessThan(0.5);
       expect(length(pose.position)).toBeGreaterThan(length(lastStar));
@@ -100,20 +100,20 @@ describe("deepSkyFlightPath", () => {
     });
   });
 
-  it("puts the object in the upper middle of a phone screen while inspecting an Astrophoto", () => {
-    const settled = sampleInspect(startEnterInspect("astrophotos", 1, 0), 2000);
-    const seen = onScreen(deepSkyPosition(layout, targets[1]), phone.inspectPose(settled)!, 390, 844);
+  it("puts the object in the upper middle of a phone screen in an Astrophoto Entry", () => {
+    const settled = sampleEntryView(startOpenEntry("astrophotos", 1, 0), 2000);
+    const seen = onScreen(deepSkyPosition(layout, targets[1]), phone.entryViewPose(settled)!, 390, 844);
     expect(Math.abs(seen.x - 195)).toBeLessThan(30);
     expect(seen.y).toBeGreaterThan(180);
     expect(seen.y).toBeLessThan(380);
   });
 
   it("never flies back toward Earth when switching between two deep-sky objects", () => {
-    const switching = startSwitchInspect("astrophotos", 0, 1, 0);
+    const switching = startSwitchEntry("astrophotos", 0, 1, 0);
     const from = length(desktop.entryPose(0, 0)!.position);
     const to = length(desktop.entryPose(1, 0)!.position);
     for (let u = 0; u <= 1; u += 0.05) {
-      const pose = desktop.inspectPose(sampleInspect(switching, u * INSPECT_DURATIONS_MS.switch))!;
+      const pose = desktop.entryViewPose(sampleEntryView(switching, u * ENTRY_FLIGHT_MS.switch))!;
       const distance = length(pose.position);
       expect(distance).toBeGreaterThanOrEqual(Math.min(from, to) - 1e-6);
       expect(distance).toBeLessThanOrEqual(Math.max(from, to) + 1e-6);

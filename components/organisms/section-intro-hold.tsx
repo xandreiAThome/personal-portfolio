@@ -8,7 +8,7 @@ import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
 import { Plate } from "@/components/organisms/scene/plate-stage";
 import { CaptionLeaderLine, usePhoneCaption } from "@/components/organisms/phone-caption";
 import type { ItemAnchors } from "@/lib/journey/anchors";
-import { introPlateState, sampleInspect } from "@/lib/journey/entry-inspect";
+import { introPlateState, sampleEntryView } from "@/lib/journey/entry-view";
 import { sampleTimeline, type ItemWaypointId } from "@/lib/journey/timeline";
 import { cn } from "@/lib/utils";
 
@@ -58,7 +58,7 @@ export function SectionIntroHold({
   isMobile,
   onEnter,
 }: SectionIntroHoldProps) {
-  const { timeline, frame, inspectRef, sceneMode, sceneReady, activeStop, hoveredEntry, setHoveredEntry } =
+  const { timeline, frame, entryViewRef, sceneMode, sceneReady, activeStop, hoveredEntry, setHoveredEntry } =
     useJourney();
   const isLive = sceneMode === "live" && sceneReady;
   const isIntroActive = isLive && activeStop === waypoint;
@@ -68,8 +68,8 @@ export function SectionIntroHold({
       return { opacity: 0, faceWeight: 0 };
     }
     const sample = sampleTimeline(timeline, frame.current.scrollScreens);
-    const inspect = sampleInspect(inspectRef.current, performance.now());
-    return introPlateState(sample, inspect, waypoint);
+    const entryView = sampleEntryView(entryViewRef.current, performance.now());
+    return introPlateState(sample, entryView, waypoint);
   };
 
   const latestState = useRef(getState);

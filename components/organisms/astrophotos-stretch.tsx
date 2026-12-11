@@ -8,7 +8,7 @@ import { Markdown } from "@/components/atoms/markdown";
 import { AstrophotoCard } from "@/components/molecules/astrophoto-card";
 import { SectionHeading } from "@/components/molecules/section-heading";
 import { AstrophotoViewer } from "@/components/organisms/astrophoto-viewer";
-import { ItemHold } from "@/components/organisms/item-hold";
+import { EntryPlate } from "@/components/organisms/entry-plate";
 import { useJourney } from "@/components/organisms/journey-provider";
 import { SectionIntroHold } from "@/components/organisms/section-intro-hold";
 import { useIsMobile } from "@/lib/browser-support";
@@ -194,7 +194,7 @@ function AstrophotoHold({ astrophoto, index, anchors, isMobile, onOpen }: Astrop
   };
 
   return (
-    <ItemHold
+    <EntryPlate
       waypoint="astrophotos"
       index={index}
       id={`astrophoto-${astrophoto.slug}`}

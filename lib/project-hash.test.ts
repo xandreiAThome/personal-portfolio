@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildControlledStops, flightTargetOf, itemHoldId } from "./journey/step-scroll";
+import { buildControlledStops, flightTargetOf, entryId } from "./journey/step-scroll";
 import { buildTimeline, sampleTimeline } from "./journey/timeline";
 import { projectHashTarget, projectSlug } from "./project-hash";
 
@@ -32,7 +32,7 @@ describe("projectHashTarget", () => {
       ordered.forEach((slug, index) => {
         const target = projectHashTarget(`#project-${slug}`, ordered)!;
         expect(target).toEqual({ slug, index });
-        const verticalTarget = flightTargetOf(itemHoldId("projects", target.index));
+        const verticalTarget = flightTargetOf(entryId("projects", target.index));
         const stop = stops.find(({ id }) => id === verticalTarget)!;
         const sample = sampleTimeline(timeline, stop.targetPx / viewportHeight);
         expect(sample.span.id).toBe("hold-projects");

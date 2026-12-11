@@ -26,8 +26,8 @@ import {
   blendCameraPoses,
   entryPlateState,
   introPlateState,
-  sampleInspect,
-} from "@/lib/journey/entry-inspect";
+  sampleEntryView,
+} from "@/lib/journey/entry-view";
 import { contactPlateState } from "@/lib/journey/plate";
 import { cameraPose, type CameraPose } from "@/lib/journey/progress";
 import { DEEP_SKY_HOLD_DEPTH, deepSkyFlightPath } from "@/lib/journey/deep-sky-flight";
@@ -87,12 +87,12 @@ interface LabelSources {
   constellation: PlacedSkillConstellation;
   hoveredSkill: number | null;
   projectStars: readonly ProjectStar[];
-  /** The index of the Project being inspected, or `null`. */
+  /** The index of the Project open in its Entry, or `null`. */
   activeProject: number | null;
   /** The index of the Project hovered on the Intro Plate or 3D sky, or `null`. */
   hoveredProject: number | null;
   deepSkyTargets: readonly DeepSkyTarget[];
-  /** The index of the Astrophoto being inspected, or `null`. */
+  /** The index of the Astrophoto open in its Entry, or `null`. */
   activeAstrophoto: number | null;
   /** The index of the Astrophoto hovered on the Intro Plate or 3D sky, or `null`. */
   hoveredAstrophoto: number | null;
@@ -177,13 +177,13 @@ export default function JourneyScene({
     layout: sharedLayout,
     activeAstrophoto,
     activeStop,
-    inspectedEntry,
+    shownEntry,
     hoveredEntry,
     setHoveredEntry,
     enterEntry,
     timeline,
     frame,
-    inspectRef,
+    entryViewRef,
   } = useJourney();
   const current = useCurrentWaypointId();
   const isNarrow = useIsMobile();
@@ -254,8 +254,8 @@ export default function JourneyScene({
     if (frame.current.isFlightActive || !frame.current.inAnchoredStretch) return false;
     const sample = sampleTimeline(timeline, frame.current.scrollScreens);
     if (!isHoldAt(sample, section)) return false;
-    const inspect = sampleInspect(inspectRef.current, performance.now());
-    return inspect.section === null && inspect.flight === null;
+    const entryView = sampleEntryView(entryViewRef.current, performance.now());
+    return entryView.section === null && entryView.flight === null;
   };
   const handleProjectSkyHover = useCallback(
     (index: number | null) => {
@@ -328,9 +328,9 @@ export default function JourneyScene({
   const getLabelLayerOpacity = () => {
     const { inAnchoredStretch, scrollScreens } = frame.current;
     if (!inAnchoredStretch) return 1;
-    const inspect = sampleInspect(inspectRef.current, performance.now());
-    if (inspect.flight && inspect.flight.kind !== "depart") {
-      return 1 - 0.55 * Math.sin(Math.PI * inspect.flight.rawT);
+    const entryView = sampleEntryView(entryViewRef.current, performance.now());
+    if (entryView.flight && entryView.flight.kind !== "depart") {
+      return 1 - 0.55 * Math.sin(Math.PI * entryView.flight.rawT);
     }
     const sample = sampleTimeline(timeline, scrollScreens);
     if (isHoldAt(sample, "home") || isHoldAt(sample, "contact")) return 1;
@@ -406,7 +406,7 @@ export default function JourneyScene({
         <NearbyStars layout={layout} projectStars={projectStars} />
         <SkyTargetPicker
           positions={projectStarPositions}
-          enabled={activeStop === "projects" && inspectedEntry === null}
+          enabled={activeStop === "projects" && shownEntry === null}
           canPick={() => canPickSection("projects")}
           onHover={handleProjectSkyHover}
           onSelect={handleProjectSkySelect}
@@ -414,7 +414,7 @@ export default function JourneyScene({
         <DeepSky layout={layout} targets={deepSkyTargets} />
         <SkyTargetPicker
           positions={deepSkyTargetPositions}
-          enabled={activeStop === "astrophotos" && inspectedEntry === null}
+          enabled={activeStop === "astrophotos" && shownEntry === null}
           canPick={() => canPickSection("astrophotos")}
           onHover={handleAstrophotoSkyHover}
           onSelect={handleAstrophotoSkySelect}
@@ -547,7 +547,7 @@ function SectionIntroHeading({
   anchor: ItemAnchors;
   lines: readonly HeadingLine[];
 }) {
-  const { timeline, frame, inspectRef, sceneMode } = useJourney();
+  const { timeline, frame, entryViewRef, sceneMode } = useJourney();
   const { size } = useThree();
   const isNarrow = size.width < NARROW_SCREEN;
   return (
@@ -560,8 +560,8 @@ function SectionIntroHeading({
       getOpacity={() => {
         if (sceneMode !== "live") return 0;
         const sample = sampleTimeline(timeline, frame.current.scrollScreens);
-        const inspect = sampleInspect(inspectRef.current, performance.now());
-        return introPlateState(sample, inspect, waypoint).opacity;
+        const entryView = sampleEntryView(entryViewRef.current, performance.now());
+        return introPlateState(sample, entryView, waypoint).opacity;
       }}
     />
   );
@@ -604,7 +604,7 @@ function ItemHeadings({
   /** How much of a wide screen's width a heading may take. */
   maxWideFraction: number;
 }) {
-  const { inspectRef, sceneMode } = useJourney();
+  const { entryViewRef, sceneMode } = useJourney();
   const { size } = useThree();
   const isNarrow = size.width < NARROW_SCREEN;
   return (
@@ -619,7 +619,7 @@ function ItemHeadings({
           maxViewportWidthFraction={isNarrow ? 0.84 : maxWideFraction}
           getOpacity={() =>
             sceneMode === "live"
-              ? entryPlateState(sampleInspect(inspectRef.current, performance.now()), waypoint, index).opacity
+              ? entryPlateState(sampleEntryView(entryViewRef.current, performance.now()), waypoint, index).opacity
               : 0
           }
         />
@@ -636,7 +636,7 @@ const ENTRY_HOLD_DEPTH: Record<ItemWaypointId, number> = {
 
 /**
  * Moves the camera every frame across both the vertical Journey timeline and
- * opt-in cross-axis entry inspection, recording the live pose for seamless
+ * opt-in Entry views, recording the live pose for seamless
  * handoffs and applying subtle ambient drift while resting.
  */
 function CameraRig({
@@ -648,7 +648,7 @@ function CameraRig({
   deepSkyTargets: readonly DeepSkyTarget[];
   projectStars: readonly ProjectStar[];
 }) {
-  const { waypoints, progress, timeline, frame, inspectRef, cameraPoseRef } = useJourney();
+  const { waypoints, progress, timeline, frame, entryViewRef, cameraPoseRef } = useJourney();
   const path = useMemo(() => earthToSunPath(layout), [layout]);
   const stars = useMemo(() => projectStars.map(({ star }) => star), [projectStars]);
   const widePath = useMemo(() => starFlightPath(layout, stars, { narrow: false }), [layout, stars]);
@@ -673,14 +673,14 @@ function CameraRig({
     const { inAnchoredStretch, scrollScreens, speedScreensPerSec, isFlightActive } = frame.current;
     const dt = Math.min(delta, 0.05);
     const nowMs = performance.now();
-    const inspect = sampleInspect(inspectRef.current, nowMs);
-    const isInspectMoving = inspect.flight !== null;
+    const entryView = sampleEntryView(entryViewRef.current, nowMs);
+    const isEntryFlightActive = entryView.flight !== null;
 
     const onAnchoredHold = inAnchoredStretch
       ? sampleTimeline(timeline, scrollScreens).span.kind === "hold"
       : scrollScreens <= skillsHoldEnd + 0.02;
-    const isSettledEntry = inspect.section !== null && inspect.settledIndex !== null;
-    const isMoving = isFlightActive || isInspectMoving || Math.abs(speedScreensPerSec) > 0.015;
+    const isSettledEntry = entryView.section !== null && entryView.settledIndex !== null;
+    const isMoving = isFlightActive || isEntryFlightActive || Math.abs(speedScreensPerSec) > 0.015;
     const targetDrift = (onAnchoredHold || isSettledEntry) && !isMoving ? 1 : 0;
     const driftRate = targetDrift > driftWeight.current ? 1.5 : 8;
     driftWeight.current += (targetDrift - driftWeight.current) * Math.min(dt * driftRate, 1);
@@ -710,14 +710,14 @@ function CameraRig({
       }
     };
 
-    // 1. Cross-axis entry inspection (settled or entering/switching/exiting).
-    const activeInspectPose = starPath.inspectPose(inspect) ?? deepSkyPath.inspectPose(inspect);
-    if (activeInspectPose) {
-      cameraPoseRef.current = activeInspectPose;
-      camera.position.set(...activeInspectPose.position);
-      camera.up.set(...activeInspectPose.up);
-      camera.lookAt(...activeInspectPose.target);
-      const section = inspect.section ?? inspect.flight?.section;
+    // 1. Cross-axis Entry view (settled or entering/switching/exiting).
+    const activeEntryViewPose = starPath.entryViewPose(entryView) ?? deepSkyPath.entryViewPose(entryView);
+    if (activeEntryViewPose) {
+      cameraPoseRef.current = activeEntryViewPose;
+      camera.position.set(...activeEntryViewPose.position);
+      camera.up.set(...activeEntryViewPose.up);
+      camera.lookAt(...activeEntryViewPose.target);
+      const section = entryView.section ?? entryView.flight?.section;
       applyAmbientDrift(section ? ENTRY_HOLD_DEPTH[section] : undefined);
       if (cam.near !== 0.5) {
         cam.near = 0.5;
@@ -760,8 +760,8 @@ function CameraRig({
     if (!basePose) return;
 
     const finalPose =
-      inspect.flight?.kind === "depart" && inspect.flight.fromPose
-        ? blendCameraPoses(inspect.flight.fromPose, basePose, inspect.flight.t)
+      entryView.flight?.kind === "depart" && entryView.flight.fromPose
+        ? blendCameraPoses(entryView.flight.fromPose, basePose, entryView.flight.t)
         : basePose;
 
     cameraPoseRef.current = finalPose;
@@ -770,7 +770,7 @@ function CameraRig({
     camera.lookAt(...finalPose.target);
     applyAmbientDrift();
 
-    if (useEarthNear && inspect.flight?.kind !== "depart") {
+    if (useEarthNear && entryView.flight?.kind !== "depart") {
       const altitude = Math.hypot(...finalPose.position) - EARTH_RADIUS;
       const near = Math.min(Math.max(altitude * 0.4, 0.001), 0.5);
       if (Math.abs(cam.near - near) > 1e-5) {

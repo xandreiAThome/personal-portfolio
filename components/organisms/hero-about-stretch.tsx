@@ -15,7 +15,7 @@ import { Plate } from "@/components/organisms/scene/plate-stage";
 import { CaptionLeaderLine, usePhoneCaption } from "@/components/organisms/phone-caption";
 import type { Section } from "@/lib/content";
 import { anchoredContentLayout } from "@/lib/journey/anchors";
-import { inspectFlightCaption, sampleInspect } from "@/lib/journey/entry-inspect";
+import { entryFlightCaption, sampleEntryView } from "@/lib/journey/entry-view";
 import { flightCaptionAt } from "@/lib/journey/readout-text";
 import { aboutPlateState, heroPlateState } from "@/lib/journey/plate";
 import {
@@ -397,7 +397,7 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
  * during every Hold.
  */
 function FlightCaptionOverlay() {
-  const { timeline, frame, inspectRef, inspectedEntry, distances } = useJourney();
+  const { timeline, frame, entryViewRef, shownEntry, distances } = useJourney();
   const containerRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLSpanElement>(null);
   const dotRef = useRef<HTMLSpanElement>(null);
@@ -412,10 +412,10 @@ function FlightCaptionOverlay() {
           el.style.opacity = "0";
           el.setAttribute("aria-hidden", "true");
         } else {
-          const inspect = sampleInspect(inspectRef.current, performance.now());
+          const entryView = sampleEntryView(entryViewRef.current, performance.now());
           const sample = sampleTimeline(timeline, frame.current.scrollScreens);
           const caption =
-            inspectFlightCaption(inspect, distances) ?? flightCaptionAt(sample, distances);
+            entryFlightCaption(entryView, distances) ?? flightCaptionAt(sample, distances);
           if (!caption) {
             el.style.opacity = "0";
             el.setAttribute("aria-hidden", "true");
@@ -442,7 +442,7 @@ function FlightCaptionOverlay() {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [timeline, frame, inspectRef, distances]);
+  }, [timeline, frame, entryViewRef, distances]);
 
   return (
     <div
@@ -451,7 +451,7 @@ function FlightCaptionOverlay() {
       aria-hidden="true"
       className={cn(
         "pointer-events-none fixed left-6 right-6 z-30 opacity-0 md:left-8 md:right-auto [text-shadow:0_2px_18px_rgb(5_6_12/0.95),0_0_8px_rgb(5_6_12/0.95)]",
-        inspectedEntry ? "bottom-20 md:bottom-[76px]" : "bottom-16 md:bottom-8",
+        shownEntry ? "bottom-20 md:bottom-[76px]" : "bottom-16 md:bottom-8",
       )}
     >
       <p className="data-label flex flex-wrap items-center gap-x-2.5 gap-y-1 text-foreground">

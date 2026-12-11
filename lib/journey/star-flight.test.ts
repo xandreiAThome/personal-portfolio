@@ -7,12 +7,12 @@ import type { CameraPose } from "./progress";
 import { earthToSunPath } from "./earth-to-sun";
 import { projectContentLayout, projectsIntroAnchors } from "./anchors";
 import {
-  INSPECT_DURATIONS_MS,
-  sampleInspect,
-  startEnterInspect,
-  startExitInspect,
-  startSwitchInspect,
-} from "./entry-inspect";
+  ENTRY_FLIGHT_MS,
+  sampleEntryView,
+  startOpenEntry,
+  startCloseEntry,
+  startSwitchEntry,
+} from "./entry-view";
 import { starFlightPath, starFlightVisibility } from "./star-flight";
 import { buildTimeline, sampleTimeline } from "./timeline";
 
@@ -71,11 +71,11 @@ describe("starFlightPath", () => {
     expect(desktop.poseAt(sampleTimeline(timeline, 6.5))).toBeNull();
   });
 
-  it("holds near each Project star on cross-axis inspection, with the star on the right of a wide screen", () => {
+  it("holds near each Project star on an Entry view, with the star on the right of a wide screen", () => {
     stars.forEach((star, index) => {
       const starPos = nearbyStarPosition(layout, star);
-      const settled = sampleInspect(startEnterInspect("projects", index, 0), 2000);
-      const pose = desktop.inspectPose(settled)!;
+      const settled = sampleEntryView(startOpenEntry("projects", index, 0), 2000);
+      const pose = desktop.entryViewPose(settled)!;
       expect(length(sub(starPos, pose.position))).toBeLessThan(90);
       const seen = onScreen(starPos, pose, 1440, 900);
       expect(seen.inFront).toBe(true);
@@ -86,9 +86,9 @@ describe("starFlightPath", () => {
     });
   });
 
-  it("puts the star in the upper middle of a phone screen while inspecting a Project", () => {
-    const settled = sampleInspect(startEnterInspect("projects", 2, 0), 2000);
-    const seen = onScreen(nearbyStarPosition(layout, stars[2]), phone.inspectPose(settled)!, 390, 844);
+  it("puts the star in the upper middle of a phone screen in a Project Entry", () => {
+    const settled = sampleEntryView(startOpenEntry("projects", 2, 0), 2000);
+    const seen = onScreen(nearbyStarPosition(layout, stars[2]), phone.entryViewPose(settled)!, 390, 844);
     expect(seen.x).toBeGreaterThan(150);
     expect(seen.x).toBeLessThan(240);
     expect(seen.y).toBeGreaterThan(180);
@@ -98,10 +98,10 @@ describe("starFlightPath", () => {
   it("never brushes past a star when switching between close neighbouring Projects", () => {
     // Proxima Centauri and Rigil Kentaurus are only about 30 scene units apart.
     const starPositions = stars.map((star) => nearbyStarPosition(layout, star));
-    const switching = startSwitchInspect("projects", 0, 1, 0);
+    const switching = startSwitchEntry("projects", 0, 1, 0);
     for (let u = 0; u <= 1; u += 0.05) {
-      const sample = sampleInspect(switching, u * INSPECT_DURATIONS_MS.switch);
-      const pose = desktop.inspectPose(sample)!;
+      const sample = sampleEntryView(switching, u * ENTRY_FLIGHT_MS.switch);
+      const pose = desktop.entryViewPose(sample)!;
       for (const star of starPositions) {
         expect(length(sub(star, pose.position))).toBeGreaterThan(45);
       }
@@ -111,8 +111,8 @@ describe("starFlightPath", () => {
   it("exits smoothly back to the Projects Intro overview", () => {
     const hold = timeline.holdOf("projects")!;
     const introPose = at(desktop, hold.start);
-    const exiting = startExitInspect("projects", 1, 0);
-    const endPose = desktop.inspectPose(sampleInspect(exiting, INSPECT_DURATIONS_MS.exit - 0.01))!;
+    const exiting = startCloseEntry("projects", 1, 0);
+    const endPose = desktop.entryViewPose(sampleEntryView(exiting, ENTRY_FLIGHT_MS.exit - 0.01))!;
     expectPoseClose(endPose, introPose);
   });
 
