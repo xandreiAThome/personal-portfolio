@@ -1,12 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useId, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Color, Group, Mesh, MeshBasicMaterial, Quaternion, Vector3 } from "three";
 import { FontLoader, TextGeometry, type Font } from "three-stdlib";
 import regularFontData from "@/data/fonts/instrument-serif-regular.json";
 import italicFontData from "@/data/fonts/instrument-serif-italic.json";
 import type { Vec3 } from "@/lib/sky/vector";
+import { LABEL_OBSTACLE_MIN_OPACITY, usePlateStage } from "@/components/organisms/scene/plate-stage";
+import { projectedPlaneRect, type PlaneRect } from "@/lib/journey/label-obstacles";
+import type { ScreenRect } from "@/lib/journey/label-overlap";
 
 export interface HeadingRun {
   text: string;
@@ -71,7 +74,7 @@ export function Heading3D({
   const { camera } = useThree();
   const worldPos = useMemo(() => new Vector3(...position), [position]);
 
-  const { pieces, totalWidth } = useMemo(() => {
+  const { pieces, totalWidth, bounds } = useMemo(() => {
     const { regular, italic } = getFonts();
     const depth = size * 0.14;
     const bevelThickness = size * 0.022;
@@ -126,8 +129,27 @@ export function Heading3D({
       });
     });
 
-    return { pieces: built, totalWidth: Math.max(widest, size) };
+    // The heading's box in its own plane, for the scene labels to keep clear of.
+    const bounds: PlaneRect = { left: Infinity, right: -Infinity, bottom: Infinity, top: -Infinity };
+    for (const { geometry, x, y } of built) {
+      const box = geometry.boundingBox!;
+      bounds.left = Math.min(bounds.left, x + box.min.x);
+      bounds.right = Math.max(bounds.right, x + box.max.x);
+      bounds.bottom = Math.min(bounds.bottom, y + box.min.y);
+      bounds.top = Math.max(bounds.top, y + box.max.y);
+    }
+
+    return { pieces: built, totalWidth: Math.max(widest, size), bounds };
   }, [lines, size]);
+
+  // Where the heading shows on screen this frame, while it is active.
+  const screenRect = useRef<ScreenRect | null>(null);
+  const stage = usePlateStage();
+  const obstacleId = useId();
+  useEffect(() => {
+    if (!stage) return;
+    return stage.registerLabelObstacle(obstacleId, () => screenRect.current);
+  }, [stage, obstacleId]);
 
   // Dual materials: group 0 = front/back faces (warm white >1.0 for subtle bloom),
   // group 1 = extruded sides/bevels (dimmer warm-amber tint so 3D depth reads clearly).
@@ -167,6 +189,7 @@ export function Heading3D({
     if (!group) return;
     const opacity = Math.min(Math.max(getOpacity(), 0), 1);
     group.visible = opacity > 0.005;
+    screenRect.current = null;
     if (!group.visible) return;
 
     group.traverse((child) => {
@@ -191,6 +214,11 @@ export function Heading3D({
     const maxWorldWidth = frustumWidth * maxViewportWidthFraction;
     const fitScale = Math.min(1, maxWorldWidth / totalWidth);
     group.scale.setScalar(fitScale);
+
+    if (opacity > LABEL_OBSTACLE_MIN_OPACITY && pieces.length > 0) {
+      group.updateMatrixWorld();
+      screenRect.current = projectedPlaneRect(group.matrixWorld, bounds, camera, viewport);
+    }
   });
 
   return (

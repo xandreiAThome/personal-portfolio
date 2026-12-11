@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
-import { usePlateStage } from "@/components/organisms/scene/plate-stage";
+import { LABEL_OBSTACLE_MIN_OPACITY, usePlateStage } from "@/components/organisms/scene/plate-stage";
 import type { Vec3 } from "@/lib/sky/vector";
 
 interface PhoneCaptionOptions {
@@ -17,7 +17,8 @@ interface PhoneCaptionOptions {
 
 /**
  * The phone caption of a Hold (`< 768px`): fades the caption with its Plate
- * state every frame and joins it to its object with a leader line. Put the
+ * state every frame, joins it to its object with a leader line, and keeps
+ * the scene labels from showing through it while it is active. Put the
  * returned `captionRef` on the caption and render `CaptionLeaderLine` with
  * the line and dot refs.
  */
@@ -65,6 +66,17 @@ export function usePhoneCaption({ id, anchor, getOpacity, leaderFrom = "center" 
       },
     });
   }, [anchor, stage, id, leaderFrom]);
+
+  // The scene labels keep clear of the caption while it shows.
+  useEffect(() => {
+    if (!anchor || !stage) return;
+    return stage.registerLabelObstacle(`caption-${id}`, () => {
+      const el = captionRef.current;
+      if (!el || latestOpacity.current() <= LABEL_OBSTACLE_MIN_OPACITY) return null;
+      const { left, top, right, bottom } = el.getBoundingClientRect();
+      return { left, top, right, bottom };
+    });
+  }, [anchor, stage, id]);
 
   return { captionRef, lineRef, dotRef };
 }

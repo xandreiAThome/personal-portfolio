@@ -12,6 +12,10 @@ import {
 import { NARROW_SCREEN } from "@/lib/browser-support";
 import type { Vec3 } from "@/lib/sky/vector";
 import { canvasPixels } from "@/lib/journey/plate";
+import { usePlateStage } from "@/components/organisms/scene/plate-stage";
+
+/** How far, in CSS pixels, labels keep clear of a Plate, a phone caption or a 3D heading. */
+const OBSTACLE_MARGIN_PX = 6;
 
 /** A name next to a point of the scene. */
 export interface SceneLabel {
@@ -70,7 +74,10 @@ export function LabelLayer({
 
 /**
  * Puts each label of `LabelLayer` on its point and resolves overlaps by
- * priority so lower-priority labels fade out cleanly. Put inside `<Canvas>`.
+ * priority so lower-priority labels fade out cleanly. Labels also fade out
+ * where they would cover the readout, an active Plate, a phone caption or a
+ * 3D heading (see `PlateStageApi.labelObstacles`), so the content of a Hold
+ * stays easy to read. Put inside `<Canvas>`.
  */
 export function LabelProjector({
   labels,
@@ -86,6 +93,7 @@ export function LabelProjector({
 }) {
   const point = useRef(new Vector3());
   const cachedSizes = useRef<Map<string, { width: number; height: number }>>(new Map());
+  const stage = usePlateStage();
 
   useFrame(({ camera, size }) => {
     if (layerRef?.current && getLayerOpacity) {
@@ -135,9 +143,18 @@ export function LabelProjector({
     const safeBounds = isNarrow
       ? { left: 12, top: 136, right: size.width - 42, bottom: size.height - 20 }
       : { left: 16, top: 76, right: size.width - 72, bottom: size.height - 16 };
-    const avoidRects = isNarrow
-      ? [{ left: size.width - 270, top: 56, right: size.width, bottom: 142 }]
-      : [{ left: size.width - 295, top: size.height - 115, right: size.width, bottom: size.height }];
+    const readoutRect = isNarrow
+      ? { left: size.width - 270, top: 56, right: size.width, bottom: 142 }
+      : { left: size.width - 295, top: size.height - 115, right: size.width, bottom: size.height };
+    const avoidRects = [
+      readoutRect,
+      ...(stage?.labelObstacles() ?? []).map((rect) => ({
+        left: rect.left - OBSTACLE_MARGIN_PX,
+        top: rect.top - OBSTACLE_MARGIN_PX,
+        right: rect.right + OBSTACLE_MARGIN_PX,
+        bottom: rect.bottom + OBSTACLE_MARGIN_PX,
+      })),
+    ];
 
     const visibleIds = resolveLabelOverlaps(candidates, 6, { safeBounds, avoidRects });
 
