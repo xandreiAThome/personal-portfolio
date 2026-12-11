@@ -91,6 +91,7 @@ export function EntryPlate({
               : null
           }
           backing="framed"
+          interactive
           stop={entryId(waypoint, index)}
           className={plateClassName}
           getState={() => latestState.current()}

@@ -1,12 +1,25 @@
 import type React from "react";
 import { cn } from "@/lib/utils";
 
+interface FrameCornersProps {
+  /**
+   * The frame is one link or button: the ticks grow on hover and keyboard focus.
+   * Give the framed element the `group/frame` class.
+   */
+  interactive?: boolean;
+  className?: string;
+}
+
 /**
  * The corner ticks of a frame: a short L at each corner, like a plate in a
  * star atlas. Put it inside an element with `relative` and a hairline border.
  */
-export function FrameCorners({ className }: { className?: string }) {
-  const corner = "pointer-events-none absolute size-2 border-tick";
+export function FrameCorners({ interactive = false, className }: FrameCornersProps) {
+  const corner = cn(
+    "pointer-events-none absolute size-2 border-tick",
+    interactive &&
+      "motion-safe:transition-[width,height] motion-safe:duration-300 motion-safe:group-hover/frame:size-3.5 motion-safe:group-focus-visible/frame:size-3.5 motion-safe:group-has-[:focus-visible]/frame:size-3.5",
+  );
   return (
     <span aria-hidden="true" className={cn("pointer-events-none", className)}>
       <span className={cn(corner, "-left-px -top-px border-l border-t")} />

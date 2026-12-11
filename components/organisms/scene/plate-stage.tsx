@@ -333,6 +333,11 @@ export interface PlateProps {
   align?: PlateAlign;
   /** True for the Hero Plate: the Arrival hides it during the descent (see `globals.css`). */
   arrivalChrome?: boolean;
+  /**
+   * The whole "framed" Plate is one link or button: the frame brightens and
+   * its corner ticks grow on hover and keyboard focus.
+   */
+  interactive?: boolean;
   className?: string;
   children: React.ReactNode;
 }
@@ -353,6 +358,7 @@ export function Plate({
   isIntroPlate = false,
   align = "center",
   arrivalChrome = false,
+  interactive = false,
   className,
   children,
 }: PlateProps) {
@@ -418,9 +424,14 @@ export function Plate({
         >
           <div
             data-intro-plate={isIntroPlate ? "true" : undefined}
-            className={cn(BACKING_CLASS[backing], className)}
+            className={cn(
+              BACKING_CLASS[backing],
+              interactive &&
+                "group/frame transition-colors duration-500 hover:border-tick has-[:focus-visible]:border-tick",
+              className,
+            )}
           >
-            {backing === "framed" && <FrameCorners />}
+            {backing === "framed" && <FrameCorners interactive={interactive} />}
             {backing === "haze" && <PlateHaze />}
             {children}
           </div>

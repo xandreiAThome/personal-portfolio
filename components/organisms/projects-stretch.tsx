@@ -4,11 +4,13 @@ import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { useLenis } from "lenis/react";
+import { ArrowRight } from "lucide-react";
+import { ActionCue } from "@/components/atoms/action-cue";
 import { Badge } from "@/components/atoms/badge";
 import { FrameLabel } from "@/components/atoms/frame";
 import { Markdown } from "@/components/atoms/markdown";
 import { Tag } from "@/components/atoms/tag";
-import { ProjectCard } from "@/components/molecules/project-card";
+import { OPEN_PROJECT_LABEL, ProjectCard } from "@/components/molecules/project-card";
 import { SectionHeading } from "@/components/molecules/section-heading";
 import { EntryPlate } from "@/components/organisms/entry-plate";
 import { useJourney } from "@/components/organisms/journey-provider";
@@ -243,9 +245,9 @@ function ProjectHold({ project, index, total, anchors, isMobile, onOpen }: Proje
       titleId={titleId}
       anchors={anchors}
       isMobile={isMobile}
-      plateClassName="w-[360px] text-left"
+      plateClassName="w-[360px] bg-background/75 p-0 text-left"
       plate={
-        <a {...link} className="group block focus-visible:outline-none">
+        <a {...link} className="group block px-6 py-5">
           <FrameLabel className="bg-background/90 text-[10px]">
             {plate} / {String(total).padStart(2, "0")}
           </FrameLabel>
@@ -256,7 +258,7 @@ function ProjectHold({ project, index, total, anchors, isMobile, onOpen }: Proje
               alt=""
               fill
               sizes="360px"
-              className="object-cover opacity-90 transition-opacity duration-500 group-hover:opacity-100"
+              className="object-cover opacity-90 transition-[opacity,scale] duration-500 group-hover:opacity-100 group-focus-visible:opacity-100 motion-safe:group-hover:scale-[1.03] motion-safe:group-focus-visible:scale-[1.03]"
             />
             {project.private && (
               <div className="absolute right-2 top-2">
@@ -270,14 +272,11 @@ function ProjectHold({ project, index, total, anchors, isMobile, onOpen }: Proje
               <Tag key={tag} label={tag} className="text-[10px]" />
             ))}
           </div>
-          <p className="data-label mt-5 flex items-center gap-2 text-[10px] text-accent transition-colors group-hover:text-foreground group-focus-visible:text-foreground">
-            <span className="inline-block h-px w-5 bg-accent" aria-hidden="true" />
-            Open project
-          </p>
+          <ActionCue label={OPEN_PROJECT_LABEL} icon={ArrowRight} className="mt-5" />
         </a>
       }
       caption={
-        <a {...link} className="block focus-visible:outline-none">
+        <a {...link} className="group block">
           <p className="data-label mb-2 flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
             <span>{plate}</span>
             <span className="text-accent">{starText}</span>
@@ -294,7 +293,7 @@ function ProjectHold({ project, index, total, anchors, isMobile, onOpen }: Proje
               <Tag key={tag} label={tag} className="text-[10px]" />
             ))}
           </div>
-          <p className="data-label mt-2.5 text-[10px] text-accent">Open project</p>
+          <ActionCue label={OPEN_PROJECT_LABEL} icon={ArrowRight} block className="mt-3 py-2.5 text-[13px]" />
         </a>
       }
     />
