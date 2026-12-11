@@ -88,6 +88,7 @@ import {
 } from "@/components/organisms/scene/deep-sky";
 import { EarthFlightObjects } from "@/components/organisms/scene/earth-flight";
 import { Heading3D, type HeadingLine } from "@/components/organisms/scene/heading-3d";
+import { createSkyTextMask, StarHeading, type SkyTextMask } from "@/components/organisms/scene/star-heading";
 import { PlateProjector } from "@/components/organisms/scene/plate-projector";
 import { SkyTargetPicker } from "@/components/organisms/scene/sky-picker";
 
@@ -208,6 +209,8 @@ export default function JourneyScene({
     [layout, skills, isNarrow],
   );
   const heroLines = useMemo(() => buildHeroLines(heroHeadingParts), [heroHeadingParts]);
+  // Where the Hero title is on the sky, shared by the title and the constellation lines behind it.
+  const skyTextMaskRef = useRef<SkyTextMask>(createSkyTextMask());
   const aboutLines = useMemo<HeadingLine[]>(
     () => [{ runs: [{ text: aboutHeading, italic: false }] }],
     [aboutHeading],
@@ -397,11 +400,12 @@ export default function JourneyScene({
         <color attach="background" args={[BACKGROUND_HEX]} />
         <CameraRig layout={layout} deepSkyTargets={deepSkyTargets} projectStars={projectStars} />
         <PlateProjector flat={flatPlates} />
-        <HomeSky layout={layout} particleShare={particleShare} />
+        <HomeSky layout={layout} particleShare={particleShare} textMaskRef={skyTextMaskRef} />
         <EarthFlightObjects layout={layout} particleShare={particleShare} />
         <AnchoredHeadings
           anchors={anchors}
           heroLines={heroLines}
+          skyTextMaskRef={skyTextMaskRef}
           aboutLines={aboutLines}
           skillsLines={skillsLines}
         />
@@ -494,15 +498,21 @@ function FirstFrameSignal({ onDrawn }: { onDrawn: () => void }) {
   return null;
 }
 
-/** 3D extruded headings anchored in the Home Sky (Hero), Earth orbit (About), and Solar System (Skill Constellation). */
+/**
+ * The anchored headings: the Hero title written in stars on the Home Sky, and
+ * the 3D extruded headings in Earth orbit (About) and in the Solar System
+ * (Skill Constellation).
+ */
 function AnchoredHeadings({
   anchors,
   heroLines,
+  skyTextMaskRef,
   aboutLines,
   skillsLines,
 }: {
   anchors: ReturnType<typeof anchoredContentLayout>;
   heroLines: readonly HeadingLine[];
+  skyTextMaskRef: RefObject<SkyTextMask>;
   aboutLines: readonly HeadingLine[];
   skillsLines: readonly HeadingLine[];
 }) {
@@ -558,13 +568,14 @@ function AnchoredHeadings({
 
   return (
     <>
-      <Heading3D
+      <StarHeading
         lines={heroLines}
-        position={anchors.hero.headingPosition}
+        direction={anchors.hero.headingDirection}
         quaternion={anchors.hero.headingQuaternion}
         size={0.72}
         maxViewportWidthFraction={isNarrow ? 0.78 : 0.76}
         getOpacity={getHeroOpacity}
+        maskRef={skyTextMaskRef}
       />
       <Heading3D
         lines={aboutLines}

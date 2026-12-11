@@ -37,9 +37,9 @@ export interface Heading3DProps {
   getOpacity: () => number;
 }
 
-// Parse the bundled Instrument Serif JSON fonts once per module load (client-only).
+/** The bundled Instrument Serif fonts, parsed once per module load (client-only). */
 let cachedFonts: { regular: Font; italic: Font } | null = null;
-function getFonts() {
+export function getHeadingFonts() {
   if (!cachedFonts) {
     const loader = new FontLoader();
     cachedFonts = {
@@ -75,7 +75,7 @@ export function Heading3D({
   const worldPos = useMemo(() => new Vector3(...position), [position]);
 
   const { pieces, totalWidth, bounds } = useMemo(() => {
-    const { regular, italic } = getFonts();
+    const { regular, italic } = getHeadingFonts();
     const depth = size * 0.14;
     const bevelThickness = size * 0.022;
     const bevelSize = size * 0.012;

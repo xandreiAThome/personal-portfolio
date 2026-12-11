@@ -33,7 +33,9 @@ function facingQuaternion(from: Vec3, toward: Vec3, up: Vec3): Quaternion {
 
 export interface AnchoredContentLayout {
   hero: {
-    headingPosition: Vec3;
+    /** The direction of the Hero title from the camera. The title sits on the sky, so it moves with the stars. */
+    headingDirection: Vec3;
+    /** The resting orientation of the Hero title: it faces the camera, upright. */
     headingQuaternion: Quaternion;
     plateAnchor: Vec3;
     plateRestQuaternion: Quaternion;
@@ -65,8 +67,9 @@ export function anchoredContentLayout(layout: SceneLayout): AnchoredContentLayou
   const az = horizonAngles(layout.poses.home.target).azimuth;
   const heroDist = 10;
 
-  // Hero sits in the Home Sky, just above the Manila horizon.
-  const heroHeadingPos = add(surface, scale(horizonDirection(21.5, az), heroDist));
+  // Hero sits in the Home Sky, just above the Manila horizon. The title is on the sky itself.
+  const heroHeadingDir = horizonDirection(21.5, az);
+  const heroHeadingPos = add(surface, scale(heroHeadingDir, heroDist));
   const heroPlatePos = add(surface, scale(horizonDirection(7.8, az), heroDist));
   const heroMobileLeader = add(surface, scale(horizonDirection(5.0, az), heroDist));
 
@@ -126,7 +129,7 @@ export function anchoredContentLayout(layout: SceneLayout): AnchoredContentLayou
 
   return {
     hero: {
-      headingPosition: heroHeadingPos,
+      headingDirection: heroHeadingDir,
       headingQuaternion: heroHeadingQuat,
       plateAnchor: heroPlatePos,
       plateRestQuaternion: heroPlateRestQuat,
