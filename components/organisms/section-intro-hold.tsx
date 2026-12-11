@@ -123,11 +123,7 @@ export function SectionIntroHold({
         <ol
           aria-label={`${eyebrow} index`}
           aria-describedby={hintId}
-          className={cn(
-            "divide-y divide-hairline/60 border-t border-hairline/70",
-            !isMobile && items.length > 6 && "max-h-56 overflow-y-auto pr-1",
-          )}
-          data-lenis-prevent
+          className="divide-y divide-hairline/60 border-t border-hairline/70"
         >
           {items.map((item, index) => {
             const isHovered = hoveredIndex === index;

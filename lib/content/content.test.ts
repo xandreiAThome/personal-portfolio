@@ -493,10 +493,11 @@ describe("the site's content directory", () => {
       "BetterAllen.org",
       "Grain Disease Vision Model",
       "La Salle Computer Society Website",
-      "Pyscribe",
+      "Navidrome Playlist MCP",
       "LSCS CMS",
       "LEAP Week 2025",
       "Trip Management System",
+      "Distributed Enrollment",
     ]);
   });
 
