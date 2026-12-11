@@ -62,8 +62,8 @@ export interface ControlledStopsInput {
 /**
  * Builds the ordered vertical controlled stops of the Journey: Hero, About,
  * Skill Constellation, Projects Intro, Astrophotos Intro (when there are
- * Astrophotos), and Contact. Contact is the last stop: below it, the rest of
- * the Contact Hold scrolls natively.
+ * Astrophotos), and Contact. Contact is the last stop and the end of the
+ * page. Any scroll below it (for example, a sub-pixel overshoot) scrolls natively.
  */
 export function buildControlledStops({
   timeline,
@@ -141,7 +141,7 @@ export function flightDurationSec(from: JourneyStopId, to: JourneyStopId): numbe
 /** Settle cooldown after a Flight arrives, preventing same-direction trackpad inertia from skipping stops. */
 export const SETTLE_COOLDOWN_MS = 350;
 
-/** Pixel tolerance around the last controlled stop (Contact, where native scrolling takes over) for intercepting upward scroll. */
+/** Pixel tolerance around the last controlled stop (Contact, the end of the page) for intercepting upward scroll. */
 export const HANDOFF_TOLERANCE_PX = 6;
 
 export type ScrollDirection = 1 | -1;

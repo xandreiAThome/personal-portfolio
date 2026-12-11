@@ -33,7 +33,7 @@ export type TimelineSpan = HoldSpan | FlightSpan;
 
 export interface JourneyTimeline {
   spans: readonly TimelineSpan[];
-  /** Total scroll travel in screen heights. Page height is `totalScreens + 1` screens. */
+  /** Total scroll travel in screen heights. Page height is `totalScreens` screens, so the page stops at the start of the Contact Hold. */
   totalScreens: number;
   /** Finds the primary Hold span for a Waypoint. */
   holdOf: (waypoint: WaypointId) => HoldSpan | undefined;

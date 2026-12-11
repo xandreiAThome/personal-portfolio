@@ -94,8 +94,10 @@ export function ContactStretch({ contact, astrophotoDistances }: ContactStretchP
   return (
     <div
       className="relative pointer-events-none"
-      // The Contact Hold, plus one screen: the page is `totalScreens + 1` screens tall.
-      style={{ height: `${(contactHold.length + 1) * 100}dvh` }}
+      // Only the Contact Hold: the page is `totalScreens` screens tall, so the
+      // last scroll position is the start of the Contact Hold, the Contact stop.
+      // There is no free scroll below Contact for step-scroll to hand back.
+      style={{ height: `${contactHold.length * 100}dvh` }}
     >
       <section
         id="contact"
