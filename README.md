@@ -45,7 +45,7 @@ You need Node.js 22.18 or newer. The sky data scripts run TypeScript files direc
    cp .env.example .env.local
    ```
 
-3. If you want the contact form to send email, put your SMTP server values in `.env.local`. The Turnstile keys in the example are test keys that always pass.
+3. If you want the contact form to send email, put your SMTP server values in `.env.local`, along with the Turnstile widget secret (`TURNSTILE_SECRET`).
 
 4. Start the dev server, then open <http://localhost:3000>:
 
@@ -60,8 +60,9 @@ You need Node.js 22.18 or newer. The sky data scripts run TypeScript files direc
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | For the contact form | The SMTP server that sends the contact email |
 | `CONTACT_TO` | For the contact form | The address that gets the contact email |
 | `CONTACT_FROM` | No | The sender address. The default is `SMTP_USER` |
-| `NEXT_PUBLIC_TURNSTILE_SITEKEY` | No | The Turnstile site key for the widget on the form |
-| `TURNSTILE_SECRET` | No | The Turnstile secret key. Without it, the form does not use Turnstile |
+| `NEXT_PUBLIC_TURNSTILE_SITEKEY` | For the contact form | The public Turnstile site key for the widget on the form |
+| `TURNSTILE_SECRET` | For the contact form | The Turnstile secret key. Required: without it (or without `TURNSTILE_HOSTNAMES`) the form rejects submissions |
+| `TURNSTILE_HOSTNAMES` | For the contact form | Comma-separated hostnames siteverify may return for this deployment. Locally `localhost,127.0.0.1`; in production only `xandreiat.homes` |
 | `NEXT_PUBLIC_APP_URL` | No | The site address for metadata, `robots.txt` and the sitemap. The default is `https://xandreiat.homes` |
 
 On Vercel, set these values in the environment variables of the project.

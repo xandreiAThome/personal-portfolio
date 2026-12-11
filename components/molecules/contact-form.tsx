@@ -7,10 +7,18 @@ import { cn } from "@/lib/utils";
 type TurnstileAPI = {
   render: (
     container: HTMLElement,
-    options: { sitekey: string; appearance?: "always" | "execute" | "interaction-only" },
+    options: {
+      sitekey: string;
+      action?: string;
+      appearance?: "always" | "execute" | "interaction-only";
+      callback?: (token: string) => void;
+      "expired-callback"?: () => void;
+    },
   ) => string;
-  getResponse: (widgetId: string) => string;
+  getResponse: (widgetId: string) => string | undefined;
+  execute: (widgetId: string) => void;
   reset: (widgetId: string) => void;
+  remove: (widgetId: string) => void;
 };
 
 declare global {
@@ -35,8 +43,9 @@ interface ContactFormProps {
  * The contact form: name, email and message, sent as JSON to `/api/contact`
  * (SMTP on the server). A hidden honeypot field catches bots. If
  * `NEXT_PUBLIC_TURNSTILE_SITEKEY` is set, the Cloudflare Turnstile widget
- * loads, shows only when Cloudflare asks for a challenge, and its token goes
- * with the message. Render it once per page, so the
+ * loads on the form (invisible unless Cloudflare asks for a challenge; it is
+ * executed on submit) and its token goes with the message. Render it once
+ * per page, so the
  * widget and its ids stay unique.
  */
 export function ContactForm({ compact = false, messageRows = 5, className }: ContactFormProps) {
@@ -53,20 +62,35 @@ export function ContactForm({ compact = false, messageRows = 5, className }: Con
 
   const turnstileRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
+  /** Latest token from the widget callback; cleared after every submit attempt. */
+  const tokenRef = useRef<string | undefined>(undefined);
+  /** Resolver parked while a submit waits for an executed widget to answer. */
+  const pendingTokenRef = useRef<((token: string) => void) | null>(null);
 
   useEffect(() => {
     const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITEKEY;
     if (!siteKey) return;
 
     function renderWidget() {
-      if (!siteKey) return;
+      if (!siteKey || widgetIdRef.current != null) return;
       try {
         if (window.turnstile && turnstileRef.current) {
-          // render returns an integer widget id
-          // `interaction-only`: the widget takes no space unless Cloudflare asks the visitor for a challenge.
+          // render returns a widget id; keep it for getResponse/reset/remove.
+          // `interaction-only`: invisible unless Cloudflare asks the visitor
+          // for a challenge; on submit we execute() it explicitly (below).
+          // `action: "contact"`: the server requires this exact value.
           widgetIdRef.current = window.turnstile.render(turnstileRef.current, {
             sitekey: siteKey,
+            action: "contact",
             appearance: "interaction-only",
+            callback: (token) => {
+              tokenRef.current = token;
+              pendingTokenRef.current?.(token);
+              pendingTokenRef.current = null;
+            },
+            "expired-callback": () => {
+              tokenRef.current = undefined;
+            },
           });
         }
       } catch (e) {
@@ -77,13 +101,36 @@ export function ContactForm({ compact = false, messageRows = 5, className }: Con
     if (window.turnstile) {
       renderWidget();
     } else {
-      const s = document.createElement("script");
-      s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
-      s.async = true;
-      s.defer = true;
-      s.onload = renderWidget;
-      document.head.appendChild(s);
+      // Load the API exactly once per page: a remount (static fallback ->
+      // live scene) must not inject it again ("already loaded" warning).
+      // The loaded script is left in place on cleanup; only the widget goes.
+      const existing = document.querySelector<HTMLScriptElement>(
+        'script[src="https://challenges.cloudflare.com/turnstile/v0/api.js"]',
+      );
+      if (existing) {
+        existing.addEventListener("load", renderWidget);
+      } else {
+        const script = document.createElement("script");
+        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
+        script.async = true;
+        script.defer = true;
+        script.onload = renderWidget;
+        document.head.appendChild(script);
+      }
     }
+
+    return () => {
+      try {
+        if (window.turnstile && widgetIdRef.current != null) {
+          window.turnstile.remove(widgetIdRef.current);
+        }
+      } catch {
+        // ignore cleanup errors
+      }
+      widgetIdRef.current = null;
+      tokenRef.current = undefined;
+      pendingTokenRef.current = null;
+    };
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -93,17 +140,42 @@ export function ContactForm({ compact = false, messageRows = 5, className }: Con
     // Cloudflare Turnstile token (if configured)
     try {
       const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITEKEY;
-      let token: string | null = null;
+      let token: string | undefined;
 
       if (siteKey && window.turnstile && widgetIdRef.current != null) {
         try {
-          token = window.turnstile.getResponse(widgetIdRef.current);
+          token = tokenRef.current ?? window.turnstile.getResponse(widgetIdRef.current);
         } catch (e) {
           console.warn("Turnstile getResponse error", e);
         }
+
+        if (!token) {
+          // The invisible widget has not executed yet (or a challenge is
+          // needed): execute it now and wait for its callback. If Cloudflare
+          // wants interaction, the widget becomes visible for the visitor.
+          const widgetId = widgetIdRef.current;
+          token = await new Promise<string | undefined>((resolve) => {
+            const timer = setTimeout(() => {
+              pendingTokenRef.current = null;
+              resolve(undefined);
+            }, 60_000);
+            pendingTokenRef.current = (fresh) => {
+              clearTimeout(timer);
+              resolve(fresh);
+            };
+            try {
+              window.turnstile?.execute(widgetId);
+            } catch (e) {
+              console.warn("Turnstile execute error", e);
+              clearTimeout(timer);
+              pendingTokenRef.current = null;
+              resolve(undefined);
+            }
+          });
+        }
       }
 
-      const payload = { ...formState, cf_turnstile_token: token };
+      const payload = { ...formState, "cf-turnstile-response": token };
 
       const res = await fetch("/api/contact", {
         method: "POST",
@@ -122,8 +194,13 @@ export function ContactForm({ compact = false, messageRows = 5, className }: Con
       setStatus("success");
       setFeedback("Message sent — thanks! I will get back to you soon.");
       setFormState({ name: "", email: "", message: "", website: "" });
-
-      // reset Turnstile widget if available
+    } catch (err) {
+      console.error(err);
+      setStatus("error");
+      setFeedback("Network error — please try again later.");
+    } finally {
+      // Tokens are single-use: reset after every attempt so a retry gets a fresh token.
+      tokenRef.current = undefined;
       try {
         if (window.turnstile && widgetIdRef.current != null) {
           window.turnstile.reset(widgetIdRef.current);
@@ -131,10 +208,6 @@ export function ContactForm({ compact = false, messageRows = 5, className }: Con
       } catch {
         // ignore reset errors
       }
-    } catch (err) {
-      console.error(err);
-      setStatus("error");
-      setFeedback("Network error — please try again later.");
     }
   };
 

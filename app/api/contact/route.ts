@@ -6,34 +6,89 @@ type Body = {
   email?: string;
   message?: string;
   website?: string; // honeypot
-  cf_turnstile_token?: string;
+  "cf-turnstile-response"?: string;
 };
 
-async function verifyTurnstile(token: string, ip?: string) {
-  const secret = process.env.TURNSTILE_SECRET;
-  if (!secret) return { success: true }; // not configured => skip
+type SiteverifyResult = {
+  success?: boolean;
+  action?: string;
+  hostname?: string;
+  "error-codes"?: string[];
+};
 
-  const params = new URLSearchParams();
-  params.append("secret", secret);
-  params.append("response", token);
-  if (ip && ip !== "unknown") params.append("remoteip", ip);
+/** The Turnstile widget on the contact form renders with this action. */
+const EXPECTED_ACTION = "contact";
 
-  const res = await fetch(
-    "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: params.toString(),
-    },
+/** Hostnames the widget may run on for this deployment (`TURNSTILE_HOSTNAMES`, comma-separated). */
+function expectedHostnames() {
+  return new Set(
+    (process.env.TURNSTILE_HOSTNAMES ?? "")
+      .split(",")
+      .map((hostname) => hostname.trim())
+      .filter(Boolean),
   );
+}
 
-  return res.json();
+/**
+ * Canonical Turnstile siteverify. Returns the result only when the token is
+ * valid for this form — `success`, the expected action, and an approved
+ * frontend hostname — and `null` on any failure, so callers fail closed.
+ */
+async function verifyTurnstile(
+  token: unknown,
+  ip?: string,
+): Promise<SiteverifyResult | null> {
+  const secret = process.env.TURNSTILE_SECRET;
+  const hostnames = expectedHostnames();
+
+  if (
+    typeof token !== "string" ||
+    token.length === 0 ||
+    token.length > 2048 ||
+    !secret ||
+    hostnames.size === 0
+  ) {
+    return null;
+  }
+
+  let result: SiteverifyResult;
+  try {
+    const res = await fetch(
+      "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        signal: AbortSignal.timeout(10_000),
+        body: new URLSearchParams({
+          secret,
+          response: token,
+          ...(ip && ip !== "unknown" ? { remoteip: ip } : {}),
+        }),
+      },
+    );
+    if (!res.ok) return null;
+    result = (await res.json()) as SiteverifyResult;
+  } catch {
+    return null;
+  }
+
+  if (
+    !result.success ||
+    result.action !== EXPECTED_ACTION ||
+    !result.hostname ||
+    !hostnames.has(result.hostname)
+  ) {
+    console.warn("Turnstile verification failed", result["error-codes"]);
+    return null;
+  }
+  return result;
 }
 
 export async function POST(req: Request) {
   try {
     const body = (await req.json()) as Body;
-    const { name, email, message, website, cf_turnstile_token } = body;
+    const { name, email, message, website } = body;
+    const turnstileToken = body["cf-turnstile-response"];
 
     // Check for required fields first
     if (!name || !email || !message) {
@@ -52,27 +107,23 @@ export async function POST(req: Request) {
       req.headers.get("x-real-ip") ||
       "unknown";
 
-    // If Turnstile is configured, require and verify token
-    if (process.env.TURNSTILE_SECRET) {
-      if (!cf_turnstile_token) {
-        return NextResponse.json(
-          {
-            error:
-              "Please complete the Turnstile captcha verification before submitting",
-          },
-          { status: 400 },
-        );
-      }
-
-      const verified = await verifyTurnstile(cf_turnstile_token, ip);
-      if (!verified || !verified.success) {
-        console.warn("Turnstile verification failed", verified);
-        // Return Cloudflare's verification response for debugging (temporary)
-        return NextResponse.json(
-          { error: "Turnstile verification failed", verify: verified },
-          { status: 400 },
-        );
-      }
+    // Bot protection: require a valid Turnstile token before doing anything
+    // else. Fails closed when the secret or hostname allowlist is missing.
+    if (!turnstileToken) {
+      return NextResponse.json(
+        {
+          error:
+            "Please complete the Turnstile captcha verification before submitting",
+        },
+        { status: 403 },
+      );
+    }
+    const verified = await verifyTurnstile(turnstileToken, ip);
+    if (!verified) {
+      return NextResponse.json(
+        { error: "Turnstile verification failed — please try again" },
+        { status: 403 },
+      );
     }
 
     // Attempt to send an email notification if SMTP is configured
