@@ -13,6 +13,7 @@ import {
 } from "three";
 import { useJourney } from "@/components/organisms/journey-provider";
 import {
+  EARTH_GLOBE,
   EARTH_RADIUS,
   MOON_RADIUS,
   moonPosition,
@@ -109,7 +110,7 @@ function EarthGlobe({ layout }: { layout: SceneLayout }) {
   return (
     <group>
       <EarthSurface
-        radius={EARTH_RADIUS * 1.005}
+        radius={EARTH_GLOBE.radius}
         sun={layout.sun.position}
         renderOrder={4}
         getVisibility={() => visibility("earthGlobe")}

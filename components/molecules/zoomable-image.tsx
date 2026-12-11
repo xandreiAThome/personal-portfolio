@@ -2,7 +2,7 @@
 
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Maximize2, ZoomIn, ZoomOut } from "lucide-react";
+import { Maximize2, Minimize2, Scan, ZoomIn, ZoomOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   fitScale,
@@ -23,6 +23,10 @@ const PAN_STEP = 60;
 interface ZoomableImageProps {
   src: string;
   alt: string;
+  /** True while the image fills the screen. */
+  fullscreen?: boolean;
+  /** Shows the full-screen button, which calls this with the next state. */
+  onFullscreenChange?: (fullscreen: boolean) => void;
   className?: string;
 }
 
@@ -30,9 +34,10 @@ interface ZoomableImageProps {
  * An image at full size that the visitor can zoom and pan: with the mouse
  * wheel, by dragging, with two fingers, by double click, with the + - 0 and
  * arrow keys, and with the buttons. It loads the original file, not a
- * resized copy.
+ * resized copy. The owner of the image makes it fill the screen: see
+ * `onFullscreenChange`.
  */
-export function ZoomableImage({ src, alt, className }: ZoomableImageProps) {
+export function ZoomableImage({ src, alt, fullscreen = false, onFullscreenChange, className }: ZoomableImageProps) {
   const box = useRef<HTMLDivElement>(null);
   const [boxSize, setBoxSize] = useState<Size | null>(null);
   const [imageSize, setImageSize] = useState<Size | null>(null);
@@ -194,9 +199,17 @@ export function ZoomableImage({ src, alt, className }: ZoomableImageProps) {
         <ZoomButton label="Zoom out" onClick={() => zoomBy(1 / ZOOM_STEP)}>
           <ZoomOut className="size-4" />
         </ZoomButton>
-        <ZoomButton label="Show the whole photo" onClick={() => setZoomed(null)}>
-          <Maximize2 className="size-4" />
+        <ZoomButton label="Show the whole photo" onClick={() => setZoomed(null)} disabled={zoomed === null}>
+          <Scan className="size-4" />
         </ZoomButton>
+        {onFullscreenChange && (
+          <ZoomButton
+            label={fullscreen ? "Exit full screen" : "Full screen"}
+            onClick={() => onFullscreenChange(!fullscreen)}
+          >
+            {fullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+          </ZoomButton>
+        )}
       </div>
     </div>
   );
@@ -205,10 +218,12 @@ export function ZoomableImage({ src, alt, className }: ZoomableImageProps) {
 function ZoomButton({
   label,
   onClick,
+  disabled = false,
   children,
 }: {
   label: string;
   onClick: () => void;
+  disabled?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -216,8 +231,10 @@ function ZoomButton({
       type="button"
       aria-label={label}
       title={label}
-      onClick={onClick}
-      className="p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+      // aria-disabled, not disabled: a button that disables itself on click would drop the keyboard focus.
+      aria-disabled={disabled || undefined}
+      onClick={disabled ? undefined : onClick}
+      className="p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted-foreground"
     >
       {children}
     </button>

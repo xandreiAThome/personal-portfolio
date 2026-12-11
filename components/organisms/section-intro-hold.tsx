@@ -3,12 +3,11 @@
 import { useId, useLayoutEffect, useRef } from "react";
 import { ArrowRight, ChevronRight } from "lucide-react";
 import { ActionCue } from "@/components/atoms/action-cue";
-import { FrameCorners } from "@/components/atoms/frame";
 import { Markdown } from "@/components/atoms/markdown";
 import { useJourney } from "@/components/organisms/journey-provider";
 import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
 import { Plate } from "@/components/organisms/scene/plate-stage";
-import { CaptionLeaderLine, usePhoneCaption } from "@/components/organisms/phone-caption";
+import { CaptionBox, CaptionLeaderLine, usePhoneCaption } from "@/components/organisms/phone-caption";
 import { ITEM_PLATE_FIT_HEIGHT, type ItemAnchors } from "@/lib/journey/anchors";
 import { introPlateState, sampleEntryView } from "@/lib/journey/entry-view";
 import { sampleTimeline, type ItemWaypointId } from "@/lib/journey/timeline";
@@ -98,20 +97,20 @@ export function SectionIntroHold({
       <Markdown
         html={body}
         className={cn(
-          "leading-relaxed text-foreground/90",
-          isMobile ? "mb-3 text-[13px]" : "mb-5 text-sm",
+          "text-foreground/90",
+          isMobile ? "mb-2.5 text-[13px] leading-snug" : "mb-5 text-sm leading-relaxed",
         )}
       />
       <button
         type="button"
         onClick={() => onEnter(0)}
-        className={cn("group block w-full cursor-pointer text-left", isMobile ? "mb-4" : "mb-5")}
+        className={cn("group block w-full cursor-pointer text-left", isMobile ? "mb-3" : "mb-5")}
       >
         <ActionCue
           label={ctaLabel}
           icon={ArrowRight}
           block
-          className={cn("bg-accent/10", isMobile ? "py-3 text-[13px]" : "py-2.5")}
+          className={cn("bg-accent/10", isMobile ? "py-2.5 text-[13px]" : "py-2.5")}
         />
       </button>
 
@@ -151,7 +150,7 @@ export function SectionIntroHold({
                   onBlur={() => setHoveredEntry(null)}
                   className={cn(
                     "group flex w-full cursor-pointer items-center gap-3 px-2 text-left transition-colors focus-visible:bg-accent/10 focus-visible:-outline-offset-2",
-                    isMobile ? "min-h-10 py-2" : "py-1.5",
+                    isMobile ? "min-h-9 py-1.5" : "py-1.5",
                     isHovered ? "bg-accent/10 text-accent" : "text-foreground/85 hover:bg-accent/10 hover:text-accent",
                   )}
                 >
@@ -219,16 +218,15 @@ export function SectionIntroHold({
           {content}
         </Plate>
       ) : (
-        <div
+        // Tall enough for the whole index on a phone: it scrolls only on a very short screen.
+        <CaptionBox
           ref={captionRef}
-          data-lenis-prevent
           data-intro-plate="true"
           {...{ [JOURNEY_STOP_ATTRIBUTE]: waypoint }}
-          className="pointer-events-none fixed inset-x-3 bottom-3 z-30 max-h-[42dvh] overflow-y-auto border border-hairline bg-background/75 px-3.5 py-3 opacity-0 backdrop-blur-[2px]"
+          className="bottom-3 max-h-[64dvh] bg-background/75"
         >
-          <FrameCorners />
           {content}
-        </div>
+        </CaptionBox>
       )}
       {isMobile && anchors && <CaptionLeaderLine lineRef={lineRef} dotRef={dotRef} />}
     </>

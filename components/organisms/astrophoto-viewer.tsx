@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { FrameCorners } from "@/components/atoms/frame";
 import { Markdown } from "@/components/atoms/markdown";
 import { ZoomableImage } from "@/components/molecules/zoomable-image";
@@ -12,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import type { Astrophoto } from "@/lib/content";
 import { astrophotoReadout, catalogNames } from "@/lib/sky/readout";
+import { cn } from "@/lib/utils";
 
 interface AstrophotoViewerProps {
   /** The open Astrophoto, or null when the viewer is closed. */
@@ -21,31 +23,67 @@ interface AstrophotoViewerProps {
 
 /**
  * The full-size image of an Astrophoto, which the visitor can zoom and pan,
- * with the capture details and the owner's story.
+ * with the capture details and the owner's story. In full screen the image
+ * fills the screen without the details: the browser's own full screen where
+ * the browser has one (not iPhone Safari), or the whole page otherwise.
  */
 export function AstrophotoViewer({ astrophoto, onClose }: AstrophotoViewerProps) {
+  const [fullscreen, setFullscreen] = useState(false);
+
+  // Leaving the browser's full screen, for example with Esc, also leaves the full-screen view.
+  useEffect(() => {
+    const onChange = () => {
+      if (!document.fullscreenElement) setFullscreen(false);
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  const changeFullscreen = (next: boolean) => {
+    setFullscreen(next);
+    if (next && document.fullscreenEnabled && !document.fullscreenElement) {
+      // Refused, for example in a frame: the view still fills the page.
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else if (!next && document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    }
+  };
+
+  const close = () => {
+    changeFullscreen(false);
+    onClose();
+  };
+
   return (
-    <Dialog open={astrophoto !== null} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={astrophoto !== null} onOpenChange={(open) => !open && close()}>
       {astrophoto && (
         <DialogContent
           // Lenis smooths the page scroll. This lets the details scroll natively.
           data-lenis-prevent
-          className="flex h-[92dvh] w-[96vw] max-w-[96vw] flex-col gap-0 overflow-hidden bg-background/95 p-0 sm:max-w-[min(96vw,1600px)] lg:flex-row"
+          className={cn(
+            "flex flex-col gap-0 overflow-hidden bg-background/95 p-0 lg:flex-row",
+            fullscreen
+              ? "h-dvh w-screen max-w-none border-0 sm:max-w-none"
+              : "h-[92dvh] w-[96vw] max-w-[96vw] sm:max-w-[min(96vw,1600px)]",
+          )}
         >
-          <FrameCorners />
+          {!fullscreen && <FrameCorners />}
           <ZoomableImage
             src={astrophoto.image}
             alt={`${astrophoto.name}, photographed by the owner`}
+            fullscreen={fullscreen}
+            onFullscreenChange={changeFullscreen}
             className="min-h-[45dvh] flex-1 bg-black"
           />
-          <AstrophotoDetails astrophoto={astrophoto} />
+          {/* Hidden, not removed, in full screen: the dialog keeps its title for screen readers. */}
+          <AstrophotoDetails astrophoto={astrophoto} className={fullscreen ? "hidden" : undefined} />
         </DialogContent>
       )}
     </Dialog>
   );
 }
 
-function AstrophotoDetails({ astrophoto }: { astrophoto: Astrophoto }) {
+function AstrophotoDetails({ astrophoto, className }: { astrophoto: Astrophoto; className?: string }) {
   const { target } = astrophoto;
   const [label, catalogName] = catalogNames(target);
   const details = [
@@ -57,7 +95,12 @@ function AstrophotoDetails({ astrophoto }: { astrophoto: Astrophoto }) {
   ].filter((detail): detail is [string, string] => detail[1] !== undefined);
 
   return (
-    <aside className="max-h-[45dvh] shrink-0 space-y-6 overflow-y-auto border-t border-hairline p-6 lg:max-h-none lg:w-96 lg:border-t-0 lg:border-l">
+    <aside
+      className={cn(
+        "max-h-[45dvh] shrink-0 space-y-6 overflow-y-auto border-t border-hairline p-6 lg:max-h-none lg:w-96 lg:border-t-0 lg:border-l",
+        className,
+      )}
+    >
       <DialogHeader className="gap-2 pr-10 text-left">
         <DialogTitle className="font-display text-4xl font-normal leading-none tracking-tight">
           {astrophoto.name}

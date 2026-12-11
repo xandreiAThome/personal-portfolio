@@ -12,9 +12,10 @@ import { AboutSection } from "@/components/organisms/about-section";
 import { useJourney } from "@/components/organisms/journey-provider";
 import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
 import { Plate } from "@/components/organisms/scene/plate-stage";
-import { CaptionLeaderLine, usePhoneCaption } from "@/components/organisms/phone-caption";
+import { CaptionBox, CaptionLeaderLine, usePhoneCaption } from "@/components/organisms/phone-caption";
 import type { Section } from "@/lib/content";
 import { anchoredContentLayout } from "@/lib/journey/anchors";
+import { EARTH_GLOBE } from "@/lib/journey/earth-to-sun";
 import { entryFlightCaption, sampleEntryView } from "@/lib/journey/entry-view";
 import { flightCaptionAt } from "@/lib/journey/readout-text";
 import { aboutPlateState, heroPlateState } from "@/lib/journey/plate";
@@ -117,7 +118,9 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
     dotRef: aboutDotRef,
   } = usePhoneCaption({
     id: "about",
-    anchor: captionsLive ? anchors.about.mobileLeaderAnchor : null,
+    // Manila on the Earth: on the visible edge of the globe while Manila is on the far side.
+    anchor: captionsLive ? anchors.about.leaderAnchor : null,
+    globe: EARTH_GLOBE,
     getOpacity: () => latestMobileAboutOp.current(),
   });
 
@@ -288,6 +291,8 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
             id="about-plate"
             stop="about"
             projection={aboutProjection}
+            // Manila on the Earth: on the visible edge of the globe while Manila is on the far side.
+            leader={anchors ? { anchor: anchors.about.leaderAnchor, globe: EARTH_GLOBE } : undefined}
             align="top"
             backing="haze"
             className="w-[380px] text-left"
@@ -319,13 +324,11 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
             />
           </Plate>
         ) : (
-          <div
+          <CaptionBox
             ref={mobileAboutBoxRef}
             {...{ [JOURNEY_STOP_ATTRIBUTE]: "about" }}
-            data-lenis-prevent
-            className="pointer-events-none fixed inset-x-3 bottom-3 z-30 max-h-[42dvh] overflow-y-auto border border-hairline bg-background/70 px-3.5 py-3 opacity-0 backdrop-blur-[2px]"
+            className="bottom-3 max-h-[42dvh] bg-background/70"
           >
-            <FrameCorners />
             <div className="mb-2 flex items-center gap-3">
               <Frame className="shrink-0 p-0.5">
                 <Image
@@ -346,7 +349,7 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
               html={about.description}
               className="space-y-1.5 text-[11.5px] leading-snug text-muted-foreground"
             />
-          </div>
+          </CaptionBox>
         )}
 
         <h3 className="sr-only">Skill Constellation</h3>

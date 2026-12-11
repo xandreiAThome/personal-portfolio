@@ -286,17 +286,8 @@ describe("contactAnchors", () => {
     expect(credits.y).toBeLessThan(880);
   });
 
-  it("joins the phone caption to the Sun and keeps the 3D heading on screen", () => {
-    expect(anchors.mobileLeaderAnchor).toEqual([0, 0, 0]);
-    const pose = deepSkyFlightPath(layout, departure, targets, { narrow: true }).poseAt(
-      sampleTimeline(timeline, contactHold.start),
-    )!;
-    const heading = onScreen(anchors.headingMobilePosition, pose, 390, 844);
-    expect(heading.inFront).toBe(true);
-    expect(heading.x).toBeGreaterThan(60);
-    expect(heading.x).toBeLessThan(330);
-    expect(heading.y).toBeGreaterThan(60);
-    expect(heading.y).toBeLessThan(844 * 0.55);
+  it("joins the phone caption and the desktop card to the Sun", () => {
+    expect(anchors.leaderAnchor).toEqual([0, 0, 0]);
   });
 });
 

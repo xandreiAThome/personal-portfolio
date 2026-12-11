@@ -664,18 +664,22 @@ function SectionIntroHeading({
   );
 }
 
-/** The 3D Contact heading at the Milky Way, above the form Plate, synced with the Contact Plates. */
+/**
+ * The 3D Contact heading at the Milky Way, above the form Plate, synced with
+ * the Contact Plates. Wide screens only: on a phone the heading is the first
+ * line of the bottom caption.
+ */
 function ContactHeading({ anchor, lines }: { anchor: ContactAnchors; lines: readonly HeadingLine[] }) {
   const { timeline, frame, sceneMode } = useJourney();
   const { size } = useThree();
-  const isNarrow = size.width < NARROW_SCREEN;
+  if (size.width < NARROW_SCREEN) return null;
   return (
     <Heading3D
       lines={lines}
-      position={isNarrow ? anchor.headingMobilePosition : anchor.headingDesktopPosition}
+      position={anchor.headingDesktopPosition}
       faceCamera
-      size={isNarrow ? anchor.headingMobileSize : anchor.headingDesktopSize}
-      maxViewportWidthFraction={isNarrow ? 0.84 : 0.3}
+      size={anchor.headingDesktopSize}
+      maxViewportWidthFraction={0.3}
       getOpacity={() =>
         sceneMode === "live"
           ? contactPlateState(sampleTimeline(timeline, frame.current.scrollScreens)).opacity

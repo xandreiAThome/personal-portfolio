@@ -1,3 +1,4 @@
+import type { Globe } from "./globe-point";
 import type { CameraPose } from "./progress";
 import {
   isAboutHold,
@@ -27,6 +28,10 @@ import {
 
 /** Scene radius of the Earth globe (matches Earth in SolarSystem). */
 export const EARTH_RADIUS = 0.6;
+/** The Earth globe as the scene draws it: its map sits just above `EARTH_RADIUS`, with Manila at +y. */
+export const EARTH_GLOBE: Globe = { center: [0, 0, 0], radius: EARTH_RADIUS * 1.005 };
+/** Manila on the surface of the Earth globe. */
+export const MANILA_ON_GLOBE: Vec3 = [0, EARTH_GLOBE.radius, 0];
 /** Camera anchor right above the Manila surface on the Earth globe. */
 export const EARTH_SURFACE_POS: Vec3 = [0, EARTH_RADIUS * 1.005 + 0.006, 0];
 /** Compressed Earth–Moon distance in scene units (see ADR 0002). */
