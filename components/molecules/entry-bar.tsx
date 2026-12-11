@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
 import { FrameCorners } from "@/components/atoms/frame";
 import { useJourney } from "@/components/organisms/journey-provider";
 import type { ItemWaypointId } from "@/lib/journey/timeline";
@@ -41,9 +42,7 @@ export function EntryBar() {
           aria-label={`Back to ${sectionName} overview`}
           className="data-label flex cursor-pointer items-center gap-1.5 text-[10px] text-muted-foreground transition-colors hover:text-accent focus-visible:text-accent focus-visible:outline-none"
         >
-          <span aria-hidden="true" className="font-mono text-xs leading-none">
-            ↑
-          </span>
+          <ArrowUp aria-hidden="true" className="size-3.5 shrink-0" />
           <span>{sectionName}</span>
         </button>
 
@@ -55,9 +54,9 @@ export function EntryBar() {
             onClick={() => stepEntry(-1)}
             disabled={total <= 1}
             aria-label={`Previous ${singular}`}
-            className="flex h-6 w-6 cursor-pointer items-center justify-center border border-hairline/80 font-mono text-xs text-foreground transition-colors hover:border-accent hover:text-accent focus-visible:border-accent focus-visible:text-accent focus-visible:outline-none disabled:cursor-default disabled:opacity-40"
+            className="flex h-6 w-6 cursor-pointer items-center justify-center border border-hairline/80 text-foreground transition-colors hover:border-accent hover:text-accent focus-visible:border-accent focus-visible:text-accent focus-visible:outline-none disabled:cursor-default disabled:opacity-40"
           >
-            ←
+            <ArrowLeft aria-hidden="true" className="size-3.5" />
           </button>
 
           <span
@@ -72,9 +71,9 @@ export function EntryBar() {
             onClick={() => stepEntry(1)}
             disabled={total <= 1}
             aria-label={`Next ${singular}`}
-            className="flex h-6 w-6 cursor-pointer items-center justify-center border border-hairline/80 font-mono text-xs text-foreground transition-colors hover:border-accent hover:text-accent focus-visible:border-accent focus-visible:text-accent focus-visible:outline-none disabled:cursor-default disabled:opacity-40"
+            className="flex h-6 w-6 cursor-pointer items-center justify-center border border-hairline/80 text-foreground transition-colors hover:border-accent hover:text-accent focus-visible:border-accent focus-visible:text-accent focus-visible:outline-none disabled:cursor-default disabled:opacity-40"
           >
-            →
+            <ArrowRight aria-hidden="true" className="size-3.5" />
           </button>
         </div>
       </div>

@@ -2,6 +2,7 @@
 
 import type React from "react";
 import { useSyncExternalStore } from "react";
+import { ArrowUpRight } from "lucide-react";
 import { CiLinkedin } from "react-icons/ci";
 import { FaGithub } from "react-icons/fa";
 import { MdOutlineEmail } from "react-icons/md";
@@ -92,12 +93,10 @@ export function SocialLinks({ links, variant = "list", className }: SocialLinksP
                     {!isMail && <span className="sr-only"> (opens in a new tab)</span>}
                   </span>
                 </span>
-                <span
-                  className="data-label text-muted-foreground transition-colors group-hover:text-accent group-focus-visible:text-accent"
+                <ArrowUpRight
                   aria-hidden="true"
-                >
-                  ↗
-                </span>
+                  className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-accent group-focus-visible:text-accent"
+                />
               </a>
             </li>
           );
