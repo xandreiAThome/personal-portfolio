@@ -36,14 +36,6 @@ export function HeroSection({ hero }: HeroSectionProps) {
       className="relative min-h-dvh flex flex-col items-center justify-center px-6 pt-32 pb-20"
     >
       <div className="relative z-30 mx-auto flex w-full max-w-5xl flex-col items-center text-center">
-        <p
-          style={riseDelay(0.15)}
-          className={cn(RISE, "data-label mb-10 flex items-center gap-3 text-muted-foreground")}
-        >
-          <span className="h-px w-10 bg-hairline" aria-hidden="true" />
-          {hero.name}
-          <span className="h-px w-10 bg-hairline" aria-hidden="true" />
-        </p>
         <H1 className="mb-10">
           {parts.map((part, i) => {
             const isLast = i === parts.length - 1;

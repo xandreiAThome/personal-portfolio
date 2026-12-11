@@ -180,11 +180,6 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
           )}
         >
           <div className="mx-auto flex w-full max-w-5xl flex-col items-center">
-            <p className="data-label mb-8 flex items-center gap-3 text-muted-foreground">
-              <span className="h-px w-8 bg-hairline" aria-hidden="true" />
-              {hero.name}
-              <span className="h-px w-8 bg-hairline" aria-hidden="true" />
-            </p>
             <p aria-hidden="true" className={cn(H1_CLASS, "mb-8")}>
               {hero.headingParts.map((part, i) => (
                 <span
@@ -231,7 +226,6 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
               return heroPlateState(sampleTimeline(timeline, scrollScreens));
             }}
           >
-            <p className="data-label mb-3 text-muted-foreground">{hero.name}</p>
             <Markdown
               html={hero.body}
               className="mx-auto mb-6 max-w-md text-base leading-relaxed text-foreground/90"
@@ -260,7 +254,7 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
           >
             <FrameCorners />
             <p className="data-label mb-1.5 text-[10px] text-accent">
-              {hero.name} · Manila · {formatCoordinates(MANILA)}
+              Manila · {formatCoordinates(MANILA)}
             </p>
             <Markdown
               html={hero.body}
