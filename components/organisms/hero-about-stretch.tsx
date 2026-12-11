@@ -292,6 +292,7 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
             id="about-plate"
             stop="about"
             projection={aboutProjection}
+            align="top"
             backing="haze"
             className="w-[380px] text-left"
             getState={() => {
