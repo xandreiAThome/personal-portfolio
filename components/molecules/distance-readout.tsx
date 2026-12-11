@@ -8,6 +8,7 @@ import { EARTH_ORBIT_DISTANCE_KM, formatFlightDistance, liveReadout } from "@/li
 import { isAboutHold, isHoldAt, isSkillsHold, sampleTimeline } from "@/lib/journey/timeline";
 import { WAYPOINTS, type WaypointId } from "@/lib/journey/waypoints";
 import { formatManilaTime } from "@/lib/sky/readout";
+import { cn } from "@/lib/utils";
 
 const WAYPOINT_READOUT = Object.fromEntries(
   WAYPOINTS.map((w) => [w.sectionId, w.readout]),
@@ -39,6 +40,7 @@ export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadou
     inspectRef,
     sceneMode,
     distances,
+    canToggleAccessibleMode,
   } = useJourney();
   const valueRef = useRef<HTMLDivElement>(null);
   const subtextRef = useRef<HTMLDivElement>(null);
@@ -105,7 +107,13 @@ export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadou
   if (!waypoint) return null;
 
   return (
-    <div className="fixed top-16 right-4 md:top-auto md:bottom-6 md:right-6 z-40 pointer-events-none border border-hairline bg-background/75 px-3.5 py-2.5 md:px-4 md:py-3 backdrop-blur-[2px]">
+    <div
+      className={cn(
+        "fixed top-16 right-4 md:top-auto md:bottom-6 md:right-6 z-40 pointer-events-none border border-hairline bg-background/75 px-3.5 py-2.5 md:px-4 md:py-3 backdrop-blur-[2px]",
+        // On phones, leave room for the accessible-mode toggle at the top left.
+        canToggleAccessibleMode && "max-w-[calc(100vw-11rem)] md:max-w-none",
+      )}
+    >
       <FrameCorners />
       <div className="data-label text-[10px] text-muted-foreground">Distance from Earth</div>
       <div ref={valueRef} className="mt-1 font-mono text-xs md:text-sm tabular-nums text-accent">

@@ -16,7 +16,8 @@ import { skillConstellation, trimmedConstellationSegment } from "@/lib/sky/skill
 import { drawSkillIconToCanvas, skillIconFor } from "@/lib/sky/skill-icons";
 import { add, scale, type Vec3 } from "@/lib/sky/vector";
 import { FadeGroup } from "./fade";
-import { canvasPixels, type SceneLabel } from "./labels";
+import type { SceneLabel } from "./labels";
+import { canvasPixels } from "@/lib/journey/plate";
 
 /** Constellation spread in scene units, adapted for desktop vs narrow phone screens. */
 const SPREAD = {

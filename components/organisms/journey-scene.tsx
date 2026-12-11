@@ -5,7 +5,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
 import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { PerspectiveCamera } from "three";
-import { nextQuality, qualitySettings, startingQuality, type Quality } from "@/lib/scene-quality";
+import { nextQuality, pinnedQuality, qualitySettings, startingQuality, type Quality } from "@/lib/scene-quality";
 import {
   anchoredContentLayout,
   astrophotoContentLayout,
@@ -78,7 +78,7 @@ import {
 } from "@/components/organisms/scene/deep-sky";
 import { EarthFlightObjects } from "@/components/organisms/scene/earth-flight";
 import { Heading3D, type HeadingLine } from "@/components/organisms/scene/heading-3d";
-import { PlateProjector } from "@/components/organisms/scene/plate-stage";
+import { PlateProjector } from "@/components/organisms/scene/plate-projector";
 import { SkyTargetPicker } from "@/components/organisms/scene/sky-picker";
 
 /** What the labels of a Waypoint are made from. */
@@ -315,13 +315,15 @@ export default function JourneyScene({
   ]);
   const labelElements = useLabelElements();
 
-  const [quality, setQuality] = useState<Quality>(() =>
-    startingQuality({
-      cores: navigator.hardwareConcurrency ?? 4,
-      touchScreen: window.matchMedia("(pointer: coarse)").matches,
-    }),
+  const [quality, setQuality] = useState<Quality>(
+    () =>
+      pinnedQuality(new URLSearchParams(window.location.search).get("quality")) ??
+      startingQuality({
+        cores: navigator.hardwareConcurrency ?? 4,
+        touchScreen: window.matchMedia("(pointer: coarse)").matches,
+      }),
   );
-  const { particleShare, bloom, maxPixelRatio } = qualitySettings(quality);
+  const { particleShare, bloom, maxPixelRatio, flatPlates } = qualitySettings(quality);
 
   const getLabelLayerOpacity = () => {
     const { inAnchoredStretch, scrollScreens } = frame.current;
@@ -351,7 +353,8 @@ export default function JourneyScene({
   };
 
   return (
-    <div className="absolute inset-0">
+    // `data-quality`: the quality step the scene draws at, for testing.
+    <div className="absolute inset-0" data-quality={quality.level}>
       <Canvas
         camera={{ fov: 60, near: 0.5, far: 60_000, position: [0, 0, 0] }}
         dpr={[1, maxPixelRatio]}
@@ -369,7 +372,7 @@ export default function JourneyScene({
         />
         <color attach="background" args={[BACKGROUND_HEX]} />
         <CameraRig layout={layout} deepSkyTargets={deepSkyTargets} projectStars={projectStars} />
-        <PlateProjector />
+        <PlateProjector flat={flatPlates} />
         <HomeSky layout={layout} particleShare={particleShare} />
         <EarthFlightObjects layout={layout} particleShare={particleShare} />
         <AnchoredHeadings

@@ -1,5 +1,8 @@
-import type { Matrix4 } from "three";
-import { Quaternion } from "three";
+// Math classes from three's source modules, not from "three": this module
+// loads with the page, before the scene, and "three" would bring the whole
+// renderer into the first-load bundle.
+import type { Matrix4 } from "three/src/math/Matrix4.js";
+import { Quaternion } from "three/src/math/Quaternion.js";
 import { dot, sub, type Vec3 } from "@/lib/sky/vector";
 import {
   flightAt,
@@ -12,6 +15,20 @@ import {
 } from "./timeline";
 
 const DEG = Math.PI / 180;
+
+/**
+ * Turns a point projected by `Vector3.project` (normalized device
+ * coordinates, -1 to 1) into CSS pixels from the top left of the canvas.
+ */
+export function canvasPixels(
+  projected: { x: number; y: number },
+  size: { width: number; height: number },
+) {
+  return {
+    x: ((projected.x + 1) / 2) * size.width,
+    y: ((1 - projected.y) / 2) * size.height,
+  };
+}
 
 /**
  * World units per CSS pixel at `distance` from a perspective camera with
