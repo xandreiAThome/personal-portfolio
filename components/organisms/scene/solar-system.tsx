@@ -6,7 +6,7 @@ import type { PlanetName } from "@/lib/sky/planets";
 import type { SceneLayout, ScenePlanet } from "@/lib/sky/layout";
 import type { Vec3 } from "@/lib/sky/vector";
 import { FadeGroup } from "./fade";
-import { JUPITER_NORTH_POLE, JupiterSurface } from "./jupiter-surface";
+import { PLANET_MAPS, PlanetSurface } from "./planet-surface";
 import type { SceneLabel } from "./labels";
 
 /** Enlarged radii, in scene units (1 AU is 12 units). See docs/adr/0002. */
@@ -65,13 +65,20 @@ export function solarSystemLabels(layout: SceneLayout): SceneLabel[] {
 function Planet({ planet, layout }: { planet: ScenePlanet; layout: SceneLayout }) {
   const { radius, color } = PLANETS[planet.name];
   const orbit = useMemo(() => new Float32Array(planet.orbit.flat()), [planet.orbit]);
-  const jupiterNorth = useMemo(() => layout.direction(JUPITER_NORTH_POLE), [layout]);
+  const planetMap = PLANET_MAPS[planet.name];
+  const north = useMemo(() => (planetMap ? layout.direction(planetMap.north) : undefined), [layout, planetMap]);
 
   return (
     <>
-      {/* Only Jupiter shows as a disc large enough for a surface. The others stay bright dots. */}
-      {planet.name === "Jupiter" ? (
-        <JupiterSurface position={planet.position} radius={radius} sun={layout.sun.position} north={jupiterNorth} />
+      {/* The planets in the Solar System view wear their maps. The outer ones stay bright dots. */}
+      {planetMap && north ? (
+        <PlanetSurface
+          map={planetMap}
+          position={planet.position}
+          radius={radius}
+          sun={layout.sun.position}
+          north={north}
+        />
       ) : (
         <mesh position={planet.position}>
           <sphereGeometry args={[radius, 32, 32]} />

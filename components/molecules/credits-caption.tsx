@@ -25,6 +25,14 @@ const SKY_CREDITS = [
     href: "https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/",
   },
   {
+    label: "Mercury map: NASA/JHU APL/Carnegie Institution of Washington (MESSENGER, PIA17386)",
+    href: "https://photojournal.jpl.nasa.gov/catalog/PIA17386",
+  },
+  {
+    label: "Venus and Mars maps: NASA 3D Resources",
+    href: "https://github.com/nasa/NASA-3D-Resources",
+  },
+  {
     label: "Jupiter map: NASA/JPL/Space Science Institute (Cassini, PIA07782)",
     href: "https://photojournal.jpl.nasa.gov/catalog/PIA07782",
   },
