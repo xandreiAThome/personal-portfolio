@@ -21,7 +21,7 @@ export type { ScenePart };
  * leaves the Milky Way.
  */
 const VISIBILITY: Record<WaypointId, Partial<Record<ScenePart, number>>> = {
-  home: { stars: 1, homeSky: 1, horizonHaze: 1 },
+  home: { stars: 1, homeSky: 1, horizonHaze: 1, skyline: 1 },
   about: { stars: 0.55, solarSystem: 1, skillConstellation: 1, nearbyStars: 0.15 },
   // Matches the Project Holds, where the anchored stretch hands off to this table.
   projects: PROJECTS_VISIBILITY,

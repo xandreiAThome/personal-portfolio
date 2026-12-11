@@ -43,10 +43,12 @@ const ABOUT_MOBILE_PITCH = -0.11;
 export type ScenePart =
   /** The stars of the Home Sky. */
   | "stars"
-  /** The rest of the Home Sky: constellation lines, the Sun, the Moon, the planets and the horizon. */
+  /** The rest of the Home Sky: constellation lines, the Sun, the Moon and the planets. */
   | "homeSky"
   /** The faint haze along the horizon of the Home Sky, which grows during the Arrival. */
   | "horizonHaze"
+  /** The low night silhouette of Manila along the horizon of the Home Sky. */
+  | "skyline"
   | "earthGlobe"
   | "earthHalo"
   | "manilaMarker"
@@ -526,6 +528,7 @@ export function earthToSunVisibility(
       case "stars":
       case "homeSky":
       case "horizonHaze":
+      case "skyline":
         return 1;
       default:
         return 0;
@@ -538,6 +541,7 @@ export function earthToSunVisibility(
         return piecewiseStops(t, [[0, 1], [1, 0.85]]);
       case "homeSky":
       case "horizonHaze":
+      case "skyline":
         return piecewiseStops(t, [[0, 1], [0.1, 0.6], [0.24, 0]]);
       case "earthGlobe":
         return piecewiseStops(t, [[0.02, 0], [0.18, 1], [1, 1]]);

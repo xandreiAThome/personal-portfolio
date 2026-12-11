@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { PerspectiveCamera, Vector3 } from "three";
+import { horizonAngles, horizonDirection } from "@/lib/sky/coordinates";
 import { sceneLayout } from "@/lib/sky/layout";
-import { cross, dot, length, normalize, scale, sub, type Vec3 } from "@/lib/sky/vector";
+import { SKYLINE_MAX_HEIGHT_DEG } from "@/lib/sky/skyline";
+import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from "@/lib/sky/vector";
 import { anchoredContentLayout } from "./anchors";
 import { buildTimeline } from "./timeline";
 import {
@@ -171,6 +173,34 @@ describe("earthToSunPath", () => {
     expect(moonM.y).toBeLessThan(earthM.y - 60);
   });
 
+  it("keeps the desktop Hero Plate strictly above the Skyline on 1440x900 (any azimuth) and 1280x720 (night)", () => {
+    const anchors = anchoredContentLayout(layout);
+    const az = horizonAngles(layout.poses.home.target).azimuth;
+    // Approximate half-height of the desktop Hero Plate (~160px tall, centered at plateAnchor).
+    const heroPlateHalfHeightPx = 80;
+
+    for (const t of [0, 1]) {
+      const pose = path.heroHoldPose(t);
+      const plate1440 = projectToPixels(anchors.hero.plateAnchor, pose, 1440, 900);
+      const maxSkyline1440 = projectToPixels(
+        add(pose.position, scale(horizonDirection(SKYLINE_MAX_HEIGHT_DEG, az), 1000)),
+        pose,
+        1440,
+        900,
+      );
+      expect(plate1440.y + heroPlateHalfHeightPx).toBeLessThan(maxSkyline1440.y);
+
+      const plate1280 = projectToPixels(anchors.hero.plateAnchor, pose, 1280, 720);
+      const nightLowRise1280 = projectToPixels(
+        add(pose.position, scale(horizonDirection(1.0, az), 1000)),
+        pose,
+        1280,
+        720,
+      );
+      expect(plate1280.y + heroPlateHalfHeightPx).toBeLessThan(nightLowRise1280.y);
+    }
+  });
+
   it("climbs above the atmosphere during flight-home-to-about and lingers near the sunlit Moon during flight-about-to-skills", () => {
     const moon = moonPosition(layout);
     const atAtmosphere = path.orbitFlightPose(0.32);
@@ -236,6 +266,20 @@ describe("earthToSunPath", () => {
     expect(earthToSunVisibility("skillConstellation", timeline, skillsMid)).toBe(1);
     expect(earthToSunVisibility("stars", timeline, skillsMid)).toBeCloseTo(0.55, 5);
     expect(earthToSunVisibility("nearbyStars", timeline, skillsMid)).toBeCloseTo(0.15, 5);
+  });
+
+  it("keeps the Skyline fully visible in the Hero Hold and fades it out early in the Flight to About", () => {
+    const homeHold = timeline.holdOf("home")!;
+    const aboutHold = timeline.holdOf("about")!;
+    const flightStart = homeHold.end;
+    const flightSpan = aboutHold.start - homeHold.end;
+
+    expect(earthToSunVisibility("skyline", timeline, homeHold.start)).toBe(1);
+    expect(earthToSunVisibility("skyline", timeline, (homeHold.start + homeHold.end) / 2)).toBe(1);
+    expect(earthToSunVisibility("skyline", timeline, flightStart + flightSpan * 0.1)).toBeCloseTo(0.6, 5);
+    expect(earthToSunVisibility("skyline", timeline, flightStart + flightSpan * 0.24)).toBeCloseTo(0, 5);
+    expect(earthToSunVisibility("skyline", timeline, flightStart + flightSpan * 0.3)).toBe(0);
+    expect(earthToSunVisibility("skyline", timeline, aboutHold.start + 0.5)).toBe(0);
   });
 
   it("rotates smoothly across internal keypoints of both Flights without stalls or velocity jolts", () => {
