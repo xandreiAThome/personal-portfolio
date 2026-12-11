@@ -68,7 +68,7 @@ export function anchoredContentLayout(layout: SceneLayout): AnchoredContentLayou
   const heroDist = 10;
 
   // Hero sits in the Home Sky, just above the Manila horizon. The title is on the sky itself.
-  const heroHeadingDir = horizonDirection(21.5, az);
+  const heroHeadingDir = horizonDirection(22.5, az);
   const heroHeadingPos = add(surface, scale(heroHeadingDir, heroDist));
   const heroPlatePos = add(surface, scale(horizonDirection(7.8, az), heroDist));
   const heroMobileLeader = add(surface, scale(horizonDirection(5.0, az), heroDist));
