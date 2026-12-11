@@ -989,6 +989,8 @@ export function JourneyProvider({
       const { inEntry, exiting } = isEntryViewActive(nowMs);
       if (inEntry || (exiting && direction === -1)) {
         event.preventDefault();
+        // Keep Lenis from seeing the gesture: its native touch branch stops the Flight.
+        event.stopPropagation();
         if (!touchStart.handled && Math.abs(dy) >= TOUCH_SWIPE_THRESHOLD_PX) {
           touchStart.handled = true;
           if (direction === -1) {
@@ -1028,6 +1030,8 @@ export function JourneyProvider({
       }
 
       event.preventDefault();
+      // Keep Lenis from seeing the gesture: its native touch branch stops the Flight.
+      event.stopPropagation();
       if (!touchStart.handled && Math.abs(dy) >= TOUCH_SWIPE_THRESHOLD_PX) {
         touchStart.handled = true;
         const transition = handleStepGesture(stepStateRef.current, stops, {
@@ -1042,7 +1046,9 @@ export function JourneyProvider({
       }
     };
 
-    const onTouchEnd = () => {
+    const onTouchEnd = (event: TouchEvent) => {
+      // A swipe that started a Flight must not reach Lenis, or its touch inertia stops the Flight.
+      if (touchStart?.handled) event.stopPropagation();
       touchStart = null;
     };
 
