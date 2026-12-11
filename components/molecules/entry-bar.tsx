@@ -4,11 +4,12 @@ import { FrameCorners } from "@/components/atoms/frame";
 import { useJourney } from "@/components/organisms/journey-provider";
 
 /**
- * Fixed Star-chart bottom HUD bar shown while inspecting an opt-in Project or
- * Astrophoto entry. Keeps Overview, Prev, item counter, and Next anchored in
- * place so rapid horizontal browsing never shifts under the cursor.
+ * The entry bar: a fixed Star-chart bar at the bottom of the screen, shown
+ * while inspecting an opt-in Project or Astrophoto entry. Keeps Overview,
+ * Prev, item counter, and Next anchored in place so rapid horizontal browsing
+ * never shifts under the cursor.
  */
-export function EntryHud() {
+export function EntryBar() {
   const { sceneMode, inspectedEntry, entryCounts, stepEntry, exitEntry } = useJourney();
 
   if (sceneMode !== "live" || !inspectedEntry) return null;

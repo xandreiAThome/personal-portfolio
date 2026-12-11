@@ -37,7 +37,7 @@ interface ItemHoldProps {
 /**
  * One Project at its star or one Astrophoto at its object while being
  * inspected: a framed Plate on wide screens, or the fixed bottom caption on
- * phones (positioned cleanly above the EntryHud bar), joined to the star or
+ * phones (positioned cleanly above the entry bar), joined to the star or
  * object by a leader line. Both fade and turn with cross-axis entry inspection.
  * A keyboard visitor who tabs into the Plate enters that entry automatically.
  */

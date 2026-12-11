@@ -190,11 +190,11 @@ export function starFlightPath(
 
   const inspectPose = (inspect: InspectSample): CameraPose | null => {
     if (inspect.section !== "projects") return null;
-    if (!inspect.transition) {
+    if (!inspect.flight) {
       return inspect.settledIndex !== null ? entryPose(inspect.settledIndex, 0) : null;
     }
 
-    const { kind, fromIndex, toIndex, t, fromPose } = inspect.transition;
+    const { kind, fromIndex, toIndex, t, fromPose } = inspect.flight;
     if (kind === "depart") return null;
 
     if (kind === "enter" && toIndex !== null && frames[toIndex]) {

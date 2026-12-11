@@ -255,7 +255,7 @@ export default function JourneyScene({
     const sample = sampleTimeline(timeline, frame.current.scrollScreens);
     if (!isHoldAt(sample, section)) return false;
     const inspect = sampleInspect(inspectRef.current, performance.now());
-    return inspect.section === null && inspect.transition === null;
+    return inspect.section === null && inspect.flight === null;
   };
   const handleProjectSkyHover = useCallback(
     (index: number | null) => {
@@ -329,8 +329,8 @@ export default function JourneyScene({
     const { inAnchoredStretch, scrollScreens } = frame.current;
     if (!inAnchoredStretch) return 1;
     const inspect = sampleInspect(inspectRef.current, performance.now());
-    if (inspect.transition && inspect.transition.kind !== "depart") {
-      return 1 - 0.55 * Math.sin(Math.PI * inspect.transition.rawT);
+    if (inspect.flight && inspect.flight.kind !== "depart") {
+      return 1 - 0.55 * Math.sin(Math.PI * inspect.flight.rawT);
     }
     const sample = sampleTimeline(timeline, scrollScreens);
     if (isHoldAt(sample, "home") || isHoldAt(sample, "contact")) return 1;
@@ -631,7 +631,7 @@ function ItemHeadings({
 /**
  * Moves the camera every frame across both the vertical Journey timeline and
  * opt-in cross-axis entry inspection, recording the live pose for seamless
- * transitions and applying subtle ambient drift while resting.
+ * handoffs and applying subtle ambient drift while resting.
  */
 function CameraRig({
   layout,
@@ -668,7 +668,7 @@ function CameraRig({
     const dt = Math.min(delta, 0.05);
     const nowMs = performance.now();
     const inspect = sampleInspect(inspectRef.current, nowMs);
-    const isInspectMoving = inspect.transition !== null;
+    const isInspectMoving = inspect.flight !== null;
 
     const onAnchoredHold = inAnchoredStretch
       ? sampleTimeline(timeline, scrollScreens).span.kind === "hold"
@@ -751,8 +751,8 @@ function CameraRig({
     if (!basePose) return;
 
     const finalPose =
-      inspect.transition?.kind === "depart" && inspect.transition.fromPose
-        ? blendCameraPoses(inspect.transition.fromPose, basePose, inspect.transition.t)
+      inspect.flight?.kind === "depart" && inspect.flight.fromPose
+        ? blendCameraPoses(inspect.flight.fromPose, basePose, inspect.flight.t)
         : basePose;
 
     cameraPoseRef.current = finalPose;
@@ -761,7 +761,7 @@ function CameraRig({
     camera.lookAt(...finalPose.target);
     applyAmbientDrift();
 
-    if (useEarthNear && inspect.transition?.kind !== "depart") {
+    if (useEarthNear && inspect.flight?.kind !== "depart") {
       const altitude = Math.hypot(...finalPose.position) - EARTH_RADIUS;
       const near = Math.min(Math.max(altitude * 0.4, 0.001), 0.5);
       if (Math.abs(cam.near - near) > 1e-5) {

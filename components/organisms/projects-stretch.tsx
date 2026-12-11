@@ -104,7 +104,8 @@ export function ProjectsStretch({ section, projects }: ProjectsStretchProps) {
     enterEntry("projects", target.index, { onArrive: arrive });
   }, [lenis, sceneMode, sceneReady, slugs, enterEntry, open]);
 
-  const openProjectPanel = (slug: string) => {
+  // Opens a Project's full description, which the visitor asked for: no deep-link arrival waits.
+  const openDescription = (slug: string) => {
     setArrivingSlug(null);
     open(slug);
   };
@@ -140,7 +141,7 @@ export function ProjectsStretch({ section, projects }: ProjectsStretchProps) {
                     tags={project.tags}
                     isPrivate={project.private}
                     star={`${project.star.name} · ${lightYears(project.star.distance)}`}
-                    onOpen={() => openProjectPanel(project.slug)}
+                    onOpen={() => openDescription(project.slug)}
                   />
                 </li>
               ))}
@@ -197,7 +198,7 @@ export function ProjectsStretch({ section, projects }: ProjectsStretchProps) {
               total={projects.length}
               anchors={sceneReady && anchors ? anchors[index] : null}
               isMobile={isMobile}
-              onOpen={() => openProjectPanel(project.slug)}
+              onOpen={() => openDescription(project.slug)}
             />
           ))}
         </ol>

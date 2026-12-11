@@ -344,10 +344,10 @@ export function JourneyProvider({
       const settled = settleInspectIfElapsed(inspectRef.current, nowMs);
       inspectRef.current = settled;
       const isInspecting = settled.section !== null && settled.index !== null;
-      const isExiting = settled.transition?.kind === "exit";
+      const isExiting = settled.flight?.kind === "exit";
       if (!isInspecting && !isExiting) return false;
-      const fromSection = settled.section ?? settled.transition!.section;
-      const fromIndex = settled.index ?? settled.transition!.fromIndex ?? 0;
+      const fromSection = settled.section ?? settled.flight!.section;
+      const fromIndex = settled.index ?? settled.flight!.fromIndex ?? 0;
       clearInspectTimer();
       inspectTokenRef.current += 1;
       const livePose = cameraPoseRef.current;
@@ -413,8 +413,8 @@ export function JourneyProvider({
       inspectRef.current = activeInspect;
       const inspectSection =
         activeInspect.section ??
-        (activeInspect.transition && activeInspect.transition.kind !== "depart"
-          ? activeInspect.transition.section
+        (activeInspect.flight && activeInspect.flight.kind !== "depart"
+          ? activeInspect.flight.section
           : null);
       if (inspectSection !== null) {
         const hold = timeline.holdOf(inspectSection);
@@ -516,7 +516,7 @@ export function JourneyProvider({
       // Short-circuit if already settled on (or already flying into) this exact entry.
       if (settled.section === section && settled.index === clamped) {
         setInspectedEntry({ section, index: clamped });
-        if (!settled.transition) {
+        if (!settled.flight) {
           onArrive?.();
           return;
         }
@@ -524,7 +524,7 @@ export function JourneyProvider({
           clearInspectTimer();
           const token = ++inspectTokenRef.current;
           const remaining = Math.max(
-            settled.transition.startedAtMs + settled.transition.durationMs - nowMs,
+            settled.flight.startedAtMs + settled.flight.durationMs - nowMs,
             0,
           );
           inspectTimerRef.current = window.setTimeout(() => {
@@ -548,7 +548,7 @@ export function JourneyProvider({
       const livePose = cameraPoseRef.current ?? undefined;
       const fromIndex =
         settled.section === section
-          ? (settled.index ?? settled.transition?.toIndex ?? settled.transition?.fromIndex ?? null)
+          ? (settled.index ?? settled.flight?.toIndex ?? settled.flight?.fromIndex ?? null)
           : null;
 
       const next =
@@ -560,7 +560,7 @@ export function JourneyProvider({
       setInspectedEntry({ section, index: clamped });
       setHoveredEntry(null);
 
-      const durationMs = next.transition?.durationMs ?? 0;
+      const durationMs = next.flight?.durationMs ?? 0;
       inspectTimerRef.current = window.setTimeout(() => {
         if (inspectTokenRef.current !== token) return;
         inspectTimerRef.current = null;
@@ -575,10 +575,10 @@ export function JourneyProvider({
     const nowMs = performance.now();
     const settled = settleInspectIfElapsed(inspectRef.current, nowMs);
     inspectRef.current = settled;
-    const fromSection = settled.section ?? settled.transition?.section ?? null;
-    const fromIndex = settled.index ?? settled.transition?.toIndex ?? settled.transition?.fromIndex ?? null;
+    const fromSection = settled.section ?? settled.flight?.section ?? null;
+    const fromIndex = settled.index ?? settled.flight?.toIndex ?? settled.flight?.fromIndex ?? null;
     if (fromSection === null || fromIndex === null) return;
-    if (settled.transition?.kind === "exit") return;
+    if (settled.flight?.kind === "exit") return;
 
     clearInspectTimer();
     const token = ++inspectTokenRef.current;
@@ -888,7 +888,7 @@ export function JourneyProvider({
       return {
         settled,
         inspecting: settled.section !== null && settled.index !== null,
-        exiting: settled.transition?.kind === "exit",
+        exiting: settled.flight?.kind === "exit",
       };
     };
 

@@ -284,11 +284,11 @@ export function deepSkyFlightPath(
 
   const inspectPose = (inspect: InspectSample): CameraPose | null => {
     if (inspect.section !== "astrophotos" || frames.length === 0) return null;
-    if (!inspect.transition) {
+    if (!inspect.flight) {
       return inspect.settledIndex !== null ? entryPose(inspect.settledIndex, 0) : null;
     }
 
-    const { kind, fromIndex, toIndex, t, fromPose } = inspect.transition;
+    const { kind, fromIndex, toIndex, t, fromPose } = inspect.flight;
     if (kind === "depart") return null;
 
     if (kind === "enter" && toIndex !== null && frames[toIndex]) {

@@ -27,7 +27,7 @@ describe("wrapEntryIndex", () => {
   });
 });
 
-describe("entry inspection transitions and Plate states", () => {
+describe("entry inspection Flights and Plate states", () => {
   const timeline = buildTimeline({ projectCount: 3, astrophotoCount: 2 });
   const projectsSample = sampleTimeline(timeline, timeline.holdOf("projects")!.start + 0.5);
   const toProjectsSample = sampleTimeline(timeline, timeline.flightById("flight-about-to-projects")!.start + 0.9 * 2.5);
@@ -90,7 +90,7 @@ describe("entry inspection transitions and Plate states", () => {
 
     const done = sampleInspect(departing, 5000 + INSPECT_DURATIONS_MS.depart + 10);
     expect(done.section).toBeNull();
-    expect(done.transition).toBeNull();
+    expect(done.flight).toBeNull();
   });
 });
 

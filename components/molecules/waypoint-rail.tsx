@@ -124,7 +124,7 @@ export function WaypointRail({ projectTitles = [], astrophotoNames = [] }: Waypo
   );
 }
 
-/** A short clickable tick under a Waypoint, for a sub-stop or inspected entry inside it. */
+/** A short clickable tick under a Waypoint, for the Skill Constellation Hold or an entry inside it. */
 function SubTick({
   label,
   active,

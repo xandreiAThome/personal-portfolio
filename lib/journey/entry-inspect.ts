@@ -22,7 +22,7 @@ import {
   type ReadoutText,
 } from "./readout-text";
 
-/** Durations (in milliseconds) for cross-axis entry transitions. */
+/** Durations (in milliseconds) of the short cross-axis Flights between an Intro Hold and its entries. */
 export const INSPECT_DURATIONS_MS = {
   /** Intro overview -> entry star/object. */
   enter: 1100,
@@ -34,10 +34,10 @@ export const INSPECT_DURATIONS_MS = {
   depart: 700,
 } as const;
 
-export type InspectTransitionKind = "enter" | "switch" | "exit" | "depart";
+export type InspectFlightKind = "enter" | "switch" | "exit" | "depart";
 
-export interface InspectTransition {
-  readonly kind: InspectTransitionKind;
+export interface InspectFlight {
+  readonly kind: InspectFlightKind;
   readonly section: ItemWaypointId;
   /** Entry being left (`null` when entering from the Intro overview). */
   readonly fromIndex: number | null;
@@ -45,7 +45,7 @@ export interface InspectTransition {
   readonly toIndex: number | null;
   readonly startedAtMs: number;
   readonly durationMs: number;
-  /** Captured live camera pose at the instant the transition started, for seamless mid-flight handoff. */
+  /** Captured live camera pose at the instant the Flight started, for seamless mid-Flight handoff. */
   readonly fromPose?: CameraPose;
 }
 
@@ -54,21 +54,21 @@ export interface EntryInspectState {
   readonly section: ItemWaypointId | null;
   /** Currently settled entry index, or destination entry index while entering/switching (`null` when idle or exiting). */
   readonly index: number | null;
-  /** Active timed cross-axis transition, or `null` when settled. */
-  readonly transition: InspectTransition | null;
+  /** Active timed cross-axis Flight, or `null` when settled. */
+  readonly flight: InspectFlight | null;
 }
 
 export interface InspectSample {
   /** Active section (`null` when completely idle on the main vertical Journey). */
   readonly section: ItemWaypointId | null;
-  /** Settled entry index (`null` during transitions or when idle). */
+  /** Settled entry index (`null` during Flights or when idle). */
   readonly settledIndex: number | null;
-  /** Active transition with eased progress `t` in `[0, 1]`, or `null` when settled/idle. */
-  readonly transition: (InspectTransition & { readonly rawT: number; readonly t: number }) | null;
+  /** Active Flight with eased progress `t` in `[0, 1]`, or `null` when settled/idle. */
+  readonly flight: (InspectFlight & { readonly rawT: number; readonly t: number }) | null;
 }
 
 export function createIdleInspect(): EntryInspectState {
-  return { section: null, index: null, transition: null };
+  return { section: null, index: null, flight: null };
 }
 
 /** Wraps an entry index by `delta` (+1 or -1) within `[0, count - 1]`. */
@@ -87,7 +87,7 @@ export function startEnterInspect(
   return {
     section,
     index,
-    transition: {
+    flight: {
       kind: "enter",
       section,
       fromIndex: null,
@@ -110,7 +110,7 @@ export function startSwitchInspect(
   return {
     section,
     index: toIndex,
-    transition: {
+    flight: {
       kind: "switch",
       section,
       fromIndex,
@@ -132,7 +132,7 @@ export function startExitInspect(
   return {
     section: null,
     index: null,
-    transition: {
+    flight: {
       kind: "exit",
       section,
       fromIndex,
@@ -159,7 +159,7 @@ export function startDepartInspect(
   return {
     section: null,
     index: null,
-    transition: {
+    flight: {
       kind: "depart",
       section,
       fromIndex,
@@ -171,55 +171,55 @@ export function startDepartInspect(
   };
 }
 
-/** Evaluates `state` at `nowMs`, auto-settling elapsed transitions without mutating `state`. */
+/** Evaluates `state` at `nowMs`, auto-settling elapsed Flights without mutating `state`. */
 export function sampleInspect(state: EntryInspectState, nowMs: number): InspectSample {
-  const { transition } = state;
-  if (!transition) {
+  const { flight } = state;
+  if (!flight) {
     return {
       section: state.section,
       settledIndex: state.index,
-      transition: null,
+      flight: null,
     };
   }
 
   const rawT =
-    transition.durationMs > 0
-      ? Math.min(Math.max((nowMs - transition.startedAtMs) / transition.durationMs, 0), 1)
+    flight.durationMs > 0
+      ? Math.min(Math.max((nowMs - flight.startedAtMs) / flight.durationMs, 0), 1)
       : 1;
 
   if (rawT >= 1) {
-    if (transition.kind === "enter" || transition.kind === "switch") {
+    if (flight.kind === "enter" || flight.kind === "switch") {
       return {
-        section: transition.section,
-        settledIndex: transition.toIndex,
-        transition: null,
+        section: flight.section,
+        settledIndex: flight.toIndex,
+        flight: null,
       };
     }
     return {
       section: null,
       settledIndex: null,
-      transition: null,
+      flight: null,
     };
   }
 
   return {
-    section: transition.section,
+    section: flight.section,
     settledIndex: null,
-    transition: {
-      ...transition,
+    flight: {
+      ...flight,
       rawT,
       t: flightEasing(rawT),
     },
   };
 }
 
-/** Settles `state` if its active transition has completed by `nowMs`. */
+/** Settles `state` if its active Flight has completed by `nowMs`. */
 export function settleInspectIfElapsed(state: EntryInspectState, nowMs: number): EntryInspectState {
-  const { transition } = state;
-  if (!transition) return state;
-  if (nowMs < transition.startedAtMs + transition.durationMs) return state;
-  if (transition.kind === "enter" || transition.kind === "switch") {
-    return { section: transition.section, index: transition.toIndex, transition: null };
+  const { flight } = state;
+  if (!flight) return state;
+  if (nowMs < flight.startedAtMs + flight.durationMs) return state;
+  if (flight.kind === "enter" || flight.kind === "switch") {
+    return { section: flight.section, index: flight.toIndex, flight: null };
   }
   return createIdleInspect();
 }
@@ -235,13 +235,13 @@ export function entryPlateState(
 ): PlateMotionState {
   if (sample.section !== waypoint) return { opacity: 0, faceWeight: 0 };
 
-  if (!sample.transition) {
+  if (!sample.flight) {
     return sample.settledIndex === index
       ? { opacity: 1, faceWeight: 1 }
       : { opacity: 0, faceWeight: 0 };
   }
 
-  const { kind, fromIndex, toIndex, rawT } = sample.transition;
+  const { kind, fromIndex, toIndex, rawT } = sample.flight;
   if ((kind === "enter" || kind === "switch") && toIndex === index) {
     return {
       opacity: ramp(rawT, 0.68, 0.96),
@@ -295,12 +295,12 @@ export function introPlateState(
   // 2. Modulate by cross-axis entry inspection inside this section.
   if (inspectSample.section !== waypoint) return base;
 
-  if (!inspectSample.transition) {
+  if (!inspectSample.flight) {
     // Settled on an entry: intro stays hidden.
     return inspectSample.settledIndex !== null ? { opacity: 0, faceWeight: 0 } : base;
   }
 
-  const { kind, rawT } = inspectSample.transition;
+  const { kind, rawT } = inspectSample.flight;
   if (kind === "enter") {
     return {
       opacity: base.opacity * (1 - ramp(rawT, 0.02, 0.26)),
@@ -368,7 +368,7 @@ export function inspectReadout(
   const astrophotoTargets = distances.astrophotoTargets ?? [];
 
   // Settled on an entry.
-  if (!sample.transition) {
+  if (!sample.flight) {
     if (sample.settledIndex === null) return null;
     if (sample.section === "projects") {
       const star = projectStars[sample.settledIndex];
@@ -381,7 +381,7 @@ export function inspectReadout(
       : { value: deepSkyLightYears(target.distance), detail: target.objectName };
   }
 
-  const { kind, fromIndex, toIndex, t } = sample.transition;
+  const { kind, fromIndex, toIndex, t } = sample.flight;
   if (kind === "depart") return null;
 
   if (sample.section === "projects") {
@@ -400,7 +400,7 @@ export function inspectReadout(
     return null;
   }
 
-  // Astrophotos transitions
+  // Astrophotos Flights
   const toTarget = toIndex !== null ? astrophotoTargets[toIndex] : undefined;
   const fromTarget = fromIndex !== null ? astrophotoTargets[fromIndex] : undefined;
   if (kind === "switch" && fromTarget && toTarget) {
@@ -420,7 +420,7 @@ export function inspectReadout(
 }
 
 /**
- * Mono Flight caption during cross-axis entry transitions (`enter` or `switch`),
+ * Mono Flight caption during cross-axis entry Flights (`enter` or `switch`),
  * naming the destination star or deep-sky object mid-flight. Hidden while
  * settled or exiting.
  */
@@ -428,19 +428,19 @@ export function inspectFlightCaption(
   sample: InspectSample,
   distances: FlightDistanceOptions,
 ): FlightCaption | null {
-  const { transition } = sample;
-  if (!transition || (transition.kind !== "enter" && transition.kind !== "switch")) return null;
-  if (transition.toIndex === null) return null;
+  const { flight } = sample;
+  if (!flight || (flight.kind !== "enter" && flight.kind !== "switch")) return null;
+  if (flight.toIndex === null) return null;
 
-  const opacity = window4(transition.rawT, 0.22, 0.34, 0.58, 0.7);
+  const opacity = window4(flight.rawT, 0.22, 0.34, 0.58, 0.7);
   if (opacity <= 0.005) return null;
 
-  if (transition.section === "projects") {
-    const star = distances.projectStars?.[transition.toIndex];
+  if (flight.section === "projects") {
+    const star = distances.projectStars?.[flight.toIndex];
     if (!star) return null;
     return { title: star.name, detail: lightYears(star.distance), opacity };
   }
-  const target = distances.astrophotoTargets?.[transition.toIndex];
+  const target = distances.astrophotoTargets?.[flight.toIndex];
   if (!target) return null;
   return {
     title: target.objectName,
