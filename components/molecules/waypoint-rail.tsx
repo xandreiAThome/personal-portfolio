@@ -95,7 +95,7 @@ export function WaypointRail({ projectTitles = [], astrophotoNames = [] }: Waypo
                         label={title}
                         active={activeProject === i}
                         compact
-                        onSelect={() => enterEntry("projects", i)}
+                        onSelect={() => enterEntry({ section: "projects", index: i })}
                       />
                     </li>
                   ))}
@@ -110,7 +110,7 @@ export function WaypointRail({ projectTitles = [], astrophotoNames = [] }: Waypo
                         label={name}
                         active={activeAstrophoto === i}
                         compact
-                        onSelect={() => enterEntry("astrophotos", i)}
+                        onSelect={() => enterEntry({ section: "astrophotos", index: i })}
                       />
                     </li>
                   ))}
@@ -124,7 +124,7 @@ export function WaypointRail({ projectTitles = [], astrophotoNames = [] }: Waypo
   );
 }
 
-/** A short clickable tick under a Waypoint, for a sub-stop or inspected entry inside it. */
+/** A short clickable tick under a Waypoint, for the Skill Constellation Hold or an entry inside it. */
 function SubTick({
   label,
   active,

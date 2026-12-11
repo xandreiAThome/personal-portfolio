@@ -11,7 +11,8 @@ import { HeroSection } from "@/components/organisms/hero-section";
 import { AboutSection } from "@/components/organisms/about-section";
 import { useJourney } from "@/components/organisms/journey-provider";
 import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
-import { Plate, usePlateStage } from "@/components/organisms/scene/plate-stage";
+import { Plate } from "@/components/organisms/scene/plate-stage";
+import { CaptionLeaderLine, usePhoneCaption } from "@/components/organisms/phone-caption";
 import type { Section } from "@/lib/content";
 import { anchoredContentLayout } from "@/lib/journey/anchors";
 import { inspectFlightCaption, sampleInspect } from "@/lib/journey/entry-inspect";
@@ -59,16 +60,9 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
     flyToSection,
     flyToStop,
   } = useJourney();
-  const stage = usePlateStage();
   const [isResumeOpen, setIsResumeOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
 
-  const mobileHeroBoxRef = useRef<HTMLDivElement>(null);
-  const mobileAboutBoxRef = useRef<HTMLDivElement>(null);
-  const heroLineRef = useRef<SVGLineElement>(null);
-  const heroDotRef = useRef<SVGCircleElement>(null);
-  const aboutLineRef = useRef<SVGLineElement>(null);
-  const aboutDotRef = useRef<SVGCircleElement>(null);
 
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 767px)");
@@ -106,56 +100,26 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
     latestMobileAboutOp.current = getMobileAboutOpacity;
   });
 
-  // Register mobile SVG leader lines with the 3D camera projector.
-  useEffect(() => {
-    if (sceneMode === "static" || !sceneReady || !anchors || !isMobile || !stage) return;
-    const cleanups: (() => void)[] = [];
-    if (heroLineRef.current && heroDotRef.current) {
-      cleanups.push(
-        stage.registerLeader("mobile-hero", heroLineRef.current, heroDotRef.current, {
-          id: "mobile-hero",
-          anchor: anchors.hero.mobileLeaderAnchor,
-          getOpacity: () => latestMobileHeroOp.current(),
-          getOrigin: (size) => {
-            const rect = mobileHeroBoxRef.current?.getBoundingClientRect();
-            return { x: size.width / 2, y: rect ? rect.top : size.height - 200 };
-          },
-        }),
-      );
-    }
-    if (aboutLineRef.current && aboutDotRef.current) {
-      cleanups.push(
-        stage.registerLeader("mobile-about", aboutLineRef.current, aboutDotRef.current, {
-          id: "mobile-about",
-          anchor: anchors.about.mobileLeaderAnchor,
-          getOpacity: () => latestMobileAboutOp.current(),
-          getOrigin: (size) => {
-            const rect = mobileAboutBoxRef.current?.getBoundingClientRect();
-            return { x: size.width / 2, y: rect ? rect.top : size.height - 240 };
-          },
-        }),
-      );
-    }
-    return () => cleanups.forEach((fn) => fn());
-  }, [sceneMode, sceneReady, anchors, isMobile, stage]);
-
-  // Update mobile fixed bottom caption boxes smoothly without React re-renders or visibility:hidden.
-  useEffect(() => {
-    if (sceneMode === "static" || !sceneReady || !isMobile) return;
-    let raf = 0;
-    const syncBox = (el: HTMLDivElement | null, opacity: number) => {
-      if (!el) return;
-      el.style.opacity = opacity.toFixed(3);
-      el.style.pointerEvents = opacity > 0.25 ? "auto" : "none";
-    };
-    const tick = () => {
-      syncBox(mobileHeroBoxRef.current, latestMobileHeroOp.current());
-      syncBox(mobileAboutBoxRef.current, latestMobileAboutOp.current());
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [sceneMode, sceneReady, isMobile]);
+  // Phones: the bottom captions fade with their Plates, joined to their objects by leader lines.
+  const captionsLive = sceneMode !== "static" && sceneReady && isMobile && anchors !== null;
+  const {
+    captionRef: mobileHeroBoxRef,
+    lineRef: heroLineRef,
+    dotRef: heroDotRef,
+  } = usePhoneCaption({
+    id: "hero",
+    anchor: captionsLive ? anchors.hero.mobileLeaderAnchor : null,
+    getOpacity: () => latestMobileHeroOp.current(),
+  });
+  const {
+    captionRef: mobileAboutBoxRef,
+    lineRef: aboutLineRef,
+    dotRef: aboutDotRef,
+  } = usePhoneCaption({
+    id: "about",
+    anchor: captionsLive ? anchors.about.mobileLeaderAnchor : null,
+    getOpacity: () => latestMobileAboutOp.current(),
+  });
 
   // Static fallback (no WebGL or prefers-reduced-motion): stacked HTML in normal reading order.
   if (sceneMode === "static") {
@@ -398,27 +362,10 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
 
       {/* Mobile (< 768px): thin SVG leader lines from bottom captions to their 3D objects */}
       {sceneReady && anchors && isMobile && (
-        <svg
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-20 h-full w-full overflow-visible"
-        >
-          <line
-            ref={heroLineRef}
-            stroke="var(--tick)"
-            strokeWidth="1"
-            strokeOpacity="0.65"
-            style={{ opacity: 0 }}
-          />
-          <circle ref={heroDotRef} r="2.5" fill="var(--accent)" style={{ opacity: 0 }} />
-          <line
-            ref={aboutLineRef}
-            stroke="var(--tick)"
-            strokeWidth="1"
-            strokeOpacity="0.65"
-            style={{ opacity: 0 }}
-          />
-          <circle ref={aboutDotRef} r="2.5" fill="var(--accent)" style={{ opacity: 0 }} />
-        </svg>
+        <>
+          <CaptionLeaderLine lineRef={heroLineRef} dotRef={heroDotRef} />
+          <CaptionLeaderLine lineRef={aboutLineRef} dotRef={aboutDotRef} />
+        </>
       )}
 
       {/* Hero scroll cue — subtle Star-chart prompt, fades out immediately on departure */}

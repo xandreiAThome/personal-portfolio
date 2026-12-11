@@ -17,7 +17,7 @@ interface SkyTargetPickerProps {
   positions: readonly Vec3[];
   /** Coarse React-level gate (active at the corresponding Intro Hold). */
   enabled: boolean;
-  /** Frame-exact gate (true only when settled at the Intro Hold, outside Flights and exit transitions). */
+  /** Frame-exact gate (true only when settled at the Intro Hold, outside Flights, including the Flight back from an entry). */
   canPick: () => boolean;
   /** Called when the pointer enters or leaves a target in the 3D sky. */
   onHover: (index: number | null) => void;

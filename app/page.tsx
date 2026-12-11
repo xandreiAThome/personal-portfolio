@@ -8,7 +8,7 @@ import { SceneBackdrop } from "@/components/organisms/scene-backdrop";
 import { WaypointRail } from "@/components/molecules/waypoint-rail";
 import { DistanceReadout } from "@/components/molecules/distance-readout";
 import { AccessibleModeToggle } from "@/components/molecules/accessible-mode-toggle";
-import { EntryHud } from "@/components/molecules/entry-hud";
+import { EntryBar } from "@/components/molecules/entry-bar";
 import { loadAstrophotos, loadProjects, loadSection } from "@/lib/content";
 import { deepSkyDistanceRange } from "@/lib/journey/readout-text";
 import { deepSkyReadout, lightYearRange } from "@/lib/sky/readout";
@@ -68,7 +68,7 @@ export default async function Home() {
         <ContactStretch contact={contact} />
       </main>
       <AccessibleModeToggle />
-      <EntryHud />
+      <EntryBar />
       <WaypointRail
         projectTitles={projects.map(({ title }) => title)}
         astrophotoNames={astrophotoNames}
@@ -76,7 +76,7 @@ export default async function Home() {
       <DistanceReadout
         readouts={{
           projects: lightYearRange(projects.map(({ star }) => star.distance)),
-          astrophotos: deepSkyDistanceRange(astrophotoTargets) ?? "Deep sky",
+          astrophotos: deepSkyDistanceRange(astrophotoTargets) ?? astrophotosSection.eyebrow,
         }}
         astrophotoReadouts={astrophotos.map(({ target }, index) =>
           deepSkyReadout({ label: astrophotoNames[index], distance: target.distance }),

@@ -113,6 +113,18 @@ function defineSection<S extends z.ZodObject, Extra extends object>(
 
 const noExtras = () => ({});
 
+/**
+ * The Projects and Astrophotos Section files: the heading and the Intro
+ * Plate's copy, the small label above the intro (`eyebrow`, such as
+ * "Showcase") and the label of the button that flies to the first entry
+ * (`exploreLabel`, such as "Explore projects").
+ */
+const itemSectionFields = {
+  heading: z.string(),
+  eyebrow: z.string(),
+  exploreLabel: z.string(),
+};
+
 const sections = {
   hero: defineSection(
     z.object({
@@ -138,8 +150,8 @@ const sections = {
       };
     },
   ),
-  projects: defineSection(z.object({ heading: z.string() }), noExtras),
-  astrophotos: defineSection(z.object({ heading: z.string() }), noExtras),
+  projects: defineSection(z.object(itemSectionFields), noExtras),
+  astrophotos: defineSection(z.object(itemSectionFields), noExtras),
   contact: defineSection(
     z.object({
       heading: z.string(),
@@ -169,12 +181,12 @@ export async function loadSection<N extends SectionName>(
   const file = path.join(root, "sections", `${name}.md`);
   const { schema, derive } = sections[name];
   const { fields, markdown, body } = await loadFile(file, schema);
-  // TypeScript cannot tie `derive` to `fields` across the union of Sections.
+  // TypeScript cannot tie `derive` to `fields`, or the result to `N`, across the union of Sections.
   const extras = await (derive as (fields: object, markdown: string) => object)(
     fields,
     markdown,
   );
-  return { ...fields, ...extras, body } as Section<N>;
+  return { ...fields, ...extras, body } as unknown as Section<N>;
 }
 
 /**

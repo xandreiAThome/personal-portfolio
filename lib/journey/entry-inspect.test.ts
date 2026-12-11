@@ -2,12 +2,17 @@ import { describe, expect, it } from "vitest";
 import {
   blendCameraPoses,
   createIdleInspect,
+  currentEntry,
   entryPlateState,
   INSPECT_DURATIONS_MS,
   inspectFlightCaption,
   inspectReadout,
   introPlateState,
+  isExitingEntry,
+  isInspecting,
   sampleInspect,
+  sectionUnderInspection,
+  settleInspect,
   settleInspectIfElapsed,
   startDepartInspect,
   startEnterInspect,
@@ -27,7 +32,7 @@ describe("wrapEntryIndex", () => {
   });
 });
 
-describe("entry inspection transitions and Plate states", () => {
+describe("entry inspection Flights and Plate states", () => {
   const timeline = buildTimeline({ projectCount: 3, astrophotoCount: 2 });
   const projectsSample = sampleTimeline(timeline, timeline.holdOf("projects")!.start + 0.5);
   const toProjectsSample = sampleTimeline(timeline, timeline.flightById("flight-about-to-projects")!.start + 0.9 * 2.5);
@@ -90,7 +95,7 @@ describe("entry inspection transitions and Plate states", () => {
 
     const done = sampleInspect(departing, 5000 + INSPECT_DURATIONS_MS.depart + 10);
     expect(done.section).toBeNull();
-    expect(done.transition).toBeNull();
+    expect(done.flight).toBeNull();
   });
 });
 
@@ -153,5 +158,50 @@ describe("inspectReadout and inspectFlightCaption", () => {
     const dir = [mid.target[0] - mid.position[0], mid.target[1] - mid.position[1], mid.target[2] - mid.position[2]];
     expect(Math.hypot(...dir)).toBeCloseTo(100, 3);
     expect(dir.every(Number.isFinite)).toBe(true);
+  });
+});
+
+describe("inspect queries", () => {
+  const pose = { position: [0, 0, 10] as const, target: [0, 0, 0] as const, up: [0, 1, 0] as const };
+
+  it("settles an elapsed Flight and stores the settled state", () => {
+    const ref = { current: startEnterInspect("projects", 2, 1000) };
+
+    const flying = settleInspect(ref, 1000 + INSPECT_DURATIONS_MS.enter / 2);
+    expect(flying.flight?.kind).toBe("enter");
+
+    const settled = settleInspect(ref, 1000 + INSPECT_DURATIONS_MS.enter + 1);
+    expect(settled).toEqual({ section: "projects", index: 2, flight: null });
+    expect(ref.current).toBe(settled);
+  });
+
+  it("counts an entry as inspected from the start of the Flight into it until the visitor leaves it", () => {
+    expect(isInspecting(createIdleInspect())).toBe(false);
+    expect(isInspecting(startEnterInspect("projects", 1, 0))).toBe(true);
+    expect(isInspecting(startSwitchInspect("astrophotos", 0, 1, 0))).toBe(true);
+    expect(isInspecting(startExitInspect("projects", 1, 0))).toBe(false);
+    expect(isInspecting(startDepartInspect("projects", 1, 0, pose))).toBe(false);
+  });
+
+  it("tells the Flight back to the Intro from the other Flights", () => {
+    expect(isExitingEntry(startExitInspect("projects", 1, 0))).toBe(true);
+    expect(isExitingEntry(startEnterInspect("projects", 1, 0))).toBe(false);
+    expect(isExitingEntry(startDepartInspect("projects", 1, 0, pose))).toBe(false);
+    expect(isExitingEntry(createIdleInspect())).toBe(false);
+  });
+
+  it("gives the entry the camera is at, flying to, or flying back from", () => {
+    expect(currentEntry(createIdleInspect())).toBeNull();
+    expect(currentEntry({ section: "projects", index: 3, flight: null })).toEqual({ section: "projects", index: 3 });
+    expect(currentEntry(startSwitchInspect("astrophotos", 0, 2, 0))).toEqual({ section: "astrophotos", index: 2 });
+    expect(currentEntry(startExitInspect("projects", 4, 0))).toEqual({ section: "projects", index: 4 });
+    expect(currentEntry(startDepartInspect("astrophotos", 1, 0, pose))).toEqual({ section: "astrophotos", index: 1 });
+  });
+
+  it("gives the Section whose Hold the inspection keeps, but not during a departure", () => {
+    expect(sectionUnderInspection(createIdleInspect())).toBeNull();
+    expect(sectionUnderInspection(startEnterInspect("projects", 0, 0))).toBe("projects");
+    expect(sectionUnderInspection(startExitInspect("astrophotos", 0, 0))).toBe("astrophotos");
+    expect(sectionUnderInspection(startDepartInspect("projects", 0, 0, pose))).toBeNull();
   });
 });

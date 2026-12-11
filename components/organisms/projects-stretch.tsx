@@ -101,10 +101,11 @@ export function ProjectsStretch({ section, projects }: ProjectsStretchProps) {
       requestAnimationFrame(arrive);
       return;
     }
-    enterEntry("projects", target.index, { onArrive: arrive });
+    enterEntry({ section: "projects", index: target.index }, { onArrive: arrive });
   }, [lenis, sceneMode, sceneReady, slugs, enterEntry, open]);
 
-  const openProjectPanel = (slug: string) => {
+  // Opens a Project's full description, which the visitor asked for: no deep-link arrival waits.
+  const openDescription = (slug: string) => {
     setArrivingSlug(null);
     open(slug);
   };
@@ -123,7 +124,7 @@ export function ProjectsStretch({ section, projects }: ProjectsStretchProps) {
       <div className="relative z-[25] pointer-events-auto">
         <section id="projects" className="relative px-6 py-32">
           <div className="mx-auto max-w-3xl">
-            <SectionHeading eyebrow="Showcase" heading={section.heading} className="mb-8" />
+            <SectionHeading eyebrow={section.eyebrow} heading={section.heading} className="mb-8" />
             <Markdown
               html={section.body}
               className="mx-auto mb-16 max-w-2xl text-center text-lg leading-relaxed text-muted-foreground md:text-xl"
@@ -140,7 +141,7 @@ export function ProjectsStretch({ section, projects }: ProjectsStretchProps) {
                     tags={project.tags}
                     isPrivate={project.private}
                     star={`${project.star.name} · ${lightYears(project.star.distance)}`}
-                    onOpen={() => openProjectPanel(project.slug)}
+                    onOpen={() => openDescription(project.slug)}
                   />
                 </li>
               ))}
@@ -179,14 +180,14 @@ export function ProjectsStretch({ section, projects }: ProjectsStretchProps) {
         </h2>
         <SectionIntroHold
           waypoint="projects"
-          eyebrow="Showcase"
+          eyebrow={section.eyebrow}
           countLabel={`${String(projects.length).padStart(2, "0")} ${projects.length === 1 ? "Project" : "Projects"}`}
           body={section.body}
-          ctaLabel="Explore projects"
+          ctaLabel={section.exploreLabel}
           items={indexItems}
           anchors={sceneReady ? introAnchor : null}
           isMobile={isMobile}
-          onEnter={(index) => enterEntry("projects", index)}
+          onEnter={(index) => enterEntry({ section: "projects", index })}
         />
         <ol>
           {projects.map((project, index) => (
@@ -197,7 +198,7 @@ export function ProjectsStretch({ section, projects }: ProjectsStretchProps) {
               total={projects.length}
               anchors={sceneReady && anchors ? anchors[index] : null}
               isMobile={isMobile}
-              onOpen={() => openProjectPanel(project.slug)}
+              onOpen={() => openDescription(project.slug)}
             />
           ))}
         </ol>

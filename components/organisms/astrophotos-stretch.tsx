@@ -88,7 +88,7 @@ export function AstrophotosStretch({ section, astrophotos }: AstrophotosStretchP
       <div className="relative z-[25] pointer-events-auto">
         <section id="astrophotos" className="relative px-6 py-32">
           <div className="mx-auto max-w-3xl">
-            <SectionHeading eyebrow="Deep sky" heading={section.heading} className="mb-8" />
+            <SectionHeading eyebrow={section.eyebrow} heading={section.heading} className="mb-8" />
             <Markdown
               html={section.body}
               className="mx-auto mb-16 max-w-2xl text-center text-lg leading-relaxed text-muted-foreground md:text-xl"
@@ -140,14 +140,14 @@ export function AstrophotosStretch({ section, astrophotos }: AstrophotosStretchP
         </h2>
         <SectionIntroHold
           waypoint="astrophotos"
-          eyebrow="Deep sky"
+          eyebrow={section.eyebrow}
           countLabel={`${String(astrophotos.length).padStart(2, "0")} ${astrophotos.length === 1 ? "Astrophoto" : "Astrophotos"}`}
           body={section.body}
-          ctaLabel="Explore astrophotos"
+          ctaLabel={section.exploreLabel}
           items={indexItems}
           anchors={sceneReady ? introAnchor : null}
           isMobile={isMobile}
-          onEnter={(index) => enterEntry("astrophotos", index)}
+          onEnter={(index) => enterEntry({ section: "astrophotos", index })}
         />
         <ol>
           {astrophotos.map((astrophoto, index) => (

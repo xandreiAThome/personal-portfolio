@@ -28,7 +28,7 @@ describe("stopSectionId", () => {
     expect(stopSectionId("contact")).toBe("contact");
   });
 
-  it("maps sub-stops and inspected entries to their owning Section", () => {
+  it("maps the Skill Constellation Hold and inspected entries to their owning Section", () => {
     expect(stopSectionId("skills")).toBe("about");
     expect(stopSectionId("projects-0")).toBe("projects");
     expect(stopSectionId("projects-4")).toBe("projects");

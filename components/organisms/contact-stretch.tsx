@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { FrameCorners } from "@/components/atoms/frame";
 import { Markdown } from "@/components/atoms/markdown";
 import { ContactForm } from "@/components/molecules/contact-form";
@@ -9,7 +9,8 @@ import { SectionHeading } from "@/components/molecules/section-heading";
 import { SocialLinks } from "@/components/molecules/social-links";
 import { useJourney } from "@/components/organisms/journey-provider";
 import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
-import { Plate, usePlateStage, type PlateProjection } from "@/components/organisms/scene/plate-stage";
+import { Plate, type PlateProjection } from "@/components/organisms/scene/plate-stage";
+import { CaptionLeaderLine, usePhoneCaption } from "@/components/organisms/phone-caption";
 import { useIsMobile } from "@/lib/browser-support";
 import type { Section } from "@/lib/content";
 import { contactAnchors, type PlateAnchor } from "@/lib/journey/anchors";
@@ -35,7 +36,9 @@ interface ContactStretchProps {
  *   stacked in reading order over the static image.
  *
  * The form renders once, in only one of these places, so its Turnstile
- * widget and its ids stay unique.
+ * widget and its ids stay unique. The Plates and the caption stay readable
+ * to screen readers before the live scene is ready: no other copy of the
+ * content exists.
  */
 export function ContactStretch({ contact }: ContactStretchProps) {
   const { sceneMode, sceneReady, timeline, layout, frame } = useJourney();
@@ -100,7 +103,6 @@ export function ContactStretch({ contact }: ContactStretchProps) {
         {isMobile ? (
           <ContactCaption
             contact={contact}
-            active={live}
             leaderAnchor={live ? anchors.mobileLeaderAnchor : null}
             getOpacity={() => latestState.current().opacity}
           />
@@ -111,8 +113,6 @@ export function ContactStretch({ contact }: ContactStretchProps) {
               projection={projection(anchors?.form)}
               backing="framed"
               stop="contact"
-              ariaHidden={!live}
-              inert={!live}
               className="w-[420px] text-left"
               getState={() => latestState.current()}
             >
@@ -125,8 +125,6 @@ export function ContactStretch({ contact }: ContactStretchProps) {
               projection={projection(anchors?.links)}
               backing="glow"
               stop="contact"
-              ariaHidden={!live}
-              inert={!live}
               className="w-[420px] text-left"
               getState={() => latestState.current()}
             >
@@ -142,8 +140,6 @@ export function ContactStretch({ contact }: ContactStretchProps) {
             projection={projection(anchors?.credits)}
             backing="glow"
             stop="contact"
-            ariaHidden={!live}
-            inert={!live}
             className="w-[520px] text-center"
             getState={() => latestState.current()}
           >
@@ -157,7 +153,6 @@ export function ContactStretch({ contact }: ContactStretchProps) {
 
 interface ContactCaptionProps {
   contact: Section<"contact">;
-  active: boolean;
   /** The Sun, where the leader line points, or `null` before the live scene is ready. */
   leaderAnchor: Vec3 | null;
   getOpacity: () => number;
@@ -168,48 +163,15 @@ interface ContactCaptionProps {
  * the social links and the credits, joined to the "you are here" marker by a
  * leader line. It scrolls inside itself, so a long form never blocks the scene.
  */
-function ContactCaption({ contact, active, leaderAnchor, getOpacity }: ContactCaptionProps) {
-  const stage = usePlateStage();
-  const captionRef = useRef<HTMLDivElement>(null);
-  const lineRef = useRef<SVGLineElement>(null);
-  const dotRef = useRef<SVGCircleElement>(null);
-  const latestOpacity = useRef(getOpacity);
-  useLayoutEffect(() => {
-    latestOpacity.current = getOpacity;
+function ContactCaption({ contact, leaderAnchor, getOpacity }: ContactCaptionProps) {
+  // The caption fades with the Contact Plate state. Its leader line leaves near the
+  // caption's left end, so the line runs up to the Sun clear of the 3D heading.
+  const { captionRef, lineRef, dotRef } = usePhoneCaption({
+    id: "contact",
+    anchor: leaderAnchor,
+    getOpacity,
+    leaderFrom: "left",
   });
-
-  // The caption fades with the Contact Plate state.
-  useEffect(() => {
-    if (!leaderAnchor) return;
-    let raf = 0;
-    const tick = () => {
-      const el = captionRef.current;
-      if (el) {
-        const opacity = latestOpacity.current();
-        el.style.opacity = opacity.toFixed(3);
-        el.style.pointerEvents = opacity > 0.25 ? "auto" : "none";
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [leaderAnchor]);
-
-  // A leader line joins the caption to the Sun.
-  useEffect(() => {
-    if (!leaderAnchor || !stage || !lineRef.current || !dotRef.current) return;
-    const leaderId = "mobile-contact";
-    return stage.registerLeader(leaderId, lineRef.current, dotRef.current, {
-      id: leaderId,
-      anchor: leaderAnchor,
-      getOpacity: () => latestOpacity.current(),
-      getOrigin: (size) => {
-        const rect = captionRef.current?.getBoundingClientRect();
-        // From the caption's left edge, so the line runs up to the Sun clear of the 3D heading.
-        return rect ? { x: rect.left + 40, y: rect.top } : { x: 52, y: size.height - 260 };
-      },
-    });
-  }, [leaderAnchor, stage]);
 
   return (
     <>
@@ -217,8 +179,6 @@ function ContactCaption({ contact, active, leaderAnchor, getOpacity }: ContactCa
         ref={captionRef}
         data-lenis-prevent
         {...{ [JOURNEY_STOP_ATTRIBUTE]: "contact" }}
-        aria-hidden={!active || undefined}
-        inert={!active || undefined}
         className="pointer-events-none fixed inset-x-3 bottom-3 z-30 max-h-[44dvh] overflow-y-auto border border-hairline bg-background/80 px-3.5 py-3 opacity-0 backdrop-blur-[2px]"
       >
         <FrameCorners />
@@ -229,12 +189,7 @@ function ContactCaption({ contact, active, leaderAnchor, getOpacity }: ContactCa
           <CreditsCaption />
         </footer>
       </div>
-      {leaderAnchor && (
-        <svg aria-hidden="true" className="pointer-events-none fixed inset-0 z-20 h-full w-full overflow-visible">
-          <line ref={lineRef} stroke="var(--tick)" strokeWidth="1" strokeOpacity="0.65" style={{ opacity: 0 }} />
-          <circle ref={dotRef} r="2.5" fill="var(--accent)" style={{ opacity: 0 }} />
-        </svg>
-      )}
+      {leaderAnchor && <CaptionLeaderLine lineRef={lineRef} dotRef={dotRef} />}
     </>
   );
 }

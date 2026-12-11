@@ -28,6 +28,8 @@ import { cn } from "@/lib/utils";
 import { FrameCorners } from "@/components/atoms/frame";
 import { dot, sub, type Vec3 } from "@/lib/sky/vector";
 import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
+import { centeredRect, projectedPlaneRect } from "@/lib/journey/label-obstacles";
+import type { ScreenRect } from "@/lib/journey/label-overlap";
 import type { JourneyStopId } from "@/lib/journey/step-scroll";
 
 /** Geometric anchor and resting pose for projecting one Plate into the 3D scene. */
@@ -67,7 +69,17 @@ interface PlateElements {
 interface PlateEntry {
   elements: PlateElements;
   descriptor: PlateDescriptor;
+  /** The box size in CSS pixels, before its 3D transform. */
+  size: { width: number; height: number };
+  /** Where the Plate shows on screen this frame, or `null` while it is hidden. */
+  screenRect: ScreenRect | null;
 }
+
+/**
+ * Above this opacity a Plate, a phone caption or a 3D heading is "active":
+ * the scene labels keep clear of it.
+ */
+export const LABEL_OBSTACLE_MIN_OPACITY = 0.25;
 
 interface LeaderEntry {
   line: SVGLineElement;
@@ -87,6 +99,14 @@ export interface PlateStageApi {
     dot: SVGCircleElement,
     descriptor: LeaderDescriptor,
   ) => () => void;
+  /**
+   * Registers something on screen that the scene labels must keep clear of,
+   * such as a phone caption or a 3D heading. `getRect` gives its screen box,
+   * or `null` while it is hidden.
+   */
+  registerLabelObstacle: (id: string, getRect: () => ScreenRect | null) => () => void;
+  /** The screen boxes of the active Plates and of every registered obstacle, this frame. */
+  labelObstacles: () => ScreenRect[];
   /**
    * Syncs in-place CSS3D Plates and mobile leader lines from the live Three.js
    * camera. With `flat`, the Plates face the screen with no 3D tilt: a plain 2D
@@ -113,6 +133,7 @@ export function usePlateStage() {
 export function PlateStageProvider({ children }: { children: React.ReactNode }) {
   const platesRef = useRef<Map<string, PlateEntry>>(new Map());
   const leadersRef = useRef<Map<string, LeaderEntry>>(new Map());
+  const obstaclesRef = useRef<Map<string, () => ScreenRect | null>>(new Map());
 
   const api = useMemo<PlateStageApi>(() => {
     const camForward = new Vector3();
@@ -124,8 +145,21 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
 
     return {
       registerPlate: (id, elements, descriptor) => {
-        platesRef.current.set(id, { elements, descriptor });
+        const entry: PlateEntry = {
+          elements,
+          descriptor,
+          size: { width: elements.box.offsetWidth, height: elements.box.offsetHeight },
+          screenRect: null,
+        };
+        // The untransformed box size, kept current without a layout read every frame.
+        const observer = new ResizeObserver(([observed]) => {
+          const [box] = observed.borderBoxSize;
+          if (box) entry.size = { width: box.inlineSize, height: box.blockSize };
+        });
+        observer.observe(elements.box);
+        platesRef.current.set(id, entry);
         return () => {
+          observer.disconnect();
           platesRef.current.delete(id);
         };
       },
@@ -134,6 +168,23 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
         return () => {
           leadersRef.current.delete(id);
         };
+      },
+      registerLabelObstacle: (id, getRect) => {
+        obstaclesRef.current.set(id, getRect);
+        return () => {
+          obstaclesRef.current.delete(id);
+        };
+      },
+      labelObstacles: () => {
+        const rects: ScreenRect[] = [];
+        for (const { screenRect } of platesRef.current.values()) {
+          if (screenRect) rects.push(screenRect);
+        }
+        for (const getRect of obstaclesRef.current.values()) {
+          const rect = getRect();
+          if (rect) rects.push(rect);
+        }
+        return rects;
       },
       projectFrame: (camera, size, flat = false) => {
         camera.updateMatrixWorld();
@@ -151,8 +202,10 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
           camera.matrixWorldInverse,
         )} translate(${halfW.toFixed(2)}px, ${halfH.toFixed(2)}px)`;
 
-        for (const { elements, descriptor } of platesRef.current.values()) {
+        for (const entry of platesRef.current.values()) {
+          const { elements, descriptor } = entry;
           const { stage, cameraLayer, box } = elements;
+          entry.screenRect = null;
           const { opacity, faceWeight } = descriptor.getState();
           const inFront = isInFrontOfCamera(
             descriptor.anchor,
@@ -169,13 +222,18 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
 
           box.style.opacity = opacity.toFixed(3);
           box.style.pointerEvents = opacity > 0.25 ? "auto" : "none";
+          const isObstacle = opacity > LABEL_OBSTACLE_MIN_OPACITY;
 
           if (flat) {
             const depth = dot(sub(descriptor.anchor, camPos), camFwd);
             const target = canvasPixels(projected.set(...descriptor.anchor).project(camera), size);
             stage.style.perspective = "none";
             cameraLayer.style.transform = "none";
-            box.style.transform = `translate(${target.x.toFixed(2)}px, ${target.y.toFixed(2)}px) translate(-50%,-50%) scale(${(descriptor.holdDistance / depth).toFixed(4)})`;
+            const scale = descriptor.holdDistance / depth;
+            box.style.transform = `translate(${target.x.toFixed(2)}px, ${target.y.toFixed(2)}px) translate(-50%,-50%) scale(${scale.toFixed(4)})`;
+            if (isObstacle) {
+              entry.screenRect = centeredRect(target, entry.size.width, entry.size.height, scale);
+            }
             continue;
           }
 
@@ -190,6 +248,17 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
           const worldPerPx = plateWorldScale(descriptor.holdDistance, camera.fov, size.height);
 
           box.style.transform = objectCssMatrix(worldMatrix, worldPerPx);
+          if (isObstacle) {
+            // The box is drawn centered on its anchor, each CSS pixel `worldPerPx` scene units.
+            const halfWidth = (entry.size.width * worldPerPx) / 2;
+            const halfHeight = (entry.size.height * worldPerPx) / 2;
+            entry.screenRect = projectedPlaneRect(
+              worldMatrix,
+              { left: -halfWidth, right: halfWidth, bottom: -halfHeight, top: halfHeight },
+              camera,
+              size,
+            );
+          }
         }
 
         for (const { line, dot, descriptor } of leadersRef.current.values()) {
