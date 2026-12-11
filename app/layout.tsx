@@ -27,13 +27,13 @@ export const metadata: Metadata = {
     template: "%s | Ellexandrei Esponilla",
   },
   description:
-    "Explore my projects and journey through the cosmos of web development. Frontend Domain Lead at La Salle Computer Society and Computer Science student at De La Salle University.",
+    "Explore my projects and journey through the cosmos of web development. Software Quality Assurance Intern at Diwa Learning Systems and Computer Science student at De La Salle University.",
   keywords: [
     "Ellexandrei Esponilla",
     "Esponilla",
     "Portfolio",
     "Fullstack Developer",
-    "Frontend Domain Lead",
+    "Software Quality Assurance",
     "La Salle Computer Society",
     "DLSU",
     "De La Salle University",
@@ -64,7 +64,7 @@ export const metadata: Metadata = {
     url: process.env.NEXT_PUBLIC_APP_URL || "https://xandreiat.homes",
     title: "Ellexandrei Esponilla | Cosmic Portfolio",
     description:
-      "Explore my projects and journey through the cosmos of web development. Frontend Domain Lead at La Salle Computer Society and Computer Science student at De La Salle University.",
+      "Explore my projects and journey through the cosmos of web development. Software Quality Assurance Intern at Diwa Learning Systems and Computer Science student at De La Salle University.",
     siteName: "Ellexandrei Esponilla Portfolio",
     images: [
       {
@@ -79,7 +79,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Ellexandrei Esponilla | Cosmic Portfolio",
     description:
-      "Explore my projects and journey through the cosmos of web development. Frontend Domain Lead at La Salle Computer Society and Computer Science student at De La Salle University.",
+      "Explore my projects and journey through the cosmos of web development. Software Quality Assurance Intern at Diwa Learning Systems and Computer Science student at De La Salle University.",
     creator: "@xandreiAThome",
     images: ["/opengraph-image"],
   },

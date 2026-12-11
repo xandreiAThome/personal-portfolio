@@ -299,6 +299,16 @@ export function PlateStageProvider({ children }: { children: React.ReactNode }) 
   return <PlateStageContext.Provider value={api}>{children}</PlateStageContext.Provider>;
 }
 
+export type PlateBacking = "glow" | "framed" | "haze";
+
+const GLOW_TEXT_SHADOW = "[text-shadow:0_2px_18px_rgb(5_6_12/0.95),0_0_8px_rgb(5_6_12/0.9)]";
+
+const BACKING_CLASS: Record<PlateBacking, string> = {
+  glow: GLOW_TEXT_SHADOW,
+  framed: "relative border border-hairline bg-background/55 px-6 py-5 backdrop-blur-[2px]",
+  haze: cn("relative isolate px-6 py-5", GLOW_TEXT_SHADOW),
+};
+
 export interface PlateProps {
   id: string;
   /** The Journey stop the Plate belongs to: keyboard focus on it flies the camera there. */
@@ -309,9 +319,10 @@ export interface PlateProps {
   getState: () => { opacity: number; faceWeight: number };
   /**
    * "glow" for short text (soft dark glow only), "framed" for long text
-   * (faint hairline-framed backing with corner ticks).
+   * (faint hairline-framed backing with corner ticks), "haze" for long text
+   * that floats in the sky (a dark radial haze that fades out at its edges).
    */
-  backing: "glow" | "framed";
+  backing: PlateBacking;
   /** Hides the Plate from assistive technology when another representation is active (the HTML Hero before the scene is ready). */
   ariaHidden?: boolean;
   /** Prevents keyboard focus when another representation is active (e.g. pre-WebGL Hero). */
@@ -403,18 +414,27 @@ export function Plate({
         >
           <div
             data-intro-plate={isIntroPlate ? "true" : undefined}
-            className={cn(
-              backing === "framed"
-                ? "relative border border-hairline bg-background/55 px-6 py-5 backdrop-blur-[2px]"
-                : "[text-shadow:0_2px_18px_rgb(5_6_12/0.95),0_0_8px_rgb(5_6_12/0.9)]",
-              className,
-            )}
+            className={cn(BACKING_CLASS[backing], className)}
           >
             {backing === "framed" && <FrameCorners />}
+            {backing === "haze" && <PlateHaze />}
             {children}
           </div>
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * The dark haze behind a "haze" Plate: it reaches past the text and fades to
+ * transparent, so the Plate has no visible edge against the sky.
+ */
+function PlateHaze() {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute -inset-x-28 -inset-y-24 -z-10 bg-[radial-gradient(closest-side,rgb(5_6_12/0.82),rgb(5_6_12/0.72)_50%,rgb(5_6_12/0.35)_78%,transparent)]"
+    />
   );
 }

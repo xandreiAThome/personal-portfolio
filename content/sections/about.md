@@ -22,8 +22,10 @@ skills:
   - PyTorch
   - Jupyter
   - PostgreSQL
+  - Playwright
+  - Cypress
 ---
 
-I'm the Frontend Domain Lead at La Salle Computer Society and a 3rd-year Computer Science student at De La Salle University. I blend product-minded fullstack engineering with systems thinking.
+I'm a 4th-year Computer Science student at De La Salle University and a Software Quality Assurance Intern at Diwa Learning Systems. Before that, I led frontend work on five student projects as the Frontend Domain Lead at La Salle Computer Society.
 
-I've worked on projects in natural language processing and computer vision, including handwriting recognition, machine translation, and object classification. I'm obsessed with homelabbing, self hosting various technologies, and building reliable developer environments that speed up iteration. And I enjoy collaborating with fellow developers to implement modern and performant web applications.
+I also build natural language processing and computer vision projects, and I run a homelab where I self-host my own tools.

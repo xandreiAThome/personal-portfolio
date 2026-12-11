@@ -292,7 +292,8 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
             id="about-plate"
             stop="about"
             projection={aboutProjection}
-            backing="framed"
+            align="top"
+            backing="haze"
             className="w-[380px] text-left"
             getState={() => {
               const { scrollScreens, inAnchoredStretch } = frame.current;
@@ -318,7 +319,7 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
             />
             <Markdown
               html={about.description}
-              className="space-y-2.5 text-xs leading-relaxed text-muted-foreground"
+              className="space-y-2.5 text-xs leading-relaxed text-foreground/75"
             />
           </Plate>
         ) : (

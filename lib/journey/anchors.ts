@@ -99,7 +99,8 @@ export function anchoredContentLayout(layout: SceneLayout): AnchoredContentLayou
       add(aboutDesktop.position, scale(dForward, orbitDepth)),
       scale(dRight, -orbitDepth * 0.48),
     ),
-    scale(dUp, -orbitDepth * 0.08),
+    // The Plate hangs from this point by its top edge, just under the heading.
+    scale(dUp, orbitDepth * 0.25),
   );
   const aboutPlateHoldDistance = length(sub(aboutPlatePos, aboutDesktop.position));
 

@@ -6,6 +6,7 @@ import type { PlanetName } from "@/lib/sky/planets";
 import type { SceneLayout, ScenePlanet } from "@/lib/sky/layout";
 import type { Vec3 } from "@/lib/sky/vector";
 import { FadeGroup } from "./fade";
+import { PLANET_MAPS, PlanetSurface } from "./planet-surface";
 import type { SceneLabel } from "./labels";
 
 /** Enlarged radii, in scene units (1 AU is 12 units). See docs/adr/0002. */
@@ -35,7 +36,7 @@ export function SolarSystem({ layout }: { layout: SceneLayout }) {
         <meshBasicMaterial color={[7, 4.4, 1.6]} toneMapped={false} />
       </mesh>
       {layout.planets.map((planet) => (
-        <Planet key={planet.name} planet={planet} />
+        <Planet key={planet.name} planet={planet} layout={layout} />
       ))}
     </FadeGroup>
   );
@@ -61,16 +62,29 @@ export function solarSystemLabels(layout: SceneLayout): SceneLabel[] {
   ];
 }
 
-function Planet({ planet }: { planet: ScenePlanet }) {
+function Planet({ planet, layout }: { planet: ScenePlanet; layout: SceneLayout }) {
   const { radius, color } = PLANETS[planet.name];
   const orbit = useMemo(() => new Float32Array(planet.orbit.flat()), [planet.orbit]);
+  const planetMap = PLANET_MAPS[planet.name];
+  const north = useMemo(() => (planetMap ? layout.direction(planetMap.north) : undefined), [layout, planetMap]);
 
   return (
     <>
-      <mesh position={planet.position}>
-        <sphereGeometry args={[radius, 32, 32]} />
-        <meshBasicMaterial color={color} toneMapped={false} />
-      </mesh>
+      {/* The planets in the Solar System view wear their maps. The outer ones stay bright dots. */}
+      {planetMap && north ? (
+        <PlanetSurface
+          map={planetMap}
+          position={planet.position}
+          radius={radius}
+          sun={layout.sun.position}
+          north={north}
+        />
+      ) : (
+        <mesh position={planet.position}>
+          <sphereGeometry args={[radius, 32, 32]} />
+          <meshBasicMaterial color={color} toneMapped={false} />
+        </mesh>
+      )}
       <lineLoop>
         <bufferGeometry>
           <bufferAttribute attach="attributes-position" args={[orbit, 3]} />
