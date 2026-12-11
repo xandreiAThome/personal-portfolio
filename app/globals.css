@@ -92,6 +92,19 @@
   font-variant-numeric: tabular-nums;
 }
 
+/*
+ * The Arrival hides the interface over the scene during the descent and fades
+ * it in at the end. `JourneyProvider` sets `data-arrival` on the root element.
+ * `!important` wins over the inline opacity that some of these set each frame.
+ */
+html[data-arrival="hidden"] [data-arrival-chrome] {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+html[data-arrival="landing"] [data-arrival-chrome] {
+  transition: opacity 0.5s ease-out !important;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

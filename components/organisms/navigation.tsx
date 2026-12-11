@@ -51,6 +51,7 @@ export function Navigation({ showAstrophotos }: NavigationProps) {
       transition={REVEAL_TRANSITION}
       className="pointer-events-auto fixed top-0 left-0 right-0 z-50 bg-transparent [text-shadow:0_1px_14px_rgb(5_6_12/0.95)]"
       aria-label="Main Navigation"
+      data-arrival-chrome=""
     >
       <div className="max-w-7xl mx-auto px-6 py-5 flex items-center justify-between">
         <div className="flex items-baseline gap-3 text-foreground">

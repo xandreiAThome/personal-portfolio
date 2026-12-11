@@ -27,6 +27,7 @@ export function WaypointRail({ projectTitles = [], astrophotoNames = [] }: Waypo
   return (
     <nav
       aria-label="Journey"
+      data-arrival-chrome=""
       className="fixed right-1 sm:right-6 top-1/2 -translate-y-1/2 z-40"
     >
       <ol className="relative flex flex-col gap-6 before:absolute before:inset-y-1 before:right-[11px] before:w-px before:bg-hairline">

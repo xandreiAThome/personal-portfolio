@@ -15,7 +15,6 @@ import { useJourney } from "@/components/organisms/journey-provider";
 import {
   EARTH_RADIUS,
   MOON_RADIUS,
-  earthToSunVisibility,
   moonPosition,
 } from "@/lib/journey/earth-to-sun";
 import { sampleTimeline } from "@/lib/journey/timeline";
@@ -23,6 +22,8 @@ import { seededRandom } from "@/lib/random";
 import type { SceneLayout } from "@/lib/sky/layout";
 import { normalize, sub } from "@/lib/sky/vector";
 import { EarthSurface } from "./earth-surface";
+import { useEarthToSunVisibility } from "./fade";
+import { activeArrival } from "@/lib/journey/arrival";
 
 /**
  * The 3D objects of the first long Flight (textured Earth + atmosphere halo,
@@ -74,7 +75,8 @@ const haloFragment = /* glsl */ `
 `;
 
 function EarthGlobe({ layout }: { layout: SceneLayout }) {
-  const { timeline, frame } = useJourney();
+  const visibility = useEarthToSunVisibility();
+  const { timeline, frame, arrivalRef } = useJourney();
   const halo = useRef<ShaderMaterial>(null);
   const manila = useRef<ShaderMaterial>(null);
 
@@ -91,9 +93,8 @@ function EarthGlobe({ layout }: { layout: SceneLayout }) {
   const manilaPosition = useMemo(() => new Float32Array([0, 0, 0]), []);
 
   useFrame(() => {
-    const { inAnchoredStretch, scrollScreens } = frame.current;
-    const haloW = inAnchoredStretch ? earthToSunVisibility("earthHalo", timeline, scrollScreens) : 0;
-    const manilaW = inAnchoredStretch ? earthToSunVisibility("manilaMarker", timeline, scrollScreens) : 0;
+    const haloW = visibility("earthHalo");
+    const manilaW = visibility("manilaMarker");
 
     if (halo.current) {
       halo.current.uniforms.uOpacity.value = haloW;
@@ -111,10 +112,8 @@ function EarthGlobe({ layout }: { layout: SceneLayout }) {
         radius={EARTH_RADIUS * 1.005}
         sun={layout.sun.position}
         renderOrder={4}
-        getVisibility={() => {
-          const { inAnchoredStretch, scrollScreens } = frame.current;
-          return inAnchoredStretch ? earthToSunVisibility("earthGlobe", timeline, scrollScreens) : 0;
-        }}
+        getVisibility={() => visibility("earthGlobe")}
+        getForceNight={() => (activeArrival(arrivalRef.current, timeline, frame.current) ? 1 : 0)}
       />
       <mesh renderOrder={5}>
         <sphereGeometry args={[EARTH_RADIUS * 1.12, 64, 48]} />
@@ -179,7 +178,7 @@ const moonFragment = /* glsl */ `
 `;
 
 function Moon({ layout }: { layout: SceneLayout }) {
-  const { timeline, frame } = useJourney();
+  const visibility = useEarthToSunVisibility();
   const material = useRef<ShaderMaterial>(null);
   const position = useMemo(() => moonPosition(layout), [layout]);
   const uniforms = useMemo(
@@ -192,8 +191,7 @@ function Moon({ layout }: { layout: SceneLayout }) {
 
   useFrame(() => {
     if (!material.current) return;
-    const { inAnchoredStretch, scrollScreens } = frame.current;
-    const w = inAnchoredStretch ? earthToSunVisibility("moon", timeline, scrollScreens) : 0;
+    const w = visibility("moon");
     material.current.uniforms.uOpacity.value = w;
     material.current.visible = w > 0.002;
   });

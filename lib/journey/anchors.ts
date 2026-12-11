@@ -33,8 +33,16 @@ function facingQuaternion(from: Vec3, toward: Vec3, up: Vec3): Quaternion {
 
 export interface AnchoredContentLayout {
   hero: {
-    headingPosition: Vec3;
-    headingQuaternion: Quaternion;
+    /**
+     * The direction of the Hero title from the camera on phones. The title sits on the sky, so it moves with the stars.
+     */
+    headingMobileDirection: Vec3;
+    /** The resting orientation of the Hero title on phones: it faces the camera, upright. */
+    headingMobileQuaternion: Quaternion;
+    /** The direction of the Hero title on desktop: higher, because the title is larger there. */
+    headingDesktopDirection: Vec3;
+    /** The resting orientation of the Hero title on desktop. */
+    headingDesktopQuaternion: Quaternion;
     plateAnchor: Vec3;
     plateRestQuaternion: Quaternion;
     plateHoldDistance: number;
@@ -65,13 +73,18 @@ export function anchoredContentLayout(layout: SceneLayout): AnchoredContentLayou
   const az = horizonAngles(layout.poses.home.target).azimuth;
   const heroDist = 10;
 
-  // Hero sits in the Home Sky, just above the Manila horizon.
-  const heroHeadingPos = add(surface, scale(horizonDirection(21.5, az), heroDist));
+  // Hero sits in the Home Sky, just above the Manila horizon. The title is on the sky itself.
+  const heroHeadingDir = horizonDirection(22.5, az);
+  const heroHeadingPos = add(surface, scale(heroHeadingDir, heroDist));
+  // The desktop title is larger, so it sits higher to keep a gap above the Hero Plate.
+  const heroHeadingDesktopDir = horizonDirection(27, az);
+  const heroHeadingDesktopPos = add(surface, scale(heroHeadingDesktopDir, heroDist));
   const heroPlatePos = add(surface, scale(horizonDirection(7.8, az), heroDist));
   const heroMobileLeader = add(surface, scale(horizonDirection(5.0, az), heroDist));
 
   // Tilt the resting Hero Plate slightly in space so it visibly tilts as the camera climbs off Manila.
   const heroHeadingQuat = facingQuaternion(heroHeadingPos, surface, [0, 1, 0]);
+  const heroHeadingDesktopQuat = facingQuaternion(heroHeadingDesktopPos, surface, [0, 1, 0]);
   const heroRestTarget = add(surface, scale(horizonDirection(26, az + 24), 4));
   const heroPlateRestQuat = facingQuaternion(heroPlatePos, heroRestTarget, [0, 1, 0]);
 
@@ -126,8 +139,10 @@ export function anchoredContentLayout(layout: SceneLayout): AnchoredContentLayou
 
   return {
     hero: {
-      headingPosition: heroHeadingPos,
-      headingQuaternion: heroHeadingQuat,
+      headingMobileDirection: heroHeadingDir,
+      headingMobileQuaternion: heroHeadingQuat,
+      headingDesktopDirection: heroHeadingDesktopDir,
+      headingDesktopQuaternion: heroHeadingDesktopQuat,
       plateAnchor: heroPlatePos,
       plateRestQuaternion: heroPlateRestQuat,
       plateHoldDistance: heroDist,

@@ -331,6 +331,8 @@ export interface PlateProps {
   isIntroPlate?: boolean;
   /** Which point of the Plate sits on its anchor: its center (default), or the middle of its top edge. */
   align?: PlateAlign;
+  /** True for the Hero Plate: the Arrival hides it during the descent (see `globals.css`). */
+  arrivalChrome?: boolean;
   className?: string;
   children: React.ReactNode;
 }
@@ -350,6 +352,7 @@ export function Plate({
   inert = false,
   isIntroPlate = false,
   align = "center",
+  arrivalChrome = false,
   className,
   children,
 }: PlateProps) {
@@ -396,6 +399,7 @@ export function Plate({
     <div
       ref={stageRef}
       {...{ [JOURNEY_STOP_ATTRIBUTE]: stop }}
+      data-arrival-chrome={arrivalChrome ? "" : undefined}
       aria-hidden={ariaHidden || undefined}
       inert={inert || undefined}
       // `clip`, not `hidden`: a clipped box is no scroll container, so focus on a

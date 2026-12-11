@@ -85,12 +85,19 @@ export function usePhoneCaption({ id, anchor, getOpacity, leaderFrom = "center" 
 export function CaptionLeaderLine({
   lineRef,
   dotRef,
+  arrivalChrome = false,
 }: {
   lineRef: RefObject<SVGLineElement | null>;
   dotRef: RefObject<SVGCircleElement | null>;
+  /** True for the Hero caption's line: the Arrival hides it with the caption (see `globals.css`). */
+  arrivalChrome?: boolean;
 }) {
   return (
-    <svg aria-hidden="true" className="pointer-events-none fixed inset-0 z-20 h-full w-full overflow-visible">
+    <svg
+      aria-hidden="true"
+      data-arrival-chrome={arrivalChrome ? "" : undefined}
+      className="pointer-events-none fixed inset-0 z-20 h-full w-full overflow-visible"
+    >
       <line ref={lineRef} stroke="var(--tick)" strokeWidth="1" strokeOpacity="0.65" style={{ opacity: 0 }} />
       <circle ref={dotRef} r="2.5" fill="var(--accent)" style={{ opacity: 0 }} />
     </svg>

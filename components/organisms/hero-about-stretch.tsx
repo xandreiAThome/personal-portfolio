@@ -180,11 +180,6 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
           )}
         >
           <div className="mx-auto flex w-full max-w-5xl flex-col items-center">
-            <p className="data-label mb-8 flex items-center gap-3 text-muted-foreground">
-              <span className="h-px w-8 bg-hairline" aria-hidden="true" />
-              {hero.name}
-              <span className="h-px w-8 bg-hairline" aria-hidden="true" />
-            </p>
             <p aria-hidden="true" className={cn(H1_CLASS, "mb-8")}>
               {hero.headingParts.map((part, i) => (
                 <span
@@ -220,6 +215,7 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
           <Plate
             id="hero-plate"
             stop="home"
+            arrivalChrome
             projection={heroProjection}
             backing="glow"
             ariaHidden={!sceneReady}
@@ -231,7 +227,6 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
               return heroPlateState(sampleTimeline(timeline, scrollScreens));
             }}
           >
-            <p className="data-label mb-3 text-muted-foreground">{hero.name}</p>
             <Markdown
               html={hero.body}
               className="mx-auto mb-6 max-w-md text-base leading-relaxed text-foreground/90"
@@ -253,6 +248,7 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
         ) : (
           <div
             ref={mobileHeroBoxRef}
+            data-arrival-chrome=""
             {...{ [JOURNEY_STOP_ATTRIBUTE]: "home" }}
             aria-hidden={!sceneReady || undefined}
             inert={!sceneReady || undefined}
@@ -260,7 +256,7 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
           >
             <FrameCorners />
             <p className="data-label mb-1.5 text-[10px] text-accent">
-              {hero.name} · Manila · {formatCoordinates(MANILA)}
+              Manila · {formatCoordinates(MANILA)}
             </p>
             <Markdown
               html={hero.body}
@@ -364,7 +360,7 @@ export function HeroAboutStretch({ hero, about }: HeroAboutStretchProps) {
       {/* Mobile (< 768px): thin SVG leader lines from bottom captions to their 3D objects */}
       {sceneReady && anchors && isMobile && (
         <>
-          <CaptionLeaderLine lineRef={heroLineRef} dotRef={heroDotRef} />
+          <CaptionLeaderLine lineRef={heroLineRef} dotRef={heroDotRef} arrivalChrome />
           <CaptionLeaderLine lineRef={aboutLineRef} dotRef={aboutDotRef} />
         </>
       )}
@@ -513,6 +509,7 @@ function HeroScrollCue({
   return (
     <button
       ref={buttonRef}
+      data-arrival-chrome=""
       type="button"
       onClick={onScrollDown}
       aria-label="Scroll to About"

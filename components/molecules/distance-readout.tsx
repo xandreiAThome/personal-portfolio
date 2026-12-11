@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { FrameCorners } from "@/components/atoms/frame";
 import { useJourney } from "@/components/organisms/journey-provider";
+import { activeArrival, arrivalReadout } from "@/lib/journey/arrival";
 import { entryReadout, sampleEntryView } from "@/lib/journey/entry-view";
 import { EARTH_ORBIT_DISTANCE_KM, formatFlightDistance, liveReadout } from "@/lib/journey/readout-text";
 import { isAboutHold, isHoldAt, isSkillsHold, sampleTimeline } from "@/lib/journey/timeline";
@@ -41,6 +42,7 @@ export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadou
     sceneMode,
     distances,
     canToggleAccessibleMode,
+    arrivalRef,
   } = useJourney();
   const valueRef = useRef<HTMLDivElement>(null);
   const subtextRef = useRef<HTMLDivElement>(null);
@@ -76,7 +78,11 @@ export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadou
 
     let raf = 0;
     const tick = () => {
-      if (frame.current.inAnchoredStretch) {
+      const arrival = activeArrival(arrivalRef.current, timeline, frame.current);
+      if (arrival) {
+        const { value, detail } = arrivalReadout(arrival.s);
+        show(value, detail);
+      } else if (frame.current.inAnchoredStretch) {
         const entryView = sampleEntryView(entryViewRef.current, performance.now());
         const entryLive = entryReadout(entryView, distances);
         if (entryLive) {
@@ -102,7 +108,18 @@ export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadou
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [sceneMode, timeline, frame, entryViewRef, distances, readouts, staticText, manilaLabel, waypoint?.sectionId]);
+  }, [
+    sceneMode,
+    timeline,
+    frame,
+    entryViewRef,
+    arrivalRef,
+    distances,
+    readouts,
+    staticText,
+    manilaLabel,
+    waypoint?.sectionId,
+  ]);
 
   if (!waypoint) return null;
 

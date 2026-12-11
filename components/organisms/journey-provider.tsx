@@ -75,6 +75,13 @@ import {
   type EntryRef,
 } from "@/lib/journey/entry-view";
 import { WAYPOINTS, type Waypoint, type WaypointId } from "@/lib/journey/waypoints";
+import {
+  sampleArrival,
+  shouldPlayArrival,
+  skipArrival,
+  startArrival,
+  type ArrivalState,
+} from "@/lib/journey/arrival";
 import { useAccessibleMode, useReducedMotion, useWebGL } from "@/lib/browser-support";
 import {
   homeSkyTime,
@@ -124,6 +131,10 @@ interface Journey {
   entryViewRef: RefObject<EntryViewState>;
   /** Latest live camera pose (before ambient drift), updated each frame by `CameraRig`. */
   cameraPoseRef: RefObject<CameraPose | null>;
+  /** The Arrival: the descent from the edge of space to the Hero view. Read it with `sampleArrival`. */
+  arrivalRef: RefObject<ArrivalState>;
+  /** Turns the Arrival off before it starts, for example when the visitor skips the loading screen. */
+  cancelArrival: () => void;
   /** The index in `waypoints` of the Waypoint the visitor is at. */
   current: number;
   /**
@@ -277,6 +288,8 @@ export function JourneyProvider({
   const entryViewTokenRef = useRef(0);
   const entryViewTimerRef = useRef<number | null>(null);
   const cameraPoseRef = useRef<CameraPose | null>(null);
+  const arrivalRef = useRef<ArrivalState>({ status: "off" });
+  const arrivalDecidedRef = useRef(false);
   const progress = useRef<JourneyProgress>({ from: 0, to: 0, t: 0 });
   const frame = useRef<JourneyFrameState>({
     scrollScreens: 0,
@@ -834,6 +847,61 @@ export function JourneyProvider({
     };
   }, [mode, timeline, anchoredEnd, updateScroll]);
 
+  /**
+   * Marks the root element while the Arrival hides the interface over the
+   * scene: `data-arrival="hidden"` during the descent, `"landing"` while it
+   * fades in. See `globals.css`. Runs until the interface shows.
+   */
+  const arrivalChromeRaf = useRef(0);
+  const syncArrivalChrome = useCallback(() => {
+    cancelAnimationFrame(arrivalChromeRaf.current);
+    const root = document.documentElement;
+    const tick = () => {
+      const { chrome } = sampleArrival(arrivalRef.current, performance.now());
+      if (chrome === "shown") {
+        delete root.dataset.arrival;
+        return;
+      }
+      if (root.dataset.arrival !== chrome) root.dataset.arrival = chrome;
+      arrivalChromeRaf.current = requestAnimationFrame(tick);
+    };
+    tick();
+  }, []);
+  useEffect(() => () => cancelAnimationFrame(arrivalChromeRaf.current), []);
+
+  const arrivalConditions = useCallback(
+    () => ({
+      hash: window.location.hash,
+      scrollScreens: window.scrollY / Math.max(window.innerHeight, 1),
+      homeHoldEnd: timeline.holdOf("home")?.end ?? 0,
+    }),
+    [timeline],
+  );
+
+  // Decide once per load, before the scene loads, whether the Arrival plays.
+  useEffect(() => {
+    if (arrivalDecidedRef.current || mode !== "live" || sceneReady) return;
+    arrivalDecidedRef.current = true;
+    if (!shouldPlayArrival(arrivalConditions())) return;
+    arrivalRef.current = { status: "armed" };
+    syncArrivalChrome();
+  }, [mode, sceneReady, arrivalConditions, syncArrivalChrome]);
+
+  // Start the Arrival as the scene shows, if the Journey still starts at the Hero.
+  useEffect(() => {
+    if (!effectiveSceneReady || arrivalRef.current.status !== "armed") return;
+    arrivalRef.current = shouldPlayArrival(arrivalConditions())
+      ? startArrival(arrivalRef.current, performance.now())
+      : { status: "off" };
+    syncArrivalChrome();
+  }, [effectiveSceneReady, arrivalConditions, syncArrivalChrome]);
+
+  const cancelArrival = useCallback(() => {
+    if (arrivalRef.current.status !== "armed") return;
+    arrivalRef.current = { status: "off" };
+    syncArrivalChrome();
+  }, [syncArrivalChrome]);
+
   // Attach controlled vertical step-scroll & cross-axis entry gesture listeners in live 3D mode.
   useEffect(() => {
     if (mode !== "live") return;
@@ -872,12 +940,46 @@ export function JourneyProvider({
       return false;
     };
 
+    /**
+     * During the Arrival, the first wheel turn, touch, key press or click
+     * jumps to its end. The input that skips it does not scroll the page:
+     * the rest of that wheel gesture and that touch are swallowed.
+     */
+    let wheelQuietUntil = 0;
+    let wheelSwallowEnd = 0;
+    let swallowTouch = false;
+    const skipArrivalNow = (nowMs: number) => {
+      const before = arrivalRef.current;
+      if (before.status !== "playing") return false;
+      arrivalRef.current = skipArrival(before, nowMs);
+      if (arrivalRef.current === before) return false;
+      syncArrivalChrome();
+      return true;
+    };
+    const swallowsWheel = (event: WheelEvent) => {
+      const nowMs = performance.now();
+      if (skipArrivalNow(nowMs)) {
+        wheelSwallowEnd = nowMs + 1500;
+      } else if (nowMs >= wheelQuietUntil || nowMs >= wheelSwallowEnd) {
+        return false;
+      }
+      // A wheel gesture (with trackpad inertia) ends after a short pause.
+      wheelQuietUntil = nowMs + 400;
+      event.preventDefault();
+      event.stopPropagation();
+      return true;
+    };
+    const onPointerDown = () => {
+      skipArrivalNow(performance.now());
+    };
+
     const isEntryViewActive = (nowMs: number) => {
       const settled = settleEntryView(entryViewRef, nowMs);
       return { inEntry: isInEntry(settled), exiting: isExitingEntry(settled) };
     };
 
     const onWheel = (event: WheelEvent) => {
+      if (swallowsWheel(event)) return;
       if (Math.abs(event.deltaY) < 1 || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
       const direction: ScrollDirection = event.deltaY > 0 ? 1 : -1;
       if (
@@ -935,6 +1037,11 @@ export function JourneyProvider({
     };
 
     const onTouchStart = (event: TouchEvent) => {
+      if (skipArrivalNow(performance.now())) swallowTouch = true;
+      if (swallowTouch) {
+        touchStart = null;
+        return;
+      }
       if (event.touches.length !== 1) {
         touchStart = null;
         return;
@@ -949,6 +1056,11 @@ export function JourneyProvider({
     };
 
     const onTouchMove = (event: TouchEvent) => {
+      if (swallowTouch) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       if (!touchStart || event.touches.length !== 1) return;
       const touch = event.touches[0];
       const dx = touchStart.x - touch.clientX;
@@ -1047,12 +1159,22 @@ export function JourneyProvider({
     };
 
     const onTouchEnd = (event: TouchEvent) => {
+      if (swallowTouch) {
+        if (event.touches.length === 0) swallowTouch = false;
+        event.stopPropagation();
+        return;
+      }
       // A swipe that started a Flight must not reach Lenis, or its touch inertia stops the Flight.
       if (touchStart?.handled) event.stopPropagation();
       touchStart = null;
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (skipArrivalNow(performance.now())) {
+        // Tab still moves the focus. Any other key only ends the Arrival.
+        if (event.key !== "Tab") event.preventDefault();
+        return;
+      }
       const active =
         document.activeElement instanceof HTMLElement
           ? document.activeElement
@@ -1158,7 +1280,9 @@ export function JourneyProvider({
     window.addEventListener("touchend", onTouchEnd, { capture: true, passive: true });
     window.addEventListener("touchcancel", onTouchEnd, { capture: true, passive: true });
     window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("pointerdown", onPointerDown, { capture: true });
     return () => {
+      window.removeEventListener("pointerdown", onPointerDown, { capture: true });
       window.removeEventListener("wheel", onWheel, { capture: true });
       window.removeEventListener("touchstart", onTouchStart, { capture: true });
       window.removeEventListener("touchmove", onTouchMove, { capture: true });
@@ -1166,7 +1290,16 @@ export function JourneyProvider({
       window.removeEventListener("touchcancel", onTouchEnd, { capture: true });
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [mode, executeFlight, exitEntry, departFromEntry, stepEntry, launchEntryFlight, flyToStop]);
+  }, [
+    mode,
+    executeFlight,
+    exitEntry,
+    departFromEntry,
+    stepEntry,
+    launchEntryFlight,
+    flyToStop,
+    syncArrivalChrome,
+  ]);
 
   // Keep the URL #id in sync when scrolling to a new Section.
   useEffect(() => {
@@ -1238,6 +1371,8 @@ export function JourneyProvider({
       frame,
       entryViewRef,
       cameraPoseRef,
+      arrivalRef,
+      cancelArrival,
       current,
       activeStop,
       shownEntry: effectiveShownEntry,
@@ -1264,6 +1399,7 @@ export function JourneyProvider({
       activeAstrophoto: itemIndexIn(activeStop, "astrophotos"),
     }),
     [
+      cancelArrival,
       waypoints,
       timeline,
       current,

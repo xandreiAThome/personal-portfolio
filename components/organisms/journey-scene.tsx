@@ -37,6 +37,7 @@ import {
   sampleEntryView,
   type EntryViewSample,
 } from "@/lib/journey/entry-view";
+import { activeArrival, arrivalPose, arrivalVisibility } from "@/lib/journey/arrival";
 import { CAMERA_FOV_DEG } from "@/lib/journey/hold-frame";
 import { contactPlateState } from "@/lib/journey/plate";
 import { cameraPose, type CameraPose } from "@/lib/journey/progress";
@@ -87,7 +88,9 @@ import {
   type DeepSkyTarget,
 } from "@/components/organisms/scene/deep-sky";
 import { EarthFlightObjects } from "@/components/organisms/scene/earth-flight";
+import { loadEarthTextures } from "@/components/organisms/scene/earth-surface";
 import { Heading3D, type HeadingLine } from "@/components/organisms/scene/heading-3d";
+import { createSkyTextMask, StarHeading, type SkyTextMask } from "@/components/organisms/scene/star-heading";
 import { PlateProjector } from "@/components/organisms/scene/plate-projector";
 import { SkyTargetPicker } from "@/components/organisms/scene/sky-picker";
 
@@ -147,7 +150,12 @@ export interface JourneySceneProps {
 interface JourneySceneEvents {
   /** The code of the scene downloaded and the scene rendered for the first time. */
   onLoad: () => void;
-  /** The scene drew its first frame, so it shows on the screen. */
+  /** The Earth maps are on the GPU, or failed to load. */
+  onMapsLoaded: () => void;
+  /**
+   * The scene drew its first frame, so it shows on the screen. If the Arrival
+   * is armed, this waits for the Earth maps, because the descent shows them at once.
+   */
   onReady: () => void;
   /** The browser took the WebGL context away, so the scene can no longer draw. */
   onFail: () => void;
@@ -182,6 +190,7 @@ export default function JourneyScene({
   skills,
   deepSkyTargets,
   onLoad,
+  onMapsLoaded,
   onReady,
   onFail,
 }: JourneySceneProps & JourneySceneEvents) {
@@ -198,7 +207,13 @@ export default function JourneyScene({
     timeline,
     frame,
     entryViewRef,
+    arrivalRef,
   } = useJourney();
+  const mapsLoadedRef = useRef(false);
+  const handleMapsLoaded = useCallback(() => {
+    mapsLoadedRef.current = true;
+    onMapsLoaded();
+  }, [onMapsLoaded]);
   const current = useCurrentWaypointId();
   const isNarrow = useIsMobile();
   const layout = useMemo(() => sharedLayout ?? sceneLayout(skyTime), [sharedLayout, skyTime]);
@@ -208,6 +223,8 @@ export default function JourneyScene({
     [layout, skills, isNarrow],
   );
   const heroLines = useMemo(() => buildHeroLines(heroHeadingParts), [heroHeadingParts]);
+  // Where the Hero title is on the sky, shared by the title and the constellation lines behind it.
+  const skyTextMaskRef = useRef<SkyTextMask>(createSkyTextMask());
   const aboutLines = useMemo<HeadingLine[]>(
     () => [{ runs: [{ text: aboutHeading, italic: false }] }],
     [aboutHeading],
@@ -353,6 +370,9 @@ export default function JourneyScene({
   const getLabelLayerOpacity = () => {
     const { inAnchoredStretch, scrollScreens } = frame.current;
     if (!inAnchoredStretch) return 1;
+    // The Home Sky labels come in with the Home Sky at the end of the Arrival.
+    const arrival = activeArrival(arrivalRef.current, timeline, frame.current);
+    if (arrival) return arrivalVisibility("homeSky", arrival.s);
     const entryView = sampleEntryView(entryViewRef.current, performance.now());
     if (entryView.flight && entryView.flight.kind !== "depart") {
       return 1 - 0.55 * Math.sin(Math.PI * entryView.flight.rawT);
@@ -386,9 +406,11 @@ export default function JourneyScene({
         gl={{ antialias: false, powerPreference: "high-performance" }}
         onCreated={({ gl }) => {
           gl.domElement.addEventListener("webglcontextlost", onFail);
+          // Without the maps, the placeholder globe stays.
+          loadEarthTextures(gl).then(handleMapsLoaded, handleMapsLoaded);
         }}
       >
-        <FirstFrameSignal onDrawn={onReady} />
+        <FirstFrameSignal onDrawn={onReady} mapsLoadedRef={mapsLoadedRef} />
         <FlightClock lastFlightMsRef={lastFlightMsRef} />
         <PerformanceMonitor
           onDecline={() => onFrameRate("decline")}
@@ -397,11 +419,12 @@ export default function JourneyScene({
         <color attach="background" args={[BACKGROUND_HEX]} />
         <CameraRig layout={layout} deepSkyTargets={deepSkyTargets} projectStars={projectStars} />
         <PlateProjector flat={flatPlates} />
-        <HomeSky layout={layout} particleShare={particleShare} />
+        <HomeSky layout={layout} particleShare={particleShare} textMaskRef={skyTextMaskRef} />
         <EarthFlightObjects layout={layout} particleShare={particleShare} />
         <AnchoredHeadings
           anchors={anchors}
           heroLines={heroLines}
+          skyTextMaskRef={skyTextMaskRef}
           aboutLines={aboutLines}
           skillsLines={skillsLines}
         />
@@ -469,12 +492,13 @@ function isCameraTravelling(frame: JourneyFrameState, entryView: EntryViewSample
   return frame.isFlightActive || entryView.flight !== null || Math.abs(frame.speedScreensPerSec) > 0.015;
 }
 
-/** Sets `lastFlightMsRef` to the time of each frame in which the camera travels. */
+/** Sets `lastFlightMsRef` to the time of each frame in which the camera travels, the Arrival included. */
 function FlightClock({ lastFlightMsRef }: { lastFlightMsRef: RefObject<number | null> }) {
-  const { frame, entryViewRef } = useJourney();
+  const { frame, entryViewRef, timeline, arrivalRef } = useJourney();
   useFrame(() => {
     const nowMs = performance.now();
-    if (isCameraTravelling(frame.current, sampleEntryView(entryViewRef.current, nowMs))) {
+    const arriving = activeArrival(arrivalRef.current, timeline, frame.current) !== null;
+    if (arriving || isCameraTravelling(frame.current, sampleEntryView(entryViewRef.current, nowMs))) {
       lastFlightMsRef.current = nowMs;
     }
   });
@@ -483,26 +507,41 @@ function FlightClock({ lastFlightMsRef }: { lastFlightMsRef: RefObject<number | 
 
 /**
  * Calls `onDrawn` once, at the start of the second frame. Then the first
- * frame, which also compiles the shaders, is on the screen.
+ * frame, which also compiles the shaders, is on the screen. While the Arrival
+ * is armed, it first waits for the Earth maps, because the descent shows them at once.
  */
-function FirstFrameSignal({ onDrawn }: { onDrawn: () => void }) {
+function FirstFrameSignal({
+  onDrawn,
+  mapsLoadedRef,
+}: {
+  onDrawn: () => void;
+  mapsLoadedRef: RefObject<boolean>;
+}) {
+  const { arrivalRef } = useJourney();
   const frames = useRef(0);
   useFrame(() => {
+    if (arrivalRef.current.status === "armed" && !mapsLoadedRef.current) return;
     frames.current += 1;
     if (frames.current === 2) onDrawn();
   });
   return null;
 }
 
-/** 3D extruded headings anchored in the Home Sky (Hero), Earth orbit (About), and Solar System (Skill Constellation). */
+/**
+ * The anchored headings: the Hero title written in stars on the Home Sky, and
+ * the 3D extruded headings in Earth orbit (About) and in the Solar System
+ * (Skill Constellation).
+ */
 function AnchoredHeadings({
   anchors,
   heroLines,
+  skyTextMaskRef,
   aboutLines,
   skillsLines,
 }: {
   anchors: ReturnType<typeof anchoredContentLayout>;
   heroLines: readonly HeadingLine[];
+  skyTextMaskRef: RefObject<SkyTextMask>;
   aboutLines: readonly HeadingLine[];
   skillsLines: readonly HeadingLine[];
 }) {
@@ -558,13 +597,14 @@ function AnchoredHeadings({
 
   return (
     <>
-      <Heading3D
+      <StarHeading
         lines={heroLines}
-        position={anchors.hero.headingPosition}
-        quaternion={anchors.hero.headingQuaternion}
-        size={0.72}
-        maxViewportWidthFraction={isNarrow ? 0.78 : 0.76}
+        direction={isNarrow ? anchors.hero.headingMobileDirection : anchors.hero.headingDesktopDirection}
+        quaternion={isNarrow ? anchors.hero.headingMobileQuaternion : anchors.hero.headingDesktopQuaternion}
+        size={isNarrow ? 0.85 : 1.1}
+        maxViewportWidthFraction={isNarrow ? 0.85 : 0.76}
         getOpacity={getHeroOpacity}
+        maskRef={skyTextMaskRef}
       />
       <Heading3D
         lines={aboutLines}
@@ -705,7 +745,7 @@ function CameraRig({
   deepSkyTargets: readonly DeepSkyTarget[];
   projectStars: readonly ProjectStar[];
 }) {
-  const { waypoints, progress, timeline, frame, entryViewRef, cameraPoseRef } = useJourney();
+  const { waypoints, progress, timeline, frame, entryViewRef, cameraPoseRef, arrivalRef } = useJourney();
   const path = useMemo(() => earthToSunPath(layout), [layout]);
   const stars = useMemo(() => projectStars.map(({ star }) => star), [projectStars]);
   const widePath = useMemo(() => starFlightPath(layout, stars, { narrow: false }), [layout, stars]);
@@ -731,13 +771,14 @@ function CameraRig({
     const dt = Math.min(delta, 0.05);
     const nowMs = performance.now();
     const entryView = sampleEntryView(entryViewRef.current, nowMs);
+    const arrival = activeArrival(arrivalRef.current, timeline, frame.current);
 
     const onAnchoredHold = inAnchoredStretch
       ? sampleTimeline(timeline, scrollScreens).span.kind === "hold"
       : scrollScreens <= skillsHoldEnd + 0.02;
     const isSettledEntry = entryView.section !== null && entryView.settledIndex !== null;
     const isMoving = isCameraTravelling(frame.current, entryView);
-    const targetDrift = (onAnchoredHold || isSettledEntry) && !isMoving ? 1 : 0;
+    const targetDrift = (onAnchoredHold || isSettledEntry) && !isMoving && !arrival ? 1 : 0;
     const driftRate = targetDrift > driftWeight.current ? 1.5 : 8;
     driftWeight.current += (targetDrift - driftWeight.current) * Math.min(dt * driftRate, 1);
     if (driftWeight.current < 1e-4 && targetDrift === 0) driftWeight.current = 0;
@@ -793,11 +834,13 @@ function CameraRig({
         basePose = regionalPose;
       } else {
         const rawPose = path.poseAt(timeline, scrollScreens);
-        basePose = applyAboutViewportFraming(
+        const framedPose = applyAboutViewportFraming(
           rawPose,
           aboutFramingWeight(sample),
           size.width < NARROW_SCREEN,
         );
+        // The Arrival descends onto the Hero Hold pose for this scroll position.
+        basePose = arrival ? arrivalPose(framedPose, arrival.s) : framedPose;
         useEarthNear = true;
       }
     } else if (waypoints.length > 0) {
