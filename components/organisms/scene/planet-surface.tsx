@@ -26,7 +26,22 @@ interface PlanetMap {
   north: SkyPosition;
   /** The color of the plain globe until the map arrives. */
   placeholder: Vec3;
+  /**
+   * How much brighter than the lit map to draw the planet. Above 1, its
+   * brightest parts pass the bloom threshold and get a soft glow, so a disc
+   * a few pixels wide still stands out in the view.
+   */
+  gain: number;
+  /** How much light the night side gets, from 0 to 1, so the map still shows there. */
+  fill: number;
 }
+
+/**
+ * The inner planets are only a few pixels wide in the Solar System view, and
+ * the view sees mostly their night side, so they get more fill light than
+ * Jupiter. Their gains differ because their maps differ in brightness.
+ */
+const INNER_PLANET_FILL = 0.65;
 
 /** The planets that show in the Solar System view, with their maps. The others stay bright dots. */
 export const PLANET_MAPS: Partial<Record<PlanetName, PlanetMap>> = {
@@ -34,26 +49,36 @@ export const PLANET_MAPS: Partial<Record<PlanetName, PlanetMap>> = {
     url: "/planets/mercury-1024.webp",
     north: { ra: 281.0103, dec: 61.4155 },
     placeholder: [0.45, 0.42, 0.38],
+    gain: 2,
+    fill: INNER_PLANET_FILL,
   },
   Venus: {
     url: "/planets/venus-1024.webp",
     north: { ra: 272.76, dec: 67.16 },
     placeholder: [0.75, 0.55, 0.3],
+    gain: 1.5,
+    fill: INNER_PLANET_FILL,
   },
   Earth: {
     url: "/earth/earth-day-2048.webp",
     north: { ra: 0, dec: 90 },
     placeholder: [0.12, 0.25, 0.5],
+    gain: 2.6,
+    fill: INNER_PLANET_FILL,
   },
   Mars: {
     url: "/planets/mars-1024.webp",
     north: { ra: 317.269202, dec: 54.432516 },
     placeholder: [0.6, 0.4, 0.25],
+    gain: 1.8,
+    fill: INNER_PLANET_FILL,
   },
   Jupiter: {
     url: "/planets/jupiter-2048.webp",
     north: { ra: 268.056595, dec: 64.495303 },
     placeholder: [0.62, 0.5, 0.38],
+    gain: 1,
+    fill: 0.3,
   },
 };
 
@@ -93,6 +118,8 @@ const fragmentShader = /* glsl */ `
   uniform float uOpacity;
   uniform float uTextureMix;
   uniform vec3 uPlaceholder;
+  uniform float uGain;
+  uniform float uFill;
   uniform sampler2D uMap;
   varying vec2 vUv;
   varying vec3 vNormal;
@@ -110,9 +137,9 @@ const fragmentShader = /* glsl */ `
       surface = mix(surface, texture2D(uMap, vUv).rgb, uTextureMix);
     }
     // A soft fill keeps the night side readable: the Solar System view looks
-    // toward the Sun, so the inner planets show mostly their night side.
-    // Kept below 1, so the bloom pass leaves the disc sharp.
-    vec3 color = surface * limb * (0.3 + 0.7 * light);
+    // toward the Sun, so the planets show mostly their night side.
+    // With a gain of 1 it stays below 1, so the bloom pass leaves the disc sharp.
+    vec3 color = surface * limb * (uFill + (1.0 - uFill) * light) * uGain;
     gl_FragColor = vec4(color, uOpacity);
     // Encodes to sRGB when drawing to the screen (no bloom). With bloom, the effect pass does it.
     #include <colorspace_fragment>
@@ -121,7 +148,7 @@ const fragmentShader = /* glsl */ `
 
 /** The material of a textured planet. */
 class PlanetMaterial extends ShaderMaterial {
-  constructor(sunDirection: Vec3, placeholder: Vec3) {
+  constructor(sunDirection: Vec3, { placeholder, gain, fill }: PlanetMap) {
     super({
       vertexShader,
       fragmentShader,
@@ -131,6 +158,8 @@ class PlanetMaterial extends ShaderMaterial {
         uOpacity: { value: 1 },
         uTextureMix: { value: 0 },
         uPlaceholder: { value: new Vector3(...placeholder) },
+        uGain: { value: gain },
+        uFill: { value: fill },
         uMap: { value: null },
       },
     });
@@ -202,7 +231,7 @@ export function PlanetSurface({
   return (
     <mesh position={position} quaternion={rotation}>
       <sphereGeometry args={[radius, 64, 48]} />
-      <planetMaterial ref={material} args={[sunDirection, planetMap.placeholder]} />
+      <planetMaterial ref={material} args={[sunDirection, planetMap]} />
     </mesh>
   );
 }
