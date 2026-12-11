@@ -123,12 +123,16 @@ export function SectionIntroHold({
         <ol
           aria-label={`${eyebrow} index`}
           aria-describedby={hintId}
-          className="divide-y divide-hairline/60 border-t border-hairline/70"
+          className={cn(
+            "border-t border-hairline/70",
+            // Phones: two columns without the sky names, so the card stays short.
+            isMobile ? "grid grid-cols-2 gap-x-3" : "divide-y divide-hairline/60",
+          )}
         >
           {items.map((item, index) => {
             const isHovered = hoveredIndex === index;
             return (
-              <li key={item.key}>
+              <li key={item.key} className={cn(isMobile && "border-b border-hairline/60")}>
                 <button
                   type="button"
                   onClick={() => onEnter(index)}
@@ -161,25 +165,29 @@ export function SectionIntroHold({
                     </span>
                     <span className="truncate text-xs leading-snug">{item.title}</span>
                   </span>
-                  <span
-                    className={cn(
-                      "ml-auto shrink-0 text-[10px] transition-colors",
-                      isHovered
-                        ? "text-accent"
-                        : "text-muted-foreground/80 group-hover:text-accent/90",
-                    )}
-                  >
-                    {item.meta}
-                  </span>
-                  <ChevronRight
-                    aria-hidden="true"
-                    className={cn(
-                      "-ml-1 size-3.5 shrink-0 transition-[color,translate] duration-300",
-                      isHovered
-                        ? "text-accent motion-safe:translate-x-0.5"
-                        : "text-muted-foreground group-hover:text-accent motion-safe:group-hover:translate-x-0.5",
-                    )}
-                  />
+                  {!isMobile && (
+                    <>
+                      <span
+                        className={cn(
+                          "ml-auto shrink-0 text-[10px] transition-colors",
+                          isHovered
+                            ? "text-accent"
+                            : "text-muted-foreground/80 group-hover:text-accent/90",
+                        )}
+                      >
+                        {item.meta}
+                      </span>
+                      <ChevronRight
+                        aria-hidden="true"
+                        className={cn(
+                          "-ml-1 size-3.5 shrink-0 transition-[color,translate] duration-300",
+                          isHovered
+                            ? "text-accent motion-safe:translate-x-0.5"
+                            : "text-muted-foreground group-hover:text-accent motion-safe:group-hover:translate-x-0.5",
+                        )}
+                      />
+                    </>
+                  )}
                 </button>
               </li>
             );
