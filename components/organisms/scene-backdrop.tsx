@@ -1,10 +1,14 @@
 "use client";
 
-import { Component, useEffect, useState, type ReactNode } from "react";
+import { Component, useCallback, useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import type { JourneySceneProps } from "@/components/organisms/journey-scene";
 import { useJourney } from "@/components/organisms/journey-provider";
+import {
+  SceneLoadingScreen,
+  type SceneLoadStage,
+} from "@/components/organisms/scene-loading-screen";
 import { cn } from "@/lib/utils";
 
 // The scene needs WebGL, so it renders only in the browser. Its code and the
@@ -18,13 +22,31 @@ const FALLBACK_IMAGE = "/scene-fallback.webp";
 
 /**
  * The 3D scene, fixed behind the whole page, with no dimming layer over it
- * (ADR 0003): every piece of content is anchored in the scene. The HTML Hero
- * shows at once. The scene loads after the first paint and fades in when it
- * is ready.
+ * (ADR 0003): every piece of content is anchored in the scene. A loading
+ * screen covers the page until the scene drew its first frame. The scene
+ * loads after the first paint and fades in when it is ready, as the loading
+ * screen fades out.
  */
 export function SceneBackdrop(props: JourneySceneProps) {
   const { sceneMode: mode, sceneReady, markSceneReady, reportSceneFailure } = useJourney();
   const [painted, setPainted] = useState(false);
+  const [sceneLoaded, setSceneLoaded] = useState(false);
+  const markSceneLoaded = useCallback(() => setSceneLoaded(true), []);
+  const [skipped, setSkipped] = useState(false);
+  const skip = useCallback(() => setSkipped(true), []);
+  // The loading screen shows only for the first load. When the visitor
+  // switches from accessible mode back to the live scene, it does not show again.
+  const [loadingDone, setLoadingDone] = useState(false);
+  const loading = mode === "pending" || (mode === "live" && !sceneReady);
+  if (!loadingDone && (!loading || skipped)) setLoadingDone(true);
+
+  const loadStage: SceneLoadStage = sceneReady
+    ? "ready"
+    : sceneLoaded
+      ? "drawing"
+      : mode === "live" && painted
+        ? "downloading"
+        : "preparing";
 
   // Wait until the browser has painted the page and is idle, so the scene
   // does not hold back the first paint.
@@ -38,21 +60,29 @@ export function SceneBackdrop(props: JourneySceneProps) {
   }, []);
 
   return (
-    <div className="fixed inset-0 z-0 pointer-events-none" aria-hidden="true">
-      {mode === "static" && <StaticScene />}
-      {mode === "live" && painted && (
-        <div
-          className={cn(
-            "absolute inset-0 transition-opacity duration-1000 ease-out",
-            sceneReady ? "opacity-100" : "opacity-0",
-          )}
-        >
-          <SceneErrorBoundary onError={reportSceneFailure}>
-            <JourneyScene {...props} onReady={markSceneReady} onFail={reportSceneFailure} />
-          </SceneErrorBoundary>
-        </div>
-      )}
-    </div>
+    <>
+      <div className="fixed inset-0 z-0 pointer-events-none" aria-hidden="true">
+        {mode === "static" && <StaticScene />}
+        {mode === "live" && painted && (
+          <div
+            className={cn(
+              "absolute inset-0 transition-opacity duration-1000 ease-out",
+              sceneReady ? "opacity-100" : "opacity-0",
+            )}
+          >
+            <SceneErrorBoundary onError={reportSceneFailure}>
+              <JourneyScene
+                {...props}
+                onLoad={markSceneLoaded}
+                onReady={markSceneReady}
+                onFail={reportSceneFailure}
+              />
+            </SceneErrorBoundary>
+          </div>
+        )}
+      </div>
+      <SceneLoadingScreen stage={loadStage} done={loadingDone} onSkip={skip} />
+    </>
   );
 }
 

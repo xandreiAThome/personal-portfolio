@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
 import { Bloom, EffectComposer } from "@react-three/postprocessing";
@@ -135,7 +135,9 @@ export interface JourneySceneProps {
 }
 
 interface JourneySceneEvents {
-  /** The scene has made its WebGL context and can draw. */
+  /** The code of the scene downloaded and the scene rendered for the first time. */
+  onLoad: () => void;
+  /** The scene drew its first frame, so it shows on the screen. */
   onReady: () => void;
   /** The browser took the WebGL context away, so the scene can no longer draw. */
   onFail: () => void;
@@ -169,9 +171,11 @@ export default function JourneyScene({
   projectStars,
   skills,
   deepSkyTargets,
+  onLoad,
   onReady,
   onFail,
 }: JourneySceneProps & JourneySceneEvents) {
+  useEffect(() => onLoad(), [onLoad]);
   const {
     skyTime,
     layout: sharedLayout,
@@ -361,9 +365,9 @@ export default function JourneyScene({
         gl={{ antialias: false, powerPreference: "high-performance" }}
         onCreated={({ gl }) => {
           gl.domElement.addEventListener("webglcontextlost", onFail);
-          onReady();
         }}
       >
+        <FirstFrameSignal onDrawn={onReady} />
         <PerformanceMonitor
           flipflops={3}
           onDecline={() => setQuality((q) => nextQuality(q, "decline"))}
@@ -435,6 +439,19 @@ export default function JourneyScene({
       <LabelLayer labels={labels} elements={labelElements} layerRef={labelLayerRef} />
     </div>
   );
+}
+
+/**
+ * Calls `onDrawn` once, at the start of the second frame. Then the first
+ * frame, which also compiles the shaders, is on the screen.
+ */
+function FirstFrameSignal({ onDrawn }: { onDrawn: () => void }) {
+  const frames = useRef(0);
+  useFrame(() => {
+    frames.current += 1;
+    if (frames.current === 2) onDrawn();
+  });
+  return null;
 }
 
 /** 3D extruded headings anchored in the Home Sky (Hero), Earth orbit (About), and Solar System (Skill Constellation). */
