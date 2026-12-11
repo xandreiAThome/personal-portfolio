@@ -1,28 +1,92 @@
 import { Navigation } from "@/components/organisms/navigation";
-import { HeroSection } from "@/components/organisms/hero-section";
-import { AboutSection } from "@/components/organisms/about-section";
-import { ProjectsGrid } from "@/components/organisms/projects-grid";
-import { ContactSection } from "@/components/organisms/contact-section";
-import { Footer } from "@/components/organisms/footer";
-import { loadProjects, loadSection } from "@/lib/content";
+import { HeroAboutStretch } from "@/components/organisms/hero-about-stretch";
+import { ProjectsStretch } from "@/components/organisms/projects-stretch";
+import { AstrophotosStretch } from "@/components/organisms/astrophotos-stretch";
+import { ContactStretch } from "@/components/organisms/contact-stretch";
+import { JourneyProvider } from "@/components/organisms/journey-provider";
+import { SceneBackdrop } from "@/components/organisms/scene-backdrop";
+import { WaypointRail } from "@/components/molecules/waypoint-rail";
+import { DistanceReadout } from "@/components/molecules/distance-readout";
+import { AccessibleModeToggle } from "@/components/molecules/accessible-mode-toggle";
+import { EntryBar } from "@/components/molecules/entry-bar";
+import { loadAstrophotos, loadProjects, loadSection } from "@/lib/content";
+import { deepSkyDistanceRange } from "@/lib/journey/readout-text";
+import { deepSkyReadout, lightYearRange } from "@/lib/sky/readout";
 
 export default async function Home() {
-  const [hero, about, projectsSection, contact, projects] = await Promise.all([
-    loadSection("hero"),
-    loadSection("about"),
-    loadSection("projects"),
-    loadSection("contact"),
-    loadProjects(),
-  ]);
+  const [hero, about, projectsSection, astrophotosSection, contact, projects, astrophotos] =
+    await Promise.all([
+      loadSection("hero"),
+      loadSection("about"),
+      loadSection("projects"),
+      loadSection("astrophotos"),
+      loadSection("contact"),
+      loadProjects(),
+      // Drafts only in `next dev`.
+      loadAstrophotos(),
+    ]);
+  // With no Astrophotos, the Section is left out. Its Holds, Waypoint, side-rail entry
+  // and readout go with it, because the Journey visits only the Sections on the page.
+  const showAstrophotos = astrophotos.length > 0;
+  // Each photo has one name for its titles: the 3D name, the side rail and the index.
+  const astrophotoNames = astrophotos.map(({ name }) => name);
+  // Next to a distance, the readouts name the body itself, such as "Sgr A*"
+  // for the photo "Galactic Core".
+  const astrophotoTargets = astrophotos.map(({ bodyName, target }) => ({
+    objectName: bodyName,
+    distance: target.distance?.lightYears,
+  }));
 
   return (
-    <main className="bg-background text-foreground">
-      <Navigation />
-      <HeroSection hero={hero} photo={about.photo} />
-      <AboutSection about={about} />
-      <ProjectsGrid section={projectsSection} projects={projects} />
-      <ContactSection contact={contact} />
-      <Footer />
-    </main>
+    <JourneyProvider
+      projectStars={projects.map(({ star }) => ({ name: star.name, distance: star.distance }))}
+      projectSlugs={projects.map(({ slug }) => slug)}
+      astrophotoTargets={astrophotoTargets}
+    >
+      <SceneBackdrop
+        heroHeadingParts={hero.headingParts}
+        aboutHeading={about.heading}
+        projectsHeading={projectsSection.heading}
+        astrophotosHeading={astrophotosSection.heading}
+        contactHeading={contact.heading}
+        projectStars={projects.map(({ slug, title, star }) => ({ slug, title, star }))}
+        skills={about.skills}
+        deepSkyTargets={astrophotos.map(({ slug, target }, index) => ({
+          slug,
+          label: target.label,
+          name: astrophotoNames[index],
+          ra: target.ra,
+          dec: target.dec,
+          distance: target.distance?.lightYears,
+        }))}
+      />
+      <main className="relative text-foreground pointer-events-none">
+        <Navigation showAstrophotos={showAstrophotos} />
+        <HeroAboutStretch hero={hero} about={about} />
+        <ProjectsStretch section={projectsSection} projects={projects} />
+        {showAstrophotos && (
+          <AstrophotosStretch section={astrophotosSection} astrophotos={astrophotos} />
+        )}
+        <ContactStretch
+          contact={contact}
+          astrophotoDistances={astrophotos.flatMap(({ distance }) => (distance ? [distance] : []))}
+        />
+      </main>
+      <AccessibleModeToggle />
+      <EntryBar />
+      <WaypointRail
+        projectTitles={projects.map(({ title }) => title)}
+        astrophotoNames={astrophotoNames}
+      />
+      <DistanceReadout
+        readouts={{
+          projects: lightYearRange(projects.map(({ star }) => star.distance)),
+          astrophotos: deepSkyDistanceRange(astrophotoTargets) ?? astrophotosSection.eyebrow,
+        }}
+        astrophotoReadouts={astrophotos.map(({ bodyName, target }) =>
+          deepSkyReadout({ label: bodyName, distance: target.distance }),
+        )}
+      />
+    </JourneyProvider>
   );
 }

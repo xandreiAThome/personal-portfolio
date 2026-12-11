@@ -1,0 +1,114 @@
+"use client";
+
+import type React from "react";
+import { useLayoutEffect, useRef } from "react";
+import { FrameCorners } from "@/components/atoms/frame";
+import { useJourney } from "@/components/organisms/journey-provider";
+import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
+import { entryId } from "@/lib/journey/step-scroll";
+import { Plate } from "@/components/organisms/scene/plate-stage";
+import { CaptionLeaderLine, usePhoneCaption } from "@/components/organisms/phone-caption";
+import type { ItemAnchors } from "@/lib/journey/anchors";
+import { entryPlateState, sampleEntryView } from "@/lib/journey/entry-view";
+import type { ItemWaypointId } from "@/lib/journey/timeline";
+
+interface EntryPlateProps {
+  /** The Waypoint of the item: a Project or an Astrophoto. */
+  waypoint: ItemWaypointId;
+  /** The item's index in `order`. */
+  index: number;
+  /** A key that is unique on the page, such as `project-<slug>`. */
+  id: string;
+  /** The item's heading, visually hidden: the 3D heading in the scene shows it. */
+  title: string;
+  /** The id of the hidden heading, so the item's controls can name themselves by it. */
+  titleId: string;
+  /** The item's 3D anchors, or `null` before the live scene is ready. */
+  anchors: ItemAnchors | null;
+  isMobile: boolean;
+  /** The classes of the Plate box on wide screens, such as its width. */
+  plateClassName: string;
+  /** The content of the Plate beside the star or object, on wide screens. */
+  plate: React.ReactNode;
+  /** The content of the bottom caption on phones (`< 768px`). */
+  caption: React.ReactNode;
+}
+
+/**
+ * One Project at its star or one Astrophoto at its object while its Entry is
+ * open: a framed Plate on wide screens, or the fixed bottom caption on
+ * phones (positioned cleanly above the entry bar), joined to the star or
+ * object by a leader line. Both fade and turn with Entry views.
+ * A keyboard visitor who tabs into the Plate enters that entry automatically.
+ */
+export function EntryPlate({
+  waypoint,
+  index,
+  id,
+  title,
+  titleId,
+  anchors,
+  isMobile,
+  plateClassName,
+  plate,
+  caption,
+}: EntryPlateProps) {
+  const { entryViewRef, sceneMode } = useJourney();
+  // Every entry stays in the reading and Tab order, also before the scene is ready:
+  // focus on one flies the camera to it.
+
+  const getState = () => {
+    if (sceneMode !== "live") return { opacity: 0, faceWeight: 0 };
+    return entryPlateState(sampleEntryView(entryViewRef.current, performance.now()), waypoint, index);
+  };
+  const latestState = useRef(getState);
+  useLayoutEffect(() => {
+    latestState.current = getState;
+  });
+
+  // Phones: the bottom caption fades with the entry Plate state, joined to the star or object.
+  const { captionRef, lineRef, dotRef } = usePhoneCaption({
+    id,
+    anchor: isMobile && anchors ? anchors.mobileLeaderAnchor : null,
+    getOpacity: () => latestState.current().opacity,
+  });
+
+  return (
+    <li>
+      <h3 id={titleId} className="sr-only">
+        {title}
+      </h3>
+      {!isMobile ? (
+        <Plate
+          id={`${id}-plate`}
+          projection={
+            anchors
+              ? {
+                  anchor: anchors.plateAnchor,
+                  restQuaternion: anchors.plateRestQuaternion,
+                  holdDistance: anchors.plateHoldDistance,
+                }
+              : null
+          }
+          backing="framed"
+          stop={entryId(waypoint, index)}
+          className={plateClassName}
+          getState={() => latestState.current()}
+        >
+          {plate}
+        </Plate>
+      ) : (
+        <div
+          ref={captionRef}
+          data-lenis-prevent
+          {...{ [JOURNEY_STOP_ATTRIBUTE]: entryId(waypoint, index) }}
+          className="pointer-events-none fixed inset-x-3 bottom-[60px] z-30 max-h-[36dvh] overflow-y-auto border border-hairline bg-background/75 px-3.5 py-3 opacity-0 backdrop-blur-[2px]"
+        >
+          <FrameCorners />
+          {caption}
+        </div>
+      )}
+      {isMobile && anchors && <CaptionLeaderLine lineRef={lineRef} dotRef={dotRef} />}
+    </li>
+  );
+}

@@ -1,4 +1,5 @@
 import { MetadataRoute } from "next";
+import { BACKGROUND_HEX } from "@/lib/theme";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -7,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Explore my projects and journey through the cosmos of web development.",
     start_url: "/",
     display: "standalone",
-    background_color: "#0a0518",
-    theme_color: "#8b5cf6",
+    background_color: BACKGROUND_HEX,
+    theme_color: BACKGROUND_HEX,
     icons: [
       {
         src: "/favicon.ico",

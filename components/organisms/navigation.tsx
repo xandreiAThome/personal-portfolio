@@ -1,11 +1,12 @@
 "use client";
 
-import { NavLink } from "@/components/molecules/nav-link";
-import { useState, useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { motion } from "motion/react";
-import { REVEAL_TRANSITION } from "@/lib/motion";
 import { IoIosMenu } from "react-icons/io";
-import { useLenis } from "lenis/react";
+import { NavLink } from "@/components/molecules/nav-link";
+import { useJourney } from "@/components/organisms/journey-provider";
+import { REVEAL_TRANSITION } from "@/lib/motion";
+import type { WaypointId } from "@/lib/journey/waypoints";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,90 +14,53 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-export function Navigation() {
-  const [activeSection, setActiveSection] = useState("#home");
-  const lenis = useLenis();
+interface NavigationProps {
+  /** False when the Astrophotos Section is hidden, because every Astrophoto is a draft. */
+  showAstrophotos: boolean;
+}
+
+export function Navigation({ showAstrophotos }: NavigationProps) {
+  const { waypoints, current, flyToSection } = useJourney();
+  const activeId = waypoints[current]?.sectionId ?? "home";
 
   const navItems = useMemo(
-    () => [
-      { href: "#home", label: "Home" },
-      { href: "#about", label: "About" },
-      { href: "#projects", label: "Projects" },
-      { href: "#contact", label: "Contact" },
+    (): { id: WaypointId; href: string; label: string }[] => [
+      { id: "home", href: "#home", label: "Home" },
+      { id: "about", href: "#about", label: "About" },
+      { id: "projects", href: "#projects", label: "Projects" },
+      ...(showAstrophotos
+        ? [{ id: "astrophotos" as const, href: "#astrophotos", label: "Astrophotos" }]
+        : []),
+      { id: "contact", href: "#contact", label: "Contact" },
     ],
-    [],
+    [showAstrophotos],
   );
 
-  const handleScroll = (
+  const handleNavigate = (
     e: React.MouseEvent<HTMLAnchorElement>,
-    href: string,
+    id: WaypointId,
   ) => {
     e.preventDefault();
-    const targetId = href.replace("#", "");
-    const elem = document.getElementById(targetId);
-    if (elem) {
-      if (lenis) {
-        lenis.scrollTo(elem, {
-          duration: 1.2,
-          easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // easeOutExpo
-        });
-      } else {
-        elem.scrollIntoView({
-          behavior: "smooth",
-        });
-      }
-      // Update hash in URL without jumping
-      window.history.pushState(null, "", href);
-      setActiveSection(href);
-    }
+    flyToSection(id);
   };
-
-  useEffect(() => {
-    // Create intersection observer to track which section is in view
-    const observerOptions = {
-      root: null,
-      rootMargin: "-50% 0px -50% 0px", // Trigger when section is in the middle of the viewport
-      threshold: 0,
-    };
-
-    const observerCallback = (entries: IntersectionObserverEntry[]) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          setActiveSection(`#${entry.target.id}`);
-        }
-      });
-    };
-
-    const observer = new IntersectionObserver(
-      observerCallback,
-      observerOptions,
-    );
-
-    // Observe all sections
-    navItems.forEach((item) => {
-      const section = document.querySelector(item.href);
-      if (section) {
-        observer.observe(section);
-      }
-    });
-
-    return () => {
-      observer.disconnect();
-    };
-  }, [navItems]);
 
   return (
     <motion.nav
-      initial={{ y: -30, opacity: 0 }}
+      initial={{ y: -20, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       transition={REVEAL_TRANSITION}
-      className="fixed top-0 left-0 right-0 z-50 border-b border-white/5 bg-background/60 backdrop-blur-2xl"
+      className="pointer-events-auto fixed top-0 left-0 right-0 z-50 bg-transparent [text-shadow:0_1px_14px_rgb(5_6_12/0.95)]"
       aria-label="Main Navigation"
     >
       <div className="max-w-7xl mx-auto px-6 py-5 flex items-center justify-between">
-        <div className="text-lg font-bold tracking-tighter text-foreground group cursor-pointer flex items-center gap-2">
-          <span className="text-primary" aria-hidden="true">✦</span>
-          <span>xandreiat.homes</span>
+        <div className="flex items-baseline gap-3 text-foreground">
+          <a
+            href="#home"
+            onClick={(e) => handleNavigate(e, "home")}
+            className="font-display text-2xl italic leading-none hover:text-accent transition-colors"
+          >
+            xandreiat.homes
+          </a>
         </div>
 
         {/* Nav Links */}
@@ -106,12 +70,9 @@ export function Navigation() {
               key={item.href}
               href={item.href}
               label={item.label}
-              active={activeSection === item.href}
+              active={activeId === item.id}
               onClick={(e) =>
-                handleScroll(
-                  e as React.MouseEvent<HTMLAnchorElement>,
-                  item.href,
-                )
+                handleNavigate(e as React.MouseEvent<HTMLAnchorElement>, item.id)
               }
             />
           ))}
@@ -119,27 +80,24 @@ export function Navigation() {
 
         <div className="sm:hidden block">
           <DropdownMenu>
-            <DropdownMenuTrigger 
-              className="p-2 rounded-lg bg-white/5 border border-white/10 text-foreground cursor-pointer"
+            <DropdownMenuTrigger
+              className="p-2 border border-hairline text-foreground cursor-pointer bg-background/40 backdrop-blur-[2px]"
               aria-label="Open main menu"
             >
               <IoIosMenu size={20} />
             </DropdownMenuTrigger>
-            <DropdownMenuContent className="bg-background/95 backdrop-blur-xl border-white/10 min-w-48">
+            <DropdownMenuContent className="bg-background border-hairline shadow-none min-w-48">
               {navItems.map((item) => (
                 <DropdownMenuItem
-                  className="w-full focus:bg-white/10"
+                  className="w-full focus:bg-secondary"
                   key={item.href}
                 >
                   <NavLink
                     href={item.href}
                     label={item.label}
-                    active={activeSection === item.href}
+                    active={activeId === item.id}
                     onClick={(e) =>
-                      handleScroll(
-                        e as React.MouseEvent<HTMLAnchorElement>,
-                        item.href,
-                      )
+                      handleNavigate(e as React.MouseEvent<HTMLAnchorElement>, item.id)
                     }
                   />
                 </DropdownMenuItem>

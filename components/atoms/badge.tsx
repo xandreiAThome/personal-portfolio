@@ -2,17 +2,19 @@ import { cn } from "@/lib/utils"
 
 interface BadgeProps {
   label: string
-  variant?: "primary" | "secondary" | "accent"
   className?: string
 }
 
-export function Badge({ label, variant = "secondary", className }: BadgeProps) {
-  const baseStyles = "px-3 py-1.5 rounded-md text-xs font-medium tracking-tight transition-colors"
-  const variants = {
-    primary: "bg-primary text-primary-foreground hover:bg-primary/90",
-    secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/90",
-    accent: "bg-accent text-accent-foreground hover:bg-accent/90",
-  }
-
-  return <span className={cn(baseStyles, variants[variant], className)}>{label}</span>
+/** A short status label in a hairline box, such as "Private". */
+export function Badge({ label, className }: BadgeProps) {
+  return (
+    <span
+      className={cn(
+        "data-label inline-block border border-hairline bg-background/80 px-2 py-0.5 text-muted-foreground",
+        className,
+      )}
+    >
+      {label}
+    </span>
+  )
 }

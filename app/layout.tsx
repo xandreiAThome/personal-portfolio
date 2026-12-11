@@ -1,12 +1,22 @@
 import type React from "react";
 import type { Metadata } from "next";
-import { Inter, Fira_Code } from "next/font/google";
+import { Inter, Instrument_Serif, JetBrains_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { LenisProvider } from "@/components/atoms/lenis-provider";
+import { cn } from "@/lib/utils";
 import "./globals.css";
 
-const _inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
-const _firaCode = Fira_Code({ subsets: ["latin"], variable: "--font-mono" });
+// Body text.
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+// Headings.
+const instrumentSerif = Instrument_Serif({
+  subsets: ["latin"],
+  weight: "400",
+  style: ["normal", "italic"],
+  variable: "--font-instrument-serif",
+});
+// Data labels: coordinates, distances, magnitudes, exposure times.
+const jetBrainsMono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains-mono" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(
@@ -84,10 +94,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body
-        className={`${_inter.variable} ${_firaCode.variable} font-sans antialiased overflow-x-hidden w-full`}
-      >
+    <html
+      lang="en"
+      className={cn(inter.variable, instrumentSerif.variable, jetBrainsMono.variable)}
+    >
+      <body className="font-sans antialiased overflow-x-hidden w-full">
         <LenisProvider>{children}</LenisProvider>
         <Analytics />
       </body>

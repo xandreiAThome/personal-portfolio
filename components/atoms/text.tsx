@@ -7,11 +7,9 @@ interface TextProps {
 }
 
 export function Paragraph({ children, className }: TextProps) {
-  return <p className={cn("text-base leading-7 text-foreground/90 tracking-tight", className)}>{children}</p>
+  return <p className={cn("text-base leading-7 text-foreground", className)}>{children}</p>
 }
 
 export function Subtitle({ children, className }: TextProps) {
-  return (
-    <p className={cn("text-lg leading-relaxed text-foreground/70 font-light tracking-wide", className)}>{children}</p>
-  )
+  return <p className={cn("text-lg leading-relaxed text-muted-foreground", className)}>{children}</p>
 }
