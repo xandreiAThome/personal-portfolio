@@ -1,12 +1,12 @@
 import type React from "react";
 import type { Metadata } from "next";
-import { Inter, Instrument_Serif, JetBrains_Mono } from "next/font/google";
+import { Inter, Instrument_Serif } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { LenisProvider } from "@/components/atoms/lenis-provider";
 import { cn } from "@/lib/utils";
 import "./globals.css";
 
-// Body text.
+// Body text and labels.
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 // Headings.
 const instrumentSerif = Instrument_Serif({
@@ -15,8 +15,6 @@ const instrumentSerif = Instrument_Serif({
   style: ["normal", "italic"],
   variable: "--font-instrument-serif",
 });
-// Data labels: coordinates, distances, magnitudes, exposure times.
-const jetBrainsMono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains-mono" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(
@@ -27,7 +25,7 @@ export const metadata: Metadata = {
     template: "%s | Ellexandrei Esponilla",
   },
   description:
-    "Explore my projects and journey through the cosmos of web development. Software Quality Assurance Intern at Diwa Learning Systems and Computer Science student at De La Salle University.",
+    "Projects and astrophotos by Ellexandrei Esponilla, a computer science student at De La Salle University and a software quality assurance intern at Diwa Learning Systems.",
   keywords: [
     "Ellexandrei Esponilla",
     "Esponilla",
@@ -64,7 +62,7 @@ export const metadata: Metadata = {
     url: process.env.NEXT_PUBLIC_APP_URL || "https://xandreiat.homes",
     title: "Ellexandrei Esponilla | Cosmic Portfolio",
     description:
-      "Explore my projects and journey through the cosmos of web development. Software Quality Assurance Intern at Diwa Learning Systems and Computer Science student at De La Salle University.",
+      "Projects and astrophotos by Ellexandrei Esponilla, a computer science student at De La Salle University and a software quality assurance intern at Diwa Learning Systems.",
     siteName: "Ellexandrei Esponilla Portfolio",
     images: [
       {
@@ -79,7 +77,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Ellexandrei Esponilla | Cosmic Portfolio",
     description:
-      "Explore my projects and journey through the cosmos of web development. Software Quality Assurance Intern at Diwa Learning Systems and Computer Science student at De La Salle University.",
+      "Projects and astrophotos by Ellexandrei Esponilla, a computer science student at De La Salle University and a software quality assurance intern at Diwa Learning Systems.",
     creator: "@xandreiAThome",
     images: ["/opengraph-image"],
   },
@@ -96,7 +94,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={cn(inter.variable, instrumentSerif.variable, jetBrainsMono.variable)}
+      className={cn(inter.variable, instrumentSerif.variable)}
     >
       <body className="font-sans antialiased overflow-x-hidden w-full">
         <LenisProvider>{children}</LenisProvider>

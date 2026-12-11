@@ -483,11 +483,11 @@ describe("the site's content directory", () => {
     const projects = await loadProjects();
 
     expect(sections.map((s) => s.heading)).toEqual([
-      "Welcome to my *Digital* *Cosmos*",
-      "About Me",
-      "Featured Projects",
+      'print("Hello, universe")',
+      "About me",
+      "Projects",
       "Astrophotos",
-      "Let's Connect",
+      "Contact",
     ]);
     expect(projects.map((p) => p.title)).toEqual([
       "BetterAllen.org",

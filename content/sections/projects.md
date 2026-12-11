@@ -1,7 +1,7 @@
 ---
-heading: Featured Projects
-eyebrow: Showcase
+heading: Projects
+eyebrow: Nearby stars
 exploreLabel: Start with the first project
 ---
 
-A curated selection of work spanning *design*, **development**, and innovation in the digital cosmos.
+Apps and tools that I built. Each project sits at a real star near the Sun.

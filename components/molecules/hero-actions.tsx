@@ -48,7 +48,7 @@ export function HeroActions({
         onClick={onExploreProjects}
         className={cn(BUTTON_BASE, INK_BUTTON, buttonClassName)}
       >
-        Explore Projects
+        See my projects
       </a>
       {resumeUrl && (
         <button
@@ -63,7 +63,7 @@ export function HeroActions({
           )}
         >
           <FrameCorners />
-          View Resume
+          View my resume
         </button>
       )}
     </div>

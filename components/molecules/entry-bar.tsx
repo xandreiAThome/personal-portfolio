@@ -72,7 +72,7 @@ export function EntryBar() {
 
             <span
               aria-live="polite"
-              className="min-w-[4.5ch] text-center font-mono text-[11px] tabular-nums text-accent"
+              className="min-w-[4.5ch] text-center text-[11px] tabular-nums text-accent"
             >
               {counter}
             </span>

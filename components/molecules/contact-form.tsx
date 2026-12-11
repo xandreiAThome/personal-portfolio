@@ -219,7 +219,7 @@ export function ContactForm({ compact = false, messageRows = 5, className }: Con
             compact ? "py-2.5" : "py-3.5",
           )}
         >
-          {status === "sending" ? "Dispatching..." : "Send Message"}
+          {status === "sending" ? "Sending..." : "Send message"}
         </button>
 
         {feedback && (

@@ -25,7 +25,7 @@ export interface IntroIndexItem {
 
 interface SectionIntroHoldProps {
   waypoint: ItemWaypointId;
-  /** Eyebrow label, such as "Showcase" or "Deep sky". */
+  /** Eyebrow label, such as "Nearby stars" or "Deep sky". */
   eyebrow: string;
   /** Count label shown beside the eyebrow, such as "07 Projects". */
   countLabel: string;
@@ -153,7 +153,7 @@ export function SectionIntroHold({
                   <span className="flex min-w-0 items-baseline gap-2.5">
                     <span
                       className={cn(
-                        "font-mono text-[10px] tabular-nums transition-colors",
+                        "text-[10px] tabular-nums transition-colors",
                         isHovered ? "text-accent" : "text-muted-foreground group-hover:text-accent",
                       )}
                     >
@@ -163,7 +163,7 @@ export function SectionIntroHold({
                   </span>
                   <span
                     className={cn(
-                      "ml-auto shrink-0 font-mono text-[10px] transition-colors",
+                      "ml-auto shrink-0 text-[10px] transition-colors",
                       isHovered
                         ? "text-accent"
                         : "text-muted-foreground/80 group-hover:text-accent/90",

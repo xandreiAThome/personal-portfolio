@@ -524,7 +524,7 @@ function HeroScrollCue({
       )}
       style={{ opacity: 0 }}
     >
-      <span className="data-label text-[10px] tracking-[0.22em]">Scroll</span>
+      <span className="data-label text-[10px]">Scroll</span>
       <span
         aria-hidden="true"
         className={cn(

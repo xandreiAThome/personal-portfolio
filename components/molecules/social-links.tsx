@@ -105,8 +105,9 @@ export function SocialLinks({ links, variant = "list", className }: SocialLinksP
           row ? "mt-1.5 text-[10px]" : "mt-3 leading-loose",
         )}
       >
-        LOC: MANILA, PH {row ? "· " : <br />}
-        TIME: {clockSeconds !== null ? formatManilaTime(clockSeconds) : "--:--:--"} PHT
+        {clockSeconds !== null
+          ? `${formatManilaTime(clockSeconds)} in Manila, Philippines`
+          : "Manila, Philippines"}
       </p>
     </div>
   );
