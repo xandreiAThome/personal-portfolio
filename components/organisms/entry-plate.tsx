@@ -105,7 +105,7 @@ export function EntryPlate({
           ref={captionRef}
           data-lenis-prevent
           {...{ [JOURNEY_STOP_ATTRIBUTE]: entryId(waypoint, index) }}
-          className="pointer-events-none fixed inset-x-3 bottom-[60px] z-30 max-h-[36dvh] overflow-y-auto border border-hairline bg-background/75 px-3.5 py-3 opacity-0 backdrop-blur-[2px]"
+          className="pointer-events-none fixed inset-x-3 bottom-[86px] z-30 max-h-[36dvh] overflow-y-auto border border-hairline bg-background/75 px-3.5 py-3 opacity-0 backdrop-blur-[2px]"
         >
           <FrameCorners />
           {caption}
