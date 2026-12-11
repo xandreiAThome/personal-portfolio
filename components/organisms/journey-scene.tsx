@@ -329,7 +329,7 @@ export default function JourneyScene({
   ]);
   const labelElements = useLabelElements();
 
-  const [quality, setQuality] = useState<Quality>(
+  const [startQuality] = useState<Quality>(
     () =>
       pinnedQuality(new URLSearchParams(window.location.search).get("quality")) ??
       startingQuality({
@@ -337,12 +337,17 @@ export default function JourneyScene({
         touchScreen: window.matchMedia("(pointer: coarse)").matches,
       }),
   );
-  const { particleShare, bloom, maxPixelRatio, flatPlates } = qualitySettings(quality);
+  // The full quality state changes with every verdict (its run of good verdicts),
+  // so it lives in a ref. Only a new level re-renders the scene.
+  const qualityRef = useRef(startQuality);
+  const [qualityLevel, setQualityLevel] = useState(startQuality.level);
+  const { particleShare, bloom, maxPixelRatio, flatPlates } = qualitySettings({ level: qualityLevel });
   // The last time a Flight moved the camera. A frame rate verdict that measured a Flight does not count.
   const lastFlightMsRef = useRef<number | null>(null);
   const onFrameRate = useCallback((event: FrameRateEvent) => {
     if (!trustsFrameRateVerdict(lastFlightMsRef.current, performance.now())) return;
-    setQuality((q) => nextQuality(q, event));
+    qualityRef.current = nextQuality(qualityRef.current, event);
+    setQualityLevel(qualityRef.current.level);
   }, []);
 
   const getLabelLayerOpacity = () => {
@@ -374,7 +379,7 @@ export default function JourneyScene({
 
   return (
     // `data-quality`: the quality step the scene draws at, for testing.
-    <div className="absolute inset-0" data-quality={quality.level}>
+    <div className="absolute inset-0" data-quality={qualityLevel}>
       <Canvas
         camera={{ fov: CAMERA_FOV_DEG, near: 0.5, far: 60_000, position: [0, 0, 0] }}
         dpr={[1, maxPixelRatio]}
