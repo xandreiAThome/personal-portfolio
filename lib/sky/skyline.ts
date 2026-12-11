@@ -61,6 +61,7 @@ const CLUSTERS: readonly SkylineCluster[] = [
 const BASE_HEIGHT_DEG = 0.9;
 const BASE_DENSITY = 0.5;
 const SHORE_TAPER_DEG = 6;
+const GLOW_EDGE_TAPER_DEG = 10;
 
 function normalizeAzimuth(azimuthDeg: number): number {
   return ((azimuthDeg % 360) + 360) % 360;
@@ -109,6 +110,23 @@ export function skylineProfile(azimuthDeg: number): SkylineProfile {
     density: clamp(density, 0, 1),
     maxHeightDeg: clamp(heightDeg, 0, SKYLINE_MAX_HEIGHT_DEG),
   };
+}
+
+/**
+ * Relative strength (`0..1`) of warm rooftop light-pollution glow at
+ * `azimuthDeg`. Strictly zero over Manila Bay and smoothly tapered approaching
+ * the bay shoreline.
+ */
+export function skylineGlowStrength(azimuthDeg: number): number {
+  const az = normalizeAzimuth(azimuthDeg);
+  const profile = skylineProfile(az);
+  if (profile.density <= 0) return 0;
+  const distToBay = Math.min(
+    angularDistanceDeg(az, MANILA_BAY_RANGE.start),
+    angularDistanceDeg(az, MANILA_BAY_RANGE.end),
+  );
+  const edgeTaper = clamp(distToBay / GLOW_EDGE_TAPER_DEG, 0, 1);
+  return (0.45 + 0.55 * profile.density) * edgeTaper;
 }
 
 /** Deterministic 32-bit PRNG (Mulberry32) yielding values in `[0, 1)`. */

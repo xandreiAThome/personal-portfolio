@@ -7,12 +7,13 @@ import { EARTH_SURFACE_POS } from "@/lib/journey/earth-to-sun";
 import visibleStars from "@/data/sky/stars.json";
 import constellationLines from "@/data/sky/constellation-lines.json";
 import { horizonDirection } from "@/lib/sky/coordinates";
-import { buildHomeSkyLabels, homeSkyMarkers } from "@/lib/sky/home-sky-labels";
+import { homeSkyMarkers } from "@/lib/sky/home-sky-labels";
 import { SCALE, type SceneLayout } from "@/lib/sky/layout";
 import {
   DEFAULT_SKYLINE_SEED,
   generateSkyline,
   MANILA_BAY_RANGE,
+  skylineGlowStrength,
   skylineProfile,
   skylineWindows,
   type SkylineBuilding,
@@ -20,7 +21,6 @@ import {
 import { starBrightness, starColor, starPixelSize } from "@/lib/sky/star-color";
 import { length, scale, type Vec3 } from "@/lib/sky/vector";
 import { FadeGroup } from "./fade";
-import type { SceneLabel } from "./labels";
 import { StarPoints, starPointData } from "./star-points";
 import { applySkyTextMask, SKY_TEXT_MASK_GLSL, skyTextMaskUniforms, type SkyTextMask } from "./star-heading";
 
@@ -162,9 +162,7 @@ function ConstellationLines({ layout, textMaskRef }: { layout: SceneLayout; text
  * The labels of the Home Sky: the Sun, the Moon and the naked-eye planets
  * above the 0° horizon, plus the cardinal points. The camera is at Earth there.
  */
-export function homeSkyLabels(layout: SceneLayout): SceneLabel[] {
-  return buildHomeSkyLabels(layout);
-}
+export { buildHomeSkyLabels as homeSkyLabels } from "@/lib/sky/home-sky-labels";
 
 /** The Sun, the Moon and the planets the eye can see, at their true places on the sky. */
 function SolarSystemMarkers({ layout }: { layout: SceneLayout }) {
@@ -246,8 +244,8 @@ interface AzimuthSpan {
 
 /**
  * Resolves overlapping buildings into a single non-overlapping roofline around
- * `[0°, 360°]`, and merges it with the opaque ground below `0°` into one
- * continuous mesh so fades during the Arrival and Flights show no seams.
+ * `[0°, 360°]`, and merges it with the opaque lower hemisphere below `0°` into
+ * one continuous mesh so fades during the Arrival and Flights show no seams.
  */
 function buildSkylineGeometry(buildings: readonly SkylineBuilding[], radius: number): BufferGeometry {
   const spans: AzimuthSpan[] = [];
@@ -291,7 +289,7 @@ function buildSkylineGeometry(buildings: readonly SkylineBuilding[], radius: num
   };
   const pt = (alt: number, az: number): Vec3 => scale(horizonDirection(alt, az), radius);
   const nadir: Vec3 = [0, -radius, 0];
-  const groundRings = [0, -15, -45];
+  const lowerHemisphereRings = [0, -15, -45];
 
   for (let i = 0; i < uniqueCuts.length - 1; i++) {
     const az0 = uniqueCuts[i];
@@ -310,12 +308,12 @@ function buildSkylineGeometry(buildings: readonly SkylineBuilding[], radius: num
       pushQuad(pt(0, az0), pt(0, az1), pt(roofDeg, az1), pt(roofDeg, az0));
     }
 
-    for (let r = 0; r < groundRings.length - 1; r++) {
-      const top = groundRings[r];
-      const bot = groundRings[r + 1];
+    for (let r = 0; r < lowerHemisphereRings.length - 1; r++) {
+      const top = lowerHemisphereRings[r];
+      const bot = lowerHemisphereRings[r + 1];
       pushQuad(pt(bot, az0), pt(bot, az1), pt(top, az1), pt(top, az0));
     }
-    const lowest = groundRings[groundRings.length - 1];
+    const lowest = lowerHemisphereRings[lowerHemisphereRings.length - 1];
     pushTri(nadir, pt(lowest, az1), pt(lowest, az0));
   }
 
@@ -362,16 +360,6 @@ function buildSkylineGlowGeometry(radius: number): BufferGeometry {
   const urbans: number[] = [];
   const roofAlts: number[] = [];
 
-  const urbanStrength = (az: number) => {
-    const profile = skylineProfile(az);
-    if (profile.density <= 0) return 0;
-    // Smooth ramp near Manila Bay edges so the warm glow tapers cleanly before open water.
-    const distStart = Math.abs(az - MANILA_BAY_RANGE.start);
-    const distEnd = Math.abs(az - MANILA_BAY_RANGE.end);
-    const edgeTaper = Math.min(1, Math.min(distStart, distEnd) / 10);
-    return (0.45 + 0.55 * profile.density) * edgeTaper;
-  };
-
   const pushVertex = (alt: number, az: number, urban: number, roofAlt: number) => {
     const p = scale(horizonDirection(alt, az), radius);
     positions.push(p[0], p[1], p[2]);
@@ -383,8 +371,8 @@ function buildSkylineGlowGeometry(radius: number): BufferGeometry {
   for (let i = 0; i < azSegments; i++) {
     const az0 = (i / azSegments) * 360;
     const az1 = ((i + 1) / azSegments) * 360;
-    const u0 = urbanStrength(az0);
-    const u1 = urbanStrength(az1);
+    const u0 = skylineGlowStrength(az0);
+    const u1 = skylineGlowStrength(az1);
     const r0 = skylineProfile(az0).maxHeightDeg;
     const r1 = skylineProfile(az1).maxHeightDeg;
 
@@ -412,8 +400,8 @@ function buildSkylineGlowGeometry(radius: number): BufferGeometry {
 
 /**
  * The Manila Skyline: a faint warm rooftop glow behind the buildings, the
- * opaque dark city silhouette and ground below the horizon, and sparse warm
- * lit windows scaled by `particleShare`.
+ * opaque dark city silhouette and lower hemisphere below the horizon, and
+ * sparse warm lit windows scaled by `particleShare`.
  */
 function Skyline({ particleShare }: { particleShare: number }) {
   const buildings = useMemo(() => generateSkyline(DEFAULT_SKYLINE_SEED), []);

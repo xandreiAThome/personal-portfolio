@@ -1,11 +1,12 @@
 import { LABEL_PRIORITY } from "@/lib/journey/label-overlap";
 import { horizonAngles, horizonDirection } from "./coordinates";
 import { SCALE, type SceneLayout } from "./layout";
+import type { PlanetName } from "./planets";
 import { scale, type Vec3 } from "./vector";
 
 const R = SCALE.skyRadius;
 
-const PLANET_COLORS: Partial<Record<string, Vec3>> = {
+const PLANET_COLORS: Partial<Record<PlanetName, Vec3>> = {
   Mercury: [1.2, 1.1, 1],
   Venus: [2.4, 2.3, 2],
   Mars: [2, 1, 0.6],
