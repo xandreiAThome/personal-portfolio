@@ -175,6 +175,14 @@ describe("arrivalVisibility", () => {
     expect(arrivalVisibility("horizonHaze", 0.6)).toBeGreaterThan(arrivalVisibility("horizonHaze", 0.4));
   });
 
+  it("fades the Skyline in during the last part of the Arrival, matching homeSky", () => {
+    expect(arrivalVisibility("skyline", 0)).toBe(0);
+    expect(arrivalVisibility("skyline", 0.7)).toBe(0);
+    expect(arrivalVisibility("skyline", 0.82)).toBeCloseTo(0.5, 5);
+    expect(arrivalVisibility("skyline", 0.94)).toBe(1);
+    expect(arrivalVisibility("skyline", 1)).toBe(1);
+  });
+
   it("hides the parts of the later Waypoints", () => {
     for (const part of ["moon", "manilaMarker", "solarSystem", "milkyWay"] as const) {
       expect(arrivalVisibility(part, 0.5)).toBe(0);

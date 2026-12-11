@@ -173,6 +173,7 @@ export function arrivalVisibility(part: ScenePart, s: number): number {
     case "horizonHaze":
       return piecewiseStops(s, [[0.2, 0], [0.9, 1]]);
     case "homeSky":
+    case "skyline":
       return piecewiseStops(s, [[0.7, 0], [0.94, 1]]);
     default:
       return 0;

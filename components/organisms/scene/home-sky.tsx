@@ -2,13 +2,21 @@
 
 import { type RefObject, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { AdditiveBlending, BackSide, type Group, ShaderMaterial, Vector3 } from "three";
+import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, type Group, ShaderMaterial, Vector3 } from "three";
 import { EARTH_SURFACE_POS } from "@/lib/journey/earth-to-sun";
 import visibleStars from "@/data/sky/stars.json";
 import constellationLines from "@/data/sky/constellation-lines.json";
-import { LABEL_PRIORITY } from "@/lib/journey/label-overlap";
 import { horizonDirection } from "@/lib/sky/coordinates";
+import { buildHomeSkyLabels, homeSkyMarkers } from "@/lib/sky/home-sky-labels";
 import { SCALE, type SceneLayout } from "@/lib/sky/layout";
+import {
+  DEFAULT_SKYLINE_SEED,
+  generateSkyline,
+  MANILA_BAY_RANGE,
+  skylineProfile,
+  skylineWindows,
+  type SkylineBuilding,
+} from "@/lib/sky/skyline";
 import { starBrightness, starColor, starPixelSize } from "@/lib/sky/star-color";
 import { length, scale, type Vec3 } from "@/lib/sky/vector";
 import { FadeGroup } from "./fade";
@@ -53,7 +61,9 @@ export function HomeSky({
       <FadeGroup part="homeSky">
         <ConstellationLines layout={layout} textMaskRef={textMaskRef} />
         <SolarSystemMarkers layout={layout} />
-        <Horizon />
+      </FadeGroup>
+      <FadeGroup part="skyline">
+        <Skyline particleShare={particleShare} />
       </FadeGroup>
     </group>
   );
@@ -148,53 +158,12 @@ function ConstellationLines({ layout, textMaskRef }: { layout: SceneLayout; text
   );
 }
 
-const PLANET_COLORS: Partial<Record<string, Vec3>> = {
-  Mercury: [1.2, 1.1, 1],
-  Venus: [2.4, 2.3, 2],
-  Mars: [2, 1, 0.6],
-  Jupiter: [2.2, 2, 1.7],
-  Saturn: [1.8, 1.6, 1.1],
-};
-
-/** The Sun, the Moon and the planets the eye can see. */
-function skyMarkers(layout: SceneLayout) {
-  return [
-    { name: "Sun", direction: layout.sun.skyDirection, color: [6, 4.5, 2.2] as Vec3, size: 26 },
-    { name: "Moon", direction: layout.moonSkyDirection, color: [2.2, 2.2, 2.3] as Vec3, size: 18 },
-    ...layout.planets.flatMap(({ name, skyDirection }) => {
-      const color = PLANET_COLORS[name];
-      return color ? [{ name, direction: skyDirection, color, size: 7 }] : [];
-    }),
-  ];
-}
-
-const CARDINALS = [
-  { label: "N", azimuth: 0 },
-  { label: "E", azimuth: 90 },
-  { label: "S", azimuth: 180 },
-  { label: "W", azimuth: 270 },
-];
-
 /**
- * The labels of the Home Sky: the Sun, the Moon, the planets and the
- * cardinal points. The camera is at Earth there.
+ * The labels of the Home Sky: the Sun, the Moon and the naked-eye planets
+ * above the 0° horizon, plus the cardinal points. The camera is at Earth there.
  */
 export function homeSkyLabels(layout: SceneLayout): SceneLabel[] {
-  return [
-    ...skyMarkers(layout).map(({ name, direction }) => ({
-      id: `sky-${name}`,
-      position: scale(direction, R * 0.98),
-      text: name,
-      offset: 16,
-      priority: LABEL_PRIORITY.planet,
-    })),
-    ...CARDINALS.map(({ label, azimuth }) => ({
-      id: `cardinal-${label}`,
-      position: scale(horizonDirection(1.5, azimuth), R * 0.9),
-      text: label,
-      priority: LABEL_PRIORITY.cardinal,
-    })),
-  ];
+  return buildHomeSkyLabels(layout);
 }
 
 /** The Sun, the Moon and the planets the eye can see, at their true places on the sky. */
@@ -202,7 +171,7 @@ function SolarSystemMarkers({ layout }: { layout: SceneLayout }) {
   const points = useMemo(
     () =>
       starPointData(
-        skyMarkers(layout).map(({ direction, color, size }) => ({
+        homeSkyMarkers(layout).map(({ direction, color, size }) => ({
           position: scale(direction, R * 0.98),
           color,
           size,
@@ -256,7 +225,7 @@ function HorizonHaze() {
 
   return (
     <mesh
-      renderOrder={3}
+      renderOrder={2}
       frustumCulled={false}
       material={material}
       onBeforeRender={(_renderer, _scene, _camera, _geometry, drawn) => {
@@ -269,27 +238,237 @@ function HorizonHaze() {
   );
 }
 
-/** The ground hides most of what is below the horizon. */
-function Horizon() {
-  const ring = useMemo(() => {
-    const points: number[] = [];
-    for (let i = 0; i < 256; i++) points.push(...scale(horizonDirection(0, (i / 256) * 360), R * 0.9));
-    return new Float32Array(points);
-  }, []);
+interface AzimuthSpan {
+  start: number;
+  end: number;
+  heightDeg: number;
+}
+
+/**
+ * Resolves overlapping buildings into a single non-overlapping roofline around
+ * `[0°, 360°]`, and merges it with the opaque ground below `0°` into one
+ * continuous mesh so fades during the Arrival and Flights show no seams.
+ */
+function buildSkylineGeometry(buildings: readonly SkylineBuilding[], radius: number): BufferGeometry {
+  const spans: AzimuthSpan[] = [];
+  const cuts: number[] = [];
+
+  for (let az = 0; az <= 360; az += 5) cuts.push(az);
+  cuts.push(MANILA_BAY_RANGE.start, MANILA_BAY_RANGE.end);
+
+  for (const b of buildings) {
+    const left = b.azimuthDeg - b.widthDeg / 2;
+    const right = b.azimuthDeg + b.widthDeg / 2;
+    if (left < 0) {
+      spans.push({ start: left + 360, end: 360, heightDeg: b.heightDeg });
+      spans.push({ start: 0, end: right, heightDeg: b.heightDeg });
+      cuts.push(left + 360, right);
+    } else if (right > 360) {
+      spans.push({ start: left, end: 360, heightDeg: b.heightDeg });
+      spans.push({ start: 0, end: right - 360, heightDeg: b.heightDeg });
+      cuts.push(left, right - 360);
+    } else {
+      spans.push({ start: left, end: right, heightDeg: b.heightDeg });
+      cuts.push(left, right);
+    }
+  }
+
+  cuts.sort((a, b) => a - b);
+  const uniqueCuts: number[] = [];
+  for (const c of cuts) {
+    if (uniqueCuts.length === 0 || c - uniqueCuts[uniqueCuts.length - 1] > 1e-4) {
+      uniqueCuts.push(c);
+    }
+  }
+
+  const positions: number[] = [];
+  const pushTri = (a: Vec3, b: Vec3, c: Vec3) => {
+    positions.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+  };
+  const pushQuad = (bl: Vec3, br: Vec3, tr: Vec3, tl: Vec3) => {
+    pushTri(bl, br, tr);
+    pushTri(bl, tr, tl);
+  };
+  const pt = (alt: number, az: number): Vec3 => scale(horizonDirection(alt, az), radius);
+  const nadir: Vec3 = [0, -radius, 0];
+  const groundRings = [0, -15, -45];
+
+  for (let i = 0; i < uniqueCuts.length - 1; i++) {
+    const az0 = uniqueCuts[i];
+    const az1 = uniqueCuts[i + 1];
+    if (az1 - az0 <= 1e-4) continue;
+    const mid = (az0 + az1) * 0.5;
+
+    let roofDeg = 0;
+    for (const s of spans) {
+      if (mid >= s.start && mid <= s.end && s.heightDeg > roofDeg) {
+        roofDeg = s.heightDeg;
+      }
+    }
+
+    if (roofDeg > 0) {
+      pushQuad(pt(0, az0), pt(0, az1), pt(roofDeg, az1), pt(roofDeg, az0));
+    }
+
+    for (let r = 0; r < groundRings.length - 1; r++) {
+      const top = groundRings[r];
+      const bot = groundRings[r + 1];
+      pushQuad(pt(bot, az0), pt(bot, az1), pt(top, az1), pt(top, az0));
+    }
+    const lowest = groundRings[groundRings.length - 1];
+    pushTri(nadir, pt(lowest, az1), pt(lowest, az0));
+  }
+
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
+  return geometry;
+}
+
+const skylineGlowVertexShader = /* glsl */ `
+  attribute float aAlt;
+  attribute float aUrban;
+  attribute float aRoofAlt;
+  varying float vAlt;
+  varying float vUrban;
+  varying float vRoofAlt;
+  void main() {
+    vAlt = aAlt;
+    vUrban = aUrban;
+    vRoofAlt = aRoofAlt;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const skylineGlowFragmentShader = /* glsl */ `
+  uniform float uOpacity;
+  varying float vAlt;
+  varying float vUrban;
+  varying float vRoofAlt;
+  void main() {
+    float aboveRoof = max(vAlt - vRoofAlt * 0.65, 0.0);
+    // Warm light pollution hugs the rooftops, staying well below the taller blue horizon haze.
+    float vertical = exp(-aboveRoof / 1.45) * smoothstep(8.5, 2.5, vAlt);
+    float alpha = vertical * vUrban * uOpacity;
+    gl_FragColor = vec4(1.0, 0.56, 0.24, alpha);
+  }
+`;
+
+/** Builds the cylindrical horizon band for warm city light-pollution glow above land rooftops. */
+function buildSkylineGlowGeometry(radius: number): BufferGeometry {
+  const azSegments = 180;
+  const altBands = [0, 0.5, 1.2, 2.2, 3.5, 5.2, 7.0, 9.0];
+  const positions: number[] = [];
+  const alts: number[] = [];
+  const urbans: number[] = [];
+  const roofAlts: number[] = [];
+
+  const urbanStrength = (az: number) => {
+    const profile = skylineProfile(az);
+    if (profile.density <= 0) return 0;
+    // Smooth ramp near Manila Bay edges so the warm glow tapers cleanly before open water.
+    const distStart = Math.abs(az - MANILA_BAY_RANGE.start);
+    const distEnd = Math.abs(az - MANILA_BAY_RANGE.end);
+    const edgeTaper = Math.min(1, Math.min(distStart, distEnd) / 10);
+    return (0.45 + 0.55 * profile.density) * edgeTaper;
+  };
+
+  const pushVertex = (alt: number, az: number, urban: number, roofAlt: number) => {
+    const p = scale(horizonDirection(alt, az), radius);
+    positions.push(p[0], p[1], p[2]);
+    alts.push(alt);
+    urbans.push(urban);
+    roofAlts.push(roofAlt);
+  };
+
+  for (let i = 0; i < azSegments; i++) {
+    const az0 = (i / azSegments) * 360;
+    const az1 = ((i + 1) / azSegments) * 360;
+    const u0 = urbanStrength(az0);
+    const u1 = urbanStrength(az1);
+    const r0 = skylineProfile(az0).maxHeightDeg;
+    const r1 = skylineProfile(az1).maxHeightDeg;
+
+    for (let j = 0; j < altBands.length - 1; j++) {
+      const a0 = altBands[j];
+      const a1 = altBands[j + 1];
+      // Inward-facing CCW triangles.
+      pushVertex(a0, az0, u0, r0);
+      pushVertex(a0, az1, u1, r1);
+      pushVertex(a1, az1, u1, r1);
+
+      pushVertex(a0, az0, u0, r0);
+      pushVertex(a1, az1, u1, r1);
+      pushVertex(a1, az0, u0, r0);
+    }
+  }
+
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
+  geometry.setAttribute("aAlt", new BufferAttribute(new Float32Array(alts), 1));
+  geometry.setAttribute("aUrban", new BufferAttribute(new Float32Array(urbans), 1));
+  geometry.setAttribute("aRoofAlt", new BufferAttribute(new Float32Array(roofAlts), 1));
+  return geometry;
+}
+
+/**
+ * The Manila Skyline: a faint warm rooftop glow behind the buildings, the
+ * opaque dark city silhouette and ground below the horizon, and sparse warm
+ * lit windows scaled by `particleShare`.
+ */
+function Skyline({ particleShare }: { particleShare: number }) {
+  const buildings = useMemo(() => generateSkyline(DEFAULT_SKYLINE_SEED), []);
+  const silhouetteGeometry = useMemo(() => buildSkylineGeometry(buildings, R * 0.9), [buildings]);
+  const glowGeometry = useMemo(() => buildSkylineGlowGeometry(R * 0.885), []);
+  useEffect(() => () => silhouetteGeometry.dispose(), [silhouetteGeometry]);
+  useEffect(() => () => glowGeometry.dispose(), [glowGeometry]);
+
+  const glowMaterial = useMemo(
+    () =>
+      new ShaderMaterial({
+        vertexShader: skylineGlowVertexShader,
+        fragmentShader: skylineGlowFragmentShader,
+        uniforms: { uOpacity: { value: 0.2 } },
+        // `FadeGroup` scales this opacity. It reaches the shader in `onBeforeRender`.
+        opacity: 0.2,
+        transparent: true,
+        depthWrite: false,
+        blending: AdditiveBlending,
+      }),
+    [],
+  );
+  useEffect(() => () => glowMaterial.dispose(), [glowMaterial]);
+
+  const windowPoints = useMemo(() => {
+    const windows = skylineWindows(buildings, particleShare, DEFAULT_SKYLINE_SEED);
+    return starPointData(
+      windows.map(({ azimuthDeg, altitudeDeg, brightness }) => {
+        // Warm amber matching the Earth globe city lights: vec3(1.0, 0.66, 0.34).
+        const intensity = 0.42 + 0.56 * brightness;
+        return {
+          position: scale(horizonDirection(altitudeDeg, azimuthDeg), R * 0.89),
+          color: [1.0 * intensity, 0.66 * intensity, 0.34 * intensity] as Vec3,
+          size: 1.7 + 1.1 * brightness,
+        };
+      }),
+    );
+  }, [buildings, particleShare]);
 
   return (
     <>
-      <mesh renderOrder={2}>
-        {/* The lower half of a sphere. */}
-        <sphereGeometry args={[R * 0.9, 64, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2]} />
-        <meshBasicMaterial color="#03050a" side={BackSide} transparent opacity={0.88} depthWrite={false} />
+      <mesh
+        renderOrder={2}
+        frustumCulled={false}
+        geometry={glowGeometry}
+        material={glowMaterial}
+        onBeforeRender={(_renderer, _scene, _camera, _geometry, drawn) => {
+          const glow = drawn as ShaderMaterial;
+          glow.uniforms.uOpacity.value = glow.opacity;
+        }}
+      />
+      <mesh renderOrder={3} frustumCulled={false} geometry={silhouetteGeometry}>
+        <meshBasicMaterial color="#03050a" transparent opacity={1} depthWrite={false} />
       </mesh>
-      <lineLoop renderOrder={3}>
-        <bufferGeometry>
-          <bufferAttribute attach="attributes-position" args={[ring, 3]} />
-        </bufferGeometry>
-        <lineBasicMaterial color={[0.55, 0.65, 1]} transparent opacity={0.5} depthWrite={false} />
-      </lineLoop>
+      <StarPoints points={windowPoints} renderOrder={3.5} />
     </>
   );
 }

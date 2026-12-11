@@ -238,6 +238,20 @@ describe("earthToSunPath", () => {
     expect(earthToSunVisibility("nearbyStars", timeline, skillsMid)).toBeCloseTo(0.15, 5);
   });
 
+  it("keeps the Skyline fully visible in the Hero Hold and fades it out early in the Flight to About", () => {
+    const homeHold = timeline.holdOf("home")!;
+    const aboutHold = timeline.holdOf("about")!;
+    const flightStart = homeHold.end;
+    const flightSpan = aboutHold.start - homeHold.end;
+
+    expect(earthToSunVisibility("skyline", timeline, homeHold.start)).toBe(1);
+    expect(earthToSunVisibility("skyline", timeline, (homeHold.start + homeHold.end) / 2)).toBe(1);
+    expect(earthToSunVisibility("skyline", timeline, flightStart + flightSpan * 0.1)).toBeCloseTo(0.6, 5);
+    expect(earthToSunVisibility("skyline", timeline, flightStart + flightSpan * 0.24)).toBeCloseTo(0, 5);
+    expect(earthToSunVisibility("skyline", timeline, flightStart + flightSpan * 0.3)).toBe(0);
+    expect(earthToSunVisibility("skyline", timeline, aboutHold.start + 0.5)).toBe(0);
+  });
+
   it("rotates smoothly across internal keypoints of both Flights without stalls or velocity jolts", () => {
     const checkFlight = (
       poseFn: (t: number) => { position: Vec3; target: Vec3; up: Vec3 },
