@@ -498,13 +498,13 @@ function FlightCaptionOverlay() {
       aria-live="polite"
       aria-hidden="true"
       className={cn(
-        "pointer-events-none fixed left-6 z-30 opacity-0 md:left-8 [text-shadow:0_2px_18px_rgb(5_6_12/0.95),0_0_8px_rgb(5_6_12/0.95)]",
+        "pointer-events-none fixed left-6 right-6 z-30 opacity-0 md:left-8 md:right-auto [text-shadow:0_2px_18px_rgb(5_6_12/0.95),0_0_8px_rgb(5_6_12/0.95)]",
         inspectedEntry ? "bottom-20 md:bottom-[76px]" : "bottom-16 md:bottom-8",
       )}
     >
-      <p className="data-label flex items-center gap-2.5 text-foreground">
+      <p className="data-label flex flex-wrap items-center gap-x-2.5 gap-y-1 text-foreground">
         <span className="inline-block h-px w-5 bg-accent" aria-hidden="true" />
-        <span ref={titleRef} />
+        <span ref={titleRef} className="whitespace-nowrap" />
         <span ref={dotRef} className="text-muted-foreground" aria-hidden="true">·</span>
         <span ref={detailRef} className="text-accent" />
       </p>

@@ -146,16 +146,12 @@ export function holdScrollPx(hold: HoldSpan, viewportHeight: number): number {
 }
 
 /**
- * Where the anchored stretch ends, in screen heights: the end of the
- * Astrophotos Intro Hold. Without Astrophotos, the Flight from the nearby
- * stars straight to the Milky Way is anchored too, so the stretch ends where
- * Contact begins. Past it, Contact scrolls freely.
+ * Where the anchored stretch ends, in screen heights: the end of the Contact
+ * Hold, the last span of the timeline. The timeline owns the camera for the
+ * whole Journey, from the Hero Hold to Contact at the Milky Way.
  */
 export function anchoredStretchEnd(timeline: JourneyTimeline): number {
-  const astrophotosHold = timeline.holdOf("astrophotos");
-  if (astrophotosHold) return astrophotosHold.end;
-  const toContact = timeline.flightBetween("projects", "contact");
-  return toContact?.end ?? timeline.holdById("hold-skills")?.end ?? 7.0;
+  return timeline.holdOf("contact")?.end ?? timeline.totalScreens;
 }
 
 export interface TimelineSample {

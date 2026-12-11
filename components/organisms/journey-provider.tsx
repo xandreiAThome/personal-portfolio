@@ -96,12 +96,9 @@ export interface JourneyFrameState {
   scrollScreens: number;
   /** Signed smoothed scroll speed in screen heights per second. */
   speedScreensPerSec: number;
-  /** Opacity of the 40% dark dim layer (`0` through the anchored stretch, `1` for Contact). */
-  dimWeight: number;
   /**
-   * True while the timeline owns the camera, in live mode: from the Hero Hold
-   * to the end of the Astrophotos Intro Hold, or, without Astrophotos, to where
-   * Contact begins.
+   * True while the timeline owns the camera: in live mode, once the page is
+   * measured, for the whole Journey from the Hero Hold to the Contact Hold.
    */
   inAnchoredStretch: boolean;
   /** True while a controlled vertical step-scroll Flight is actively animating. */
@@ -147,7 +144,7 @@ interface Journey {
   entryCounts: { projects: number; astrophotos: number };
   /** The live distances, the Project stars and the Astrophoto objects that the readout and the Flight captions count between. */
   distances: FlightDistanceOptions;
-  /** Where the anchored stretch hands off to free scrolling, in screen heights. See `anchoredStretchEnd`. */
+  /** Where the anchored stretch ends, in screen heights: the end of the Contact Hold. See `anchoredStretchEnd`. */
   anchoredEnd: number;
   /** Scrolls to the Hold of a Waypoint by index, so the camera flies there. */
   flyTo: (index: number) => void;
@@ -269,7 +266,6 @@ export function JourneyProvider({
   const frame = useRef<JourneyFrameState>({
     scrollScreens: 0,
     speedScreensPerSec: 0,
-    dimWeight: 0,
     inAnchoredStretch: false,
     isFlightActive: false,
   });
@@ -371,10 +367,7 @@ export function JourneyProvider({
       const liveAnchored = mode === "live";
 
       frame.current.scrollScreens = scrollScreens;
-      frame.current.inAnchoredStretch = liveAnchored && scrollScreens < anchoredEnd;
-      frame.current.dimWeight = liveAnchored
-        ? Math.min(Math.max((scrollScreens - anchoredEnd) / 0.75, 0), 1)
-        : 1;
+      frame.current.inAnchoredStretch = liveAnchored;
 
       if (liveAnchored) {
         stepStateRef.current = syncStopFromScroll(
@@ -391,8 +384,8 @@ export function JourneyProvider({
       progress.current = journeyProgress(scrollPx, holdRanges.current);
 
       let nextIdx = currentWaypoint(progress.current);
-      if (liveAnchored && scrollScreens <= anchoredEnd + 0.005) {
-        const sample = sampleTimeline(timeline, Math.min(scrollScreens, anchoredEnd - 1e-6));
+      if (liveAnchored) {
+        const sample = sampleTimeline(timeline, Math.min(scrollScreens, anchoredEnd));
         const wpId: WaypointId =
           sample.span.kind === "hold"
             ? sample.span.waypoint
@@ -688,7 +681,7 @@ export function JourneyProvider({
         return;
       }
 
-      // The free-scroll Contact Section: interrupt any active flight and fly directly.
+      // Before the page is measured there are no controlled stops: fly to the Section directly.
       const stops = controlledStopsRef.current;
       stepStateRef.current = createStepScrollState(Math.max(stops.length - 1, 0));
       const idx = waypointsRef.current.findIndex((w) => w.sectionId === target);
@@ -802,13 +795,15 @@ export function JourneyProvider({
               end: Math.min(astrophotosHold.end * viewportHeight, maxScroll),
             };
           }
+          if (waypoint.sectionId === "contact") {
+            return {
+              start: Math.min(contactHold.start * viewportHeight, maxScroll),
+              end: Math.min(contactHold.end * viewportHeight, maxScroll),
+            };
+          }
           const rect = element.getBoundingClientRect();
           const top = rect.top + window.scrollY;
-          const contactFromTimeline =
-            waypoint.sectionId === "contact" && anchoredEnd >= contactHold.start
-              ? anchoredEnd * viewportHeight
-              : null;
-          const start = Math.min(contactFromTimeline ?? top, maxScroll);
+          const start = Math.min(top, maxScroll);
           const end = Math.min(Math.max(start, top + rect.height - viewportHeight), maxScroll);
           return { start, end };
         });

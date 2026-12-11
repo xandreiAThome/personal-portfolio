@@ -2,6 +2,7 @@ import type { Matrix4 } from "three";
 import { Quaternion } from "three";
 import { dot, sub, type Vec3 } from "@/lib/sky/vector";
 import {
+  flightAt,
   isAboutHold,
   isAboutToSkillsFlight,
   isHoldAt,
@@ -120,6 +121,26 @@ export function aboutPlateState(sample: TimelineSample): PlateMotionState {
     return {
       opacity: 1 - ramp(sample.t, 0.02, 0.16),
       faceWeight: 1 - ramp(sample.t, 0, 0.12),
+    };
+  }
+  return { opacity: 0, faceWeight: 0 };
+}
+
+/**
+ * Live opacity and face-camera weight for the Contact Plates (the contact
+ * form, the social links and the credits caption) at the Milky Way: they
+ * arrive at the end of the Flight out of the galaxy and face the visitor
+ * throughout the Contact Hold, the last span of the Journey.
+ */
+export function contactPlateState(sample: TimelineSample): PlateMotionState {
+  if (isHoldAt(sample, "contact")) {
+    return { opacity: 1, faceWeight: 1 };
+  }
+  const flight = flightAt(sample);
+  if (flight?.kind === "astrophotos-to-contact" || flight?.kind === "projects-to-contact") {
+    return {
+      opacity: ramp(flight.t, 0.82, 0.97),
+      faceWeight: ramp(flight.t, 0.86, 1.0),
     };
   }
   return { opacity: 0, faceWeight: 0 };

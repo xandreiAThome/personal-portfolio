@@ -2,6 +2,7 @@ import type { CameraPose } from "./progress";
 import { holdFrame, holdPose, orientedHoldFrame, type HoldFrame } from "./hold-frame";
 import {
   interpolateKeys,
+  orthogonalUp,
   prepareKeys,
   type PoseKey,
   type PreparedKeys,
@@ -11,7 +12,7 @@ import { blendCameraPoses, type InspectSample } from "./entry-inspect";
 import { flightAt, isHoldAt, piecewiseStops, type TimelineSample } from "./timeline";
 import { deepSkyPosition, type SceneLayout } from "@/lib/sky/layout";
 import type { SkyPosition } from "@/lib/sky/coordinates";
-import { add, length, normalize, scale, sub, turnToward, type Vec3 } from "@/lib/sky/vector";
+import { add, cross, length, normalize, scale, sub, turnToward, type Vec3 } from "@/lib/sky/vector";
 
 /** An Astrophoto's object: a sky position and its distance from Earth in light-years, if known. */
 export type DeepSkyObjectPosition = SkyPosition & { distance?: number };
@@ -47,6 +48,49 @@ const ASTROPHOTOS_INTRO_DEPTH = 2900;
 /** How far the camera drifts toward the object during a Hold, per unit of depth. */
 const HOLD_DRIFT = { forward: 0.04, right: 0 } as const;
 const INTRO_DRIFT = { forward: 0.015, right: 0.008 } as const;
+const GALAXY_DRIFT = { forward: 0.02, right: 0.006 } as const;
+
+/**
+ * How the camera sees the whole Milky Way at the Contact Hold: from above the
+ * disk at `elevationDeg`, `depth` scene units from the Sun, with the Sun ("you
+ * are here") at `sun` on the screen, as tangent offsets per unit of depth.
+ * The galactic center is to the right of the Sun. On a wide screen the Sun
+ * sits left of the middle, beside the contact Plates, and the galaxy fills
+ * the right. On a phone the whole galaxy fits the width, above the bottom
+ * caption.
+ */
+const GALAXY_VIEW = {
+  wide: { elevationDeg: 60, depth: 20_000, sun: { right: -0.16, up: 0.12 } },
+  narrow: { elevationDeg: 62, depth: 40_000, sun: { right: -0.12, up: 0.27 } },
+} as const;
+
+/**
+ * The camera frame at the Contact Hold: the whole Milky Way seen from outside,
+ * looking down on its true galactic plane, with the Sun (at the scene origin)
+ * placed beside the contact Plates and the galactic center level to its right.
+ */
+export function galaxyHoldFrame(layout: SceneLayout, narrow: boolean): HoldFrame {
+  const view = narrow ? GALAXY_VIEW.narrow : GALAXY_VIEW.wide;
+  const { towardCenter, north } = layout.galaxy;
+  const elevation = (view.elevationDeg * Math.PI) / 180;
+  // Looking down on the disk from the side where the galactic center shows to the right.
+  const side = cross(towardCenter, north);
+  const toward = normalize(
+    add(scale(north, -Math.sin(elevation)), scale(side, -Math.cos(elevation))),
+  );
+  const roughUp = orthogonalUp(toward, north);
+  const roughRight = normalize(cross(toward, roughUp));
+  const forward = normalize(
+    sub(sub(toward, scale(roughRight, view.sun.right)), scale(roughUp, view.sun.up)),
+  );
+  // Screen up is square to the line from the Sun to the galactic center, so that line stays level.
+  const up = normalize(cross(towardCenter, forward));
+  const right = normalize(cross(forward, up));
+  const object: Vec3 = [0, 0, 0];
+  const toObject = add(add(forward, scale(right, view.sun.right)), scale(up, view.sun.up));
+  const position = sub(object, scale(toObject, view.depth));
+  return { object, position, forward, right, up, depth: view.depth };
+}
 
 /**
  * Computes the average sky direction of `targets` so the Astrophotos Intro
@@ -100,6 +144,10 @@ function holdPoseOf(frame: HoldFrame, t: number): CameraPose {
 
 function introPoseOf(frame: HoldFrame, t: number): CameraPose {
   return holdPose(frame, t, INTRO_DRIFT);
+}
+
+function galaxyPoseOf(frame: HoldFrame, t: number): CameraPose {
+  return holdPose(frame, t, GALAXY_DRIFT);
 }
 
 function poseKey(t: number, pose: CameraPose): PoseKey {
@@ -171,8 +219,10 @@ function longFlightKeys(departure: CameraPose, arrival: CameraPose): PreparedKey
 export interface DeepSkyFlightPath {
   /**
    * The vertical camera pose for a sample on the Flight from Projects to
-   * Astrophotos Intro, at the Astrophotos Intro Hold, or (without Astrophotos)
-   * on the Flight from Projects straight to the Milky Way. `null` elsewhere.
+   * Astrophotos Intro, at the Astrophotos Intro Hold, on the Flight out of the
+   * galaxy to the Milky Way (from the Astrophotos Intro, or without
+   * Astrophotos from the Projects Intro), and at the Contact Hold. `null`
+   * elsewhere.
    */
   poseAt: (sample: TimelineSample) => CameraPose | null;
   /**
@@ -182,15 +232,16 @@ export interface DeepSkyFlightPath {
   inspectPose: (inspect: InspectSample) => CameraPose | null;
   /** The camera pose at Astrophoto `index` (`t` in `[0, 1]`). */
   entryPose: (index: number, t?: number) => CameraPose | null;
-  /** The pose where the anchored stretch ends and Contact takes over. */
+  /** The pose where the Flight out of the galaxy to the Milky Way starts. */
   exitPose: CameraPose;
 }
 
 /**
  * The camera path beyond the nearby stars:
  * - Vertical Journey: long Flight from Projects Intro out to the Astrophotos
- *   Intro overview (and its Hold), or straight to the Milky Way when there are
- *   no Astrophotos.
+ *   Intro overview (and its Hold), then out of the galaxy to the whole Milky
+ *   Way and the Contact Hold. Without Astrophotos, the Flight goes from the
+ *   Projects Intro straight to the Milky Way.
  * - Cross-axis opt-in inspection: smooth flights from the overview out to each
  *   deep-sky object in its true direction, great-circle flights between objects,
  *   and back to the overview.
@@ -204,14 +255,14 @@ export function deepSkyFlightPath(
   const intro = astrophotosIntroFrame(layout, targets, narrow);
   const introArrival = introPoseOf(intro, 0);
   const frames = targets.map((target) => deepSkyHoldFrame(layout, target, narrow));
-  const contact = layout.poses.contact;
+  const galaxy = galaxyHoldFrame(layout, narrow);
 
   const toIntro = targets.length ? longFlightKeys(departure, introArrival) : null;
-  const toGalaxy = longFlightKeys(departure, contact);
-
-  const exitPose = targets.length ? introPoseOf(intro, 1) : contact;
+  const exitPose = targets.length ? introPoseOf(intro, 1) : departure;
+  const toGalaxy = longFlightKeys(exitPose, galaxyPoseOf(galaxy, 0));
 
   const poseAt = (sample: TimelineSample): CameraPose | null => {
+    if (isHoldAt(sample, "contact")) return galaxyPoseOf(galaxy, sample.t);
     if (targets.length && isHoldAt(sample, "astrophotos")) {
       return introPoseOf(intro, sample.t);
     }
@@ -219,6 +270,8 @@ export function deepSkyFlightPath(
     switch (flight?.kind) {
       case "projects-to-astrophotos":
         return toIntro ? interpolateKeys(toIntro, flight.t) : null;
+      case "astrophotos-to-contact":
+        return targets.length ? interpolateKeys(toGalaxy, flight.t) : null;
       case "projects-to-contact":
         return targets.length ? null : interpolateKeys(toGalaxy, flight.t);
       default:
@@ -270,6 +323,11 @@ export const ASTROPHOTOS_VISIBILITY: Partial<Record<ScenePart, number>> = {
   milkyWay: 0.1,
 };
 
+/** How visible each part of the scene is at the Contact Hold: only the whole Milky Way. */
+export const CONTACT_VISIBILITY: Partial<Record<ScenePart, number>> = {
+  milkyWay: 1,
+};
+
 /**
  * How visible each part of the scene is beyond the nearby stars, from 0 to
  * 1, or `null` before the Projects Intro Hold ends.
@@ -307,8 +365,23 @@ export function deepSkyFlightVisibility(part: ScenePart, sample: TimelineSample)
         return 0;
     }
   }
+  if (flight?.kind === "astrophotos-to-contact") {
+    switch (part) {
+      case "stars":
+        return piecewiseStops(t, [[0, 0.8], [0.7, 0]]);
+      case "deepSky":
+        return piecewiseStops(t, [[0.05, 1], [0.4, 0]]);
+      case "milkyWay":
+        return piecewiseStops(t, [[0.25, 0.1], [0.9, 1]]);
+      default:
+        return 0;
+    }
+  }
   if (isHoldAt(sample, "astrophotos")) {
     return ASTROPHOTOS_VISIBILITY[part] ?? 0;
+  }
+  if (isHoldAt(sample, "contact")) {
+    return CONTACT_VISIBILITY[part] ?? 0;
   }
   return null;
 }

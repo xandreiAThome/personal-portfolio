@@ -1,4 +1,5 @@
 import distances from "@/data/sky/deep-sky-distances.json";
+import { cn } from "@/lib/utils";
 
 /** The data sources of the sky. See data/sky/README.md for their licenses. */
 const SKY_CREDITS = [
@@ -27,21 +28,26 @@ const DISTANCE_CREDITS = [
   ).values(),
 ];
 
-export function Footer() {
+/**
+ * The data credits and the copyright, set as a small mono caption, like the
+ * caption under a plate in a star atlas.
+ */
+export function CreditsCaption({ className }: { className?: string }) {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="border-t border-hairline bg-background/60 py-10 px-6">
-      <div className="max-w-6xl mx-auto flex flex-col items-center gap-3 text-center text-muted-foreground">
-        <div className="data-label">© {currentYear} xandrei@home Cosmic Portfolio</div>
-        <p className="text-xs leading-relaxed">
-          Sky data: <CreditLinks credits={SKY_CREDITS} />. The Milky Way is procedural.
-        </p>
-        <p className="text-xs leading-relaxed">
-          Deep-sky distances: <CreditLinks credits={DISTANCE_CREDITS} />.
-        </p>
-      </div>
-    </footer>
+    <div className={cn("font-mono text-[10px] leading-relaxed text-muted-foreground", className)}>
+      <p className="data-label mb-1.5 text-[10px] text-foreground/80">
+        The Milky Way, seen from outside · procedural, no image texture
+      </p>
+      <p>
+        Sky data: <CreditLinks credits={SKY_CREDITS} />.
+      </p>
+      <p>
+        Deep-sky distances: <CreditLinks credits={DISTANCE_CREDITS} />.
+      </p>
+      <p className="data-label mt-1.5 text-[10px]">© {currentYear} xandrei@home Cosmic Portfolio</p>
+    </div>
   );
 }
 
@@ -53,7 +59,7 @@ function CreditLinks({ credits }: { credits: readonly { label: string; href: str
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        className="underline decoration-hairline underline-offset-2 hover:text-accent"
+        className="underline decoration-hairline underline-offset-2 hover:text-accent focus-visible:text-accent focus-visible:outline-none"
       >
         {label}
       </a>

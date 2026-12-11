@@ -22,7 +22,7 @@ import {
 describe("step-scroll stops and flight durations", () => {
   const timeline = buildTimeline({ projectCount: 7, astrophotoCount: 3 });
 
-  it("orders only section-level vertical stops: Hero, About, Skill Constellation, Projects Intro, Astrophotos Intro", () => {
+  it("orders only section-level vertical stops: Hero, About, Skill Constellation, Projects Intro, Astrophotos Intro, Contact", () => {
     const stops = buildControlledStops({
       timeline,
       viewportHeight: 900,
@@ -35,10 +35,11 @@ describe("step-scroll stops and flight durations", () => {
       { id: "skills", targetPx: 5400 }, // 6.0 * 900
       { id: "projects", targetPx: 8550 }, // 9.5 * 900
       { id: "astrophotos", targetPx: 11700 }, // 13.0 * 900
+      { id: "contact", targetPx: 14850 }, // 16.5 * 900
     ]);
   });
 
-  it("stops where Contact begins when there are no Astrophotos, so the Flight to the Milky Way is a step too", () => {
+  it("flies straight from the Projects Intro to Contact when there are no Astrophotos", () => {
     const stops = buildControlledStops({
       timeline: buildTimeline({ projectCount: 2, astrophotoCount: 0 }),
       viewportHeight: 900,
@@ -84,6 +85,8 @@ describe("step-scroll stops and flight durations", () => {
     expect(flightDurationSec("projects", "astrophotos")).toBeCloseTo(1.8, 2);
     expect(flightDurationSec("astrophotos", "projects")).toBeCloseTo(1.8, 2);
     expect(flightDurationSec("projects", "contact")).toBeCloseTo(2.0, 2);
+    expect(flightDurationSec("astrophotos", "contact")).toBeCloseTo(2.0, 2);
+    expect(flightDurationSec("contact", "astrophotos")).toBeCloseTo(2.0, 2);
 
     // Direct jumps stay capped between 1.6s and 2.6s.
     for (const [from, to] of [
@@ -111,7 +114,7 @@ describe("step-scroll state machine transitions", () => {
     maxScrollPx: 30_000,
   });
 
-  it("steps cleanly across Hero -> About -> Skill Constellation -> Projects Intro -> Astrophotos Intro -> free scroll", () => {
+  it("steps cleanly across Hero -> About -> Skill Constellation -> Projects Intro -> Astrophotos Intro -> Contact", () => {
     let state = createStepScrollState();
 
     // Home -> About
@@ -147,9 +150,18 @@ describe("step-scroll state machine transitions", () => {
     expect(step4.targetPx).toBe(11700);
     state = completeFlight(step4.state, stops, 12300);
 
-    // Astrophotos Intro -> passes through to free-scroll Contact
+    // Astrophotos Intro -> Contact at the Milky Way
     const step5 = handleStepGesture(state, stops, { direction: 1, scrollY: 11700, nowMs: 13000 });
-    expect(step5.action).toBe("pass-through");
+    expect(step5.action).toBe("fly");
+    if (step5.action !== "fly") return;
+    expect(step5.toId).toBe("contact");
+    expect(step5.targetPx).toBe(14850);
+    expect(step5.durationSec).toBeCloseTo(2.0, 2);
+    state = completeFlight(step5.state, stops, 15000);
+
+    // Contact is the last stop: the rest of its Hold scrolls natively.
+    const step6 = handleStepGesture(state, stops, { direction: 1, scrollY: 14850, nowMs: 15500 });
+    expect(step6.action).toBe("pass-through");
   });
 
   it("provides a smooth monotonic ease-in-out curve with quick takeoff and cushioned landing", () => {
@@ -295,24 +307,25 @@ describe("step-scroll state machine transitions", () => {
     expect(jumpToSkills!.durationSec).toBeCloseTo(1.8, 2);
   });
 
-  it("releases into free scroll below Astrophotos Intro and intercepts upward scroll at its Hold", () => {
-    let state = createStepScrollState(4);
-    state = syncStopFromScroll(state, stops, 12500, 1000);
+  it("scrolls natively through the rest of the Contact Hold and flies back up from its start", () => {
+    let state = createStepScrollState(5);
+    state = syncStopFromScroll(state, stops, 15300, 1000);
     expect(
-      handleStepGesture(state, stops, { direction: 1, scrollY: 12500, nowMs: 1100 }).action,
+      handleStepGesture(state, stops, { direction: 1, scrollY: 15300, nowMs: 1100 }).action,
     ).toBe("pass-through");
     expect(
-      handleStepGesture(state, stops, { direction: -1, scrollY: 12500, nowMs: 1200 }).action,
+      handleStepGesture(state, stops, { direction: -1, scrollY: 15300, nowMs: 1200 }).action,
     ).toBe("pass-through");
 
-    const backUp = handleStepGesture(state, stops, { direction: -1, scrollY: 11706, nowMs: 1300 });
+    const backUp = handleStepGesture(state, stops, { direction: -1, scrollY: 14856, nowMs: 1300 });
     expect(backUp.action).toBe("fly");
     if (backUp.action !== "fly") return;
-    expect(backUp.toId).toBe("projects");
-    expect(backUp.targetPx).toBe(8550);
+    expect(backUp.toId).toBe("astrophotos");
+    expect(backUp.targetPx).toBe(11700);
+    expect(backUp.durationSec).toBeCloseTo(2.0, 2);
 
     expect(
-      handleStepGesture(state, stops, { direction: -1, scrollY: 11707, nowMs: 1300 }).action,
+      handleStepGesture(state, stops, { direction: -1, scrollY: 14857, nowMs: 1300 }).action,
     ).toBe("pass-through");
   });
 

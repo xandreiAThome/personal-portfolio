@@ -7,6 +7,7 @@ import {
   formatFlightDistance,
   liveReadout,
   SUN_DISTANCE_KM,
+  type AstrophotoTargetDistance,
 } from "./readout-text";
 import { buildTimeline, sampleTimeline } from "./timeline";
 
@@ -136,12 +137,48 @@ describe("Regional vertical Flights readout", () => {
     ).toEqual({ value: "Deep sky", detail: null });
   });
 
+  it("counts from the nearest deep-sky object out to the galactic center during flight-astrophotos-to-contact", () => {
+    const toGalaxy = timeline.flightBetween("astrophotos", "contact")!;
+    const kmAt = (t: number, targets: readonly AstrophotoTargetDistance[] = astrophotoTargets) =>
+      flightDistanceKm(
+        { span: toGalaxy, t, scrollScreens: toGalaxy.start + t * toGalaxy.length },
+        { projectStars, astrophotoTargets: targets },
+      )!;
+
+    expect(formatFlightDistance(kmAt(0))).toBe("1,350 light-years");
+    expect(formatFlightDistance(kmAt(1))).toBe("26,000 light-years");
+    let previous = 0;
+    for (let t = 0; t <= 1.0001; t += 0.05) {
+      const km = kmAt(Math.min(t, 1));
+      expect(km).toBeGreaterThanOrEqual(previous);
+      previous = km;
+    }
+    // With no known deep-sky distance, it counts from the furthest nearby star.
+    expect(formatFlightDistance(kmAt(0, [{ objectName: "Rosette Nebula" }]))).toBe("8.6 light-years");
+  });
+
   it("formats deepSkyDistanceRange cleanly", () => {
     expect(deepSkyDistanceRange(astrophotoTargets)).toBe("1,350 – 2.56 million light-years");
     expect(deepSkyDistanceRange([{ objectName: "Great Orion Nebula", distance: 1350 }])).toBe(
       "1,350 light-years",
     );
     expect(deepSkyDistanceRange([{ objectName: "Rosette Nebula" }])).toBeNull();
+  });
+});
+
+describe("Contact Hold readout", () => {
+  it("gives about 26,000 light-years to the galactic center at the Contact Hold", () => {
+    for (const astrophotoCount of [3, 0]) {
+      const timeline = buildTimeline({ projectCount: 7, astrophotoCount });
+      const contactHold = timeline.holdOf("contact")!;
+      for (const t of [0, 0.5, 1]) {
+        const sample = sampleTimeline(timeline, contactHold.start + t * contactHold.length);
+        expect(liveReadout(sample, {})).toEqual({
+          value: "26,000 light-years",
+          detail: "To the galactic center",
+        });
+      }
+    }
   });
 });
 
@@ -189,7 +226,7 @@ describe("flightCaptionAt", () => {
     });
   });
 
-  it("captions the Flights to Projects Intro, Astrophotos Intro, and Milky Way", () => {
+  it("captions the Flights to Projects Intro, Astrophotos Intro, and out of the galaxy to the Milky Way", () => {
     const options = {
       projectStars: [
         { name: "Proxima Centauri", distance: 4.227 },
@@ -214,6 +251,20 @@ describe("flightCaptionAt", () => {
     expect(
       flightCaptionAt({ span: toDeepSky, t: 0.66, scrollScreens: 12.15 }, options),
     ).toMatchObject({ title: "The deep sky", detail: "1,350 – 2.56 million light-years" });
+
+    const outOfGalaxy = timeline.flightBetween("astrophotos", "contact")!;
+    const outAt = (t: number) =>
+      flightCaptionAt(
+        { span: outOfGalaxy, t, scrollScreens: outOfGalaxy.start + t * outOfGalaxy.length },
+        options,
+      );
+    expect(outAt(0.05)).toBeNull();
+    expect(outAt(0.22)).toMatchObject({ title: "Leaving the galactic disk", detail: "" });
+    expect(outAt(0.66)).toMatchObject({
+      title: "The Milky Way",
+      detail: "26,000 light-years to the galactic center",
+    });
+    expect(outAt(0.97)).toBeNull();
 
     const noPhotos = buildTimeline({ projectCount: 2, astrophotoCount: 0 });
     const toGalaxy = noPhotos.flightBetween("projects", "contact")!;

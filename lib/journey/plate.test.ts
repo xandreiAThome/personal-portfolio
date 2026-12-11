@@ -4,6 +4,7 @@ import { buildTimeline, sampleTimeline } from "./timeline";
 import {
   aboutPlateState,
   cameraCssMatrix,
+  contactPlateState,
   heroPlateState,
   isInFrontOfCamera,
   objectCssMatrix,
@@ -118,5 +119,31 @@ describe("Plate Hold and Flight motion states", () => {
       opacity: 0,
       faceWeight: 0,
     });
+  });
+
+  it("turns the Contact Plates to face the visitor as the Flight out of the galaxy arrives, and keeps them through the Contact Hold", () => {
+    for (const astrophotoCount of [3, 0]) {
+      const journey = buildTimeline({ projectCount: 7, astrophotoCount });
+      const contactHold = journey.holdOf("contact")!;
+      const inbound = journey.flightBetween(astrophotoCount > 0 ? "astrophotos" : "projects", "contact")!;
+      const flightAt = (t: number) => contactPlateState(sampleTimeline(journey, inbound.start + t * inbound.length));
+
+      expect(flightAt(0.5)).toEqual({ opacity: 0, faceWeight: 0 });
+      const arriving = flightAt(0.9);
+      expect(arriving.opacity).toBeGreaterThan(0);
+      expect(arriving.opacity).toBeLessThan(1);
+      expect(arriving.faceWeight).toBeGreaterThan(0);
+      expect(arriving.faceWeight).toBeLessThan(1);
+      for (const t of [0, 0.5, 1]) {
+        expect(contactPlateState(sampleTimeline(journey, contactHold.start + t * contactHold.length))).toEqual({
+          opacity: 1,
+          faceWeight: 1,
+        });
+      }
+      expect(contactPlateState(sampleTimeline(journey, journey.holdOf("projects")!.start + 0.5))).toEqual({
+        opacity: 0,
+        faceWeight: 0,
+      });
+    }
   });
 });

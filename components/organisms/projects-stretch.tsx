@@ -52,7 +52,7 @@ interface ProjectsStretchProps {
  * that starts at `#project-<slug>` flies to that star first, then opens the panel.
  */
 export function ProjectsStretch({ section, projects }: ProjectsStretchProps) {
-  const { sceneMode, sceneReady, timeline, layout, anchoredEnd, enterEntry } = useJourney();
+  const { sceneMode, sceneReady, timeline, layout, enterEntry } = useJourney();
   const lenis = useLenis();
   const slugs = useMemo(() => projects.map((p) => p.slug), [projects]);
   const { openSlug, open, close } = useProjectHash(slugs);
@@ -155,8 +155,10 @@ export function ProjectsStretch({ section, projects }: ProjectsStretchProps) {
   const skillsEnd = timeline.holdById("hold-skills")!.end;
   const projectsHold = timeline.holdOf("projects")!;
   // Up to the end of the Projects Intro Hold, where `AstrophotosStretch` takes over. Without
-  // Astrophotos, on through the Flight to the Milky Way, plus one screen so Contact scrolls in.
-  const stretchEnd = timeline.holdOf("astrophotos") ? projectsHold.end : anchoredEnd + 1;
+  // Astrophotos, on through the Flight to the Milky Way, where `ContactStretch` takes over.
+  const stretchEnd = timeline.holdOf("astrophotos")
+    ? projectsHold.end
+    : timeline.holdOf("contact")!.start;
 
   return (
     <div

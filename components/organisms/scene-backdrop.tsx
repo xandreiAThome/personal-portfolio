@@ -1,6 +1,6 @@
 "use client";
 
-import { Component, useEffect, useRef, useState, type ReactNode } from "react";
+import { Component, useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import type { JourneySceneProps } from "@/components/organisms/journey-scene";
@@ -17,15 +17,14 @@ const JourneyScene = dynamic(() => import("@/components/organisms/journey-scene"
 const FALLBACK_IMAGE = "/scene-fallback.webp";
 
 /**
- * The 3D scene, fixed behind the whole page. The HTML Hero shows at once. The
- * scene loads after the first paint and fades in when it is ready. The 40%
- * dark dim layer is removed for the anchored stretch and fades back in
- * below it for Contact.
+ * The 3D scene, fixed behind the whole page, with no dimming layer over it
+ * (ADR 0003): every piece of content is anchored in the scene. The HTML Hero
+ * shows at once. The scene loads after the first paint and fades in when it
+ * is ready.
  */
 export function SceneBackdrop(props: JourneySceneProps) {
-  const { sceneMode: mode, sceneReady, markSceneReady, reportSceneFailure, frame } = useJourney();
+  const { sceneMode: mode, sceneReady, markSceneReady, reportSceneFailure } = useJourney();
   const [painted, setPainted] = useState(false);
-  const dimRef = useRef<HTMLDivElement>(null);
 
   // Wait until the browser has painted the page and is idle, so the scene
   // does not hold back the first paint.
@@ -37,21 +36,6 @@ export function SceneBackdrop(props: JourneySceneProps) {
     const id = window.setTimeout(() => setPainted(true), 200);
     return () => window.clearTimeout(id);
   }, []);
-
-  // Sync the 40% dark dim layer opacity with scroll without React re-renders:
-  // 0% through the anchored stretch in live mode, then ramping to 100%.
-  useEffect(() => {
-    let raf = 0;
-    const tick = () => {
-      if (dimRef.current) {
-        const opacity = mode === "live" ? frame.current.dimWeight : 1;
-        dimRef.current.style.opacity = opacity.toFixed(3);
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [mode, frame]);
 
   return (
     <div className="fixed inset-0 z-0 pointer-events-none" aria-hidden="true">
@@ -68,16 +52,14 @@ export function SceneBackdrop(props: JourneySceneProps) {
           </SceneErrorBoundary>
         </div>
       )}
-      {/* 40% dim layer: 0% through the anchored stretch in live mode; returns below it and in static fallback. */}
-      <div
-        ref={dimRef}
-        className="absolute inset-0 bg-background/40"
-        style={{ opacity: mode === "live" ? 0 : 1 }}
-      />
     </div>
   );
 }
 
+/**
+ * The static image of the scene, for the stacked fallback. It shows at 60%
+ * over the dark page background, so the stacked text over it stays readable.
+ */
 function StaticScene() {
   const [loaded, setLoaded] = useState(false);
   return (
@@ -90,7 +72,7 @@ function StaticScene() {
       onLoad={() => setLoaded(true)}
       className={cn(
         "object-cover transition-opacity duration-700",
-        loaded ? "opacity-100" : "opacity-0",
+        loaded ? "opacity-60" : "opacity-0",
       )}
     />
   );

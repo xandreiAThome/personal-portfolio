@@ -25,7 +25,8 @@ interface DistanceReadoutProps {
  * during vertical Flights and cross-axis entry inspection. At the Home Sky it
  * shows Manila local time; in Earth orbit it shows "Earth orbit" beneath
  * "36,000 km"; at Projects/Astrophotos Intro it shows the regional range; while
- * inspecting an entry it shows that star or deep-sky object.
+ * inspecting an entry it shows that star or deep-sky object; at the Milky Way
+ * it shows 26,000 light-years to the galactic center.
  */
 export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadoutProps) {
   const {
@@ -52,8 +53,6 @@ export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadou
   const manilaLabel = `Sky above Manila at ${formatManilaTime(skyTime)}`;
 
   useEffect(() => {
-    if (sceneMode !== "live") return;
-    const orbitText = formatFlightDistance(EARTH_ORBIT_DISTANCE_KM);
     const show = (value: string, detail: string | null) => {
       const valueEl = valueRef.current;
       if (valueEl && valueEl.textContent !== value) valueEl.textContent = value;
@@ -66,6 +65,12 @@ export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadou
         el.style.display = "none";
       }
     };
+    // Without the live scene, show the Waypoint's readout, also after leaving the live scene mid-Journey.
+    if (sceneMode !== "live") {
+      show(staticText, waypoint?.sectionId === "home" ? manilaLabel : null);
+      return;
+    }
+    const orbitText = formatFlightDistance(EARTH_ORBIT_DISTANCE_KM);
 
     let raf = 0;
     const tick = () => {
