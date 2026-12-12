@@ -8,9 +8,9 @@ import {
   type PreparedKeys,
   type ScenePart,
 } from "./earth-to-sun";
-import { blendCameraPoses, type EntryViewSample } from "./entry-view";
+import type { EntryViewSample } from "./entry-view";
 import { flightAt, isHoldAt, piecewiseStops, type TimelineSample } from "./timeline";
-import { deepSkyPosition, type SceneLayout } from "@/lib/sky/layout";
+import { deepSkyPosition, PILLARS_OF_CREATION, type SceneLayout } from "@/lib/sky/layout";
 import type { SkyPosition } from "@/lib/sky/coordinates";
 import { add, cross, length, normalize, scale, sub, turnToward, type Vec3 } from "@/lib/sky/vector";
 
@@ -28,10 +28,10 @@ const OBJECT_ON_SCREEN = {
   narrow: { right: 0, up: 0.14 },
 } as const;
 
-/** Where the deep-sky cluster center sits on screen at the Astrophotos Intro overview. */
-const INTRO_CLUSTER_ON_SCREEN = {
-  wide: { right: 0.2, up: 0.02 },
-  narrow: { right: 0, up: 0.14 },
+/** Where the Pillars of Creation (M16) sit on screen at the Astrophotos Intro Hold. */
+const INTRO_PILLARS_ON_SCREEN = {
+  wide: { right: 0.28, up: -0.02 },
+  narrow: { right: 0, up: 0.06 },
 } as const;
 
 /**
@@ -41,13 +41,19 @@ const INTRO_CLUSTER_ON_SCREEN = {
  */
 export const DEEP_SKY_HOLD_DEPTH = 360;
 
-/** Distance from the focal point along the deep-sky average direction for the Intro overview. */
-const ASTROPHOTOS_INTRO_FOCAL_DISTANCE = 2200;
-const ASTROPHOTOS_INTRO_DEPTH = 2900;
+/**
+ * Telephoto distance from the Pillars of Creation (M16) at the Astrophotos
+ * Intro Hold so the four depth-separated pillars stay cohesive as a single
+ * reaching-hand silhouette instead of splaying in wide-angle perspective.
+ */
+export const ASTROPHOTOS_INTRO_DEPTH = {
+  wide: 800,
+  narrow: 1750,
+} as const;
 
 /** How far the camera drifts toward the object during a Hold, per unit of depth. */
 const HOLD_DRIFT = { forward: 0.04, right: 0 } as const;
-const INTRO_DRIFT = { forward: 0.015, right: 0.008 } as const;
+const INTRO_DRIFT = { forward: 0.02, right: 0.03 } as const;
 const GALAXY_DRIFT = { forward: 0.02, right: 0.006 } as const;
 
 /**
@@ -93,37 +99,31 @@ export function galaxyHoldFrame(layout: SceneLayout, narrow: boolean): HoldFrame
 }
 
 /**
- * Computes the average sky direction of `targets` so the Astrophotos Intro
- * frames the owner's glowing deep-sky objects. Falls back to the first target
- * (or galactic center) when directions cancel out or there are no targets.
+ * The viewing direction at the Astrophotos Intro Hold: orbited around M16 ~45°
+ * out of the galactic plane and away from Sagittarius A* so the Pillars of
+ * Creation stand against a calm deep-space starfield instead of the bright
+ * Galactic Center (ADR 0002: move the camera, not the object).
  */
-export function astrophotosIntroDirection(
-  layout: SceneLayout,
-  targets: readonly DeepSkyObjectPosition[],
-): Vec3 {
-  if (targets.length === 0) return layout.galaxy.towardCenter;
-  let sum: Vec3 = [0, 0, 0];
-  for (const target of targets) {
-    sum = add(sum, layout.direction(target));
-  }
-  if (length(sum) > 0.05) return normalize(sum);
-  return layout.direction(targets[0]);
+export function astrophotosIntroDirection(layout: SceneLayout): Vec3 {
+  const { towardCenter, north } = layout.galaxy;
+  const side = cross(towardCenter, north);
+  return normalize(
+    add(add(scale(north, 0.64), scale(towardCenter, -0.74)), scale(side, 0.20)),
+  );
 }
 
 /**
- * The wide deep-sky overview camera frame at the Astrophotos Intro Hold: aimed
- * along the average direction of the deep-sky targets with celestial north up,
- * leaving room on the left for the Intro Plate on wide screens and below on phones.
+ * The camera frame at the Astrophotos Intro Hold: anchored on M16 (the Pillars
+ * of Creation) at its true sky coordinates while looking away from the
+ * galactic plane and Galactic Center, placing the nebula on the right beside
+ * the Intro Plate on wide screens and in the upper middle on phones.
  */
-export function astrophotosIntroFrame(
-  layout: SceneLayout,
-  targets: readonly DeepSkyObjectPosition[],
-  narrow: boolean,
-): HoldFrame {
-  const dir = astrophotosIntroDirection(layout, targets);
-  const focalPoint = scale(dir, ASTROPHOTOS_INTRO_FOCAL_DISTANCE);
-  const offset = narrow ? INTRO_CLUSTER_ON_SCREEN.narrow : INTRO_CLUSTER_ON_SCREEN.wide;
-  return orientedHoldFrame(focalPoint, dir, offset, layout.celestialNorth, ASTROPHOTOS_INTRO_DEPTH);
+export function astrophotosIntroFrame(layout: SceneLayout, narrow: boolean): HoldFrame {
+  const pillars = deepSkyPosition(layout, PILLARS_OF_CREATION);
+  const toward = astrophotosIntroDirection(layout);
+  const offset = narrow ? INTRO_PILLARS_ON_SCREEN.narrow : INTRO_PILLARS_ON_SCREEN.wide;
+  const depth = narrow ? ASTROPHOTOS_INTRO_DEPTH.narrow : ASTROPHOTOS_INTRO_DEPTH.wide;
+  return orientedHoldFrame(pillars, toward, offset, layout.celestialNorth, depth);
 }
 
 /**
@@ -192,28 +192,23 @@ function shortFlightPose(departure: CameraPose, arrival: CameraPose): (t: number
 }
 
 /**
- * The long Flight away from the nearby stars to the deep-sky overview or the
- * Milky Way: turns toward the destination, then glides smoothly into place.
+ * The climb out of the galaxy to the Milky Way Contact Hold: sweeps smoothly
+ * around Earth while rising monotonically away from the Sun so the camera never
+ * dips back inward, turning smoothly to frame the whole galactic disk.
  */
-function longFlightKeys(departure: CameraPose, arrival: CameraPose): PreparedKeys {
-  const heading = normalize(sub(arrival.target, arrival.position));
-  const travel = sub(arrival.position, departure.position);
-  return prepareKeys([
-    poseKey(0, departure),
-    {
-      t: 0.3,
-      position: add(departure.position, scale(travel, 0.14)),
-      target: add(departure.position, scale(heading, 1500)),
-      up: arrival.up,
-    },
-    {
-      t: 0.72,
-      position: add(departure.position, scale(travel, 0.76)),
-      target: add(departure.position, scale(heading, 1500 + length(travel))),
-      up: arrival.up,
-    },
-    poseKey(1, arrival),
-  ]);
+function climbToGalaxyPose(departure: CameraPose, arrival: CameraPose): (t: number) => CameraPose {
+  const position = outwardPath(
+    departure.position,
+    arrival.position,
+    smoothstep,
+    (u) => Math.pow(smoothstep(u), 1.35),
+  );
+  const look = prepareKeys([poseKey(0, departure), poseKey(1, arrival)]);
+  return (t) => {
+    const at = position(t);
+    const turned = interpolateKeys(look, t);
+    return { position: at, target: add(at, sub(turned.target, turned.position)), up: turned.up };
+  };
 }
 
 export interface DeepSkyFlightPath {
@@ -246,20 +241,45 @@ export interface DeepSkyFlightPath {
  *   deep-sky object in its true direction, great-circle flights between objects,
  *   and back to the overview.
  */
+/**
+ * The long Flight away from the nearby stars to the deep-sky Intro Hold: turns
+ * toward the Pillars of Creation (M16), then glides smoothly into place.
+ */
+function longFlightKeys(departure: CameraPose, arrival: CameraPose): PreparedKeys {
+  const heading = normalize(sub(arrival.target, arrival.position));
+  const travel = sub(arrival.position, departure.position);
+  return prepareKeys([
+    poseKey(0, departure),
+    {
+      t: 0.3,
+      position: add(departure.position, scale(travel, 0.14)),
+      target: add(departure.position, scale(heading, 1500)),
+      up: arrival.up,
+    },
+    {
+      t: 0.72,
+      position: add(departure.position, scale(travel, 0.76)),
+      target: add(departure.position, scale(heading, 1500 + length(travel))),
+      up: arrival.up,
+    },
+    poseKey(1, arrival),
+  ]);
+}
+
 export function deepSkyFlightPath(
   layout: SceneLayout,
   departure: CameraPose,
   targets: readonly DeepSkyObjectPosition[],
   { narrow }: { narrow: boolean },
 ): DeepSkyFlightPath {
-  const intro = astrophotosIntroFrame(layout, targets, narrow);
+  const intro = astrophotosIntroFrame(layout, narrow);
   const introArrival = introPoseOf(intro, 0);
   const frames = targets.map((target) => deepSkyHoldFrame(layout, target, narrow));
   const galaxy = galaxyHoldFrame(layout, narrow);
 
   const toIntro = targets.length ? longFlightKeys(departure, introArrival) : null;
   const exitPose = targets.length ? introPoseOf(intro, 1) : departure;
-  const toGalaxy = longFlightKeys(exitPose, galaxyPoseOf(galaxy, 0));
+  const toGalaxy = climbToGalaxyPose(exitPose, galaxyPoseOf(galaxy, 0));
 
   const poseAt = (sample: TimelineSample): CameraPose | null => {
     if (isHoldAt(sample, "contact")) return galaxyPoseOf(galaxy, sample.t);
@@ -271,9 +291,9 @@ export function deepSkyFlightPath(
       case "projects-to-astrophotos":
         return toIntro ? interpolateKeys(toIntro, flight.t) : null;
       case "astrophotos-to-contact":
-        return targets.length ? interpolateKeys(toGalaxy, flight.t) : null;
+        return targets.length ? toGalaxy(flight.t) : null;
       case "projects-to-contact":
-        return targets.length ? null : interpolateKeys(toGalaxy, flight.t);
+        return targets.length ? null : toGalaxy(flight.t);
       default:
         return null;
     }
@@ -294,7 +314,7 @@ export function deepSkyFlightPath(
     if (kind === "enter" && toIndex !== null && frames[toIndex]) {
       const start = fromPose ?? introArrival;
       const arrival = holdPoseOf(frames[toIndex], 0);
-      return blendCameraPoses(start, arrival, t);
+      return shortFlightPose(start, arrival)(t);
     }
 
     if (kind === "switch" && toIndex !== null && frames[toIndex]) {
@@ -307,7 +327,7 @@ export function deepSkyFlightPath(
     if (kind === "exit") {
       const start =
         fromPose ?? (fromIndex !== null && frames[fromIndex] ? holdPoseOf(frames[fromIndex], 0) : introArrival);
-      return blendCameraPoses(start, introArrival, t);
+      return shortFlightPose(start, introArrival)(t);
     }
 
     return null;

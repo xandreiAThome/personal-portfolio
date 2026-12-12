@@ -58,8 +58,8 @@ export function AstrophotosStretch({ section, astrophotos }: AstrophotosStretchP
   );
 
   const introAnchor = useMemo(
-    () => (layout ? astrophotosIntroAnchors(layout, targetPositions) : null),
-    [layout, targetPositions],
+    () => (layout ? astrophotosIntroAnchors(layout) : null),
+    [layout],
   );
   const anchors = useMemo(
     () => (layout ? astrophotoContentLayout(layout, targetPositions) : null),

@@ -41,7 +41,7 @@ import { activeArrival, arrivalPose, arrivalVisibility } from "@/lib/journey/arr
 import { CAMERA_FOV_DEG } from "@/lib/journey/hold-frame";
 import { contactPlateState } from "@/lib/journey/plate";
 import { cameraPose, type CameraPose } from "@/lib/journey/progress";
-import { DEEP_SKY_HOLD_DEPTH, deepSkyFlightPath } from "@/lib/journey/deep-sky-flight";
+import { ASTROPHOTOS_INTRO_DEPTH, DEEP_SKY_HOLD_DEPTH, deepSkyFlightPath } from "@/lib/journey/deep-sky-flight";
 import { itemIndexIn } from "@/lib/journey/step-scroll";
 import { PROJECTS_INTRO_DEPTH, STAR_HOLD_DEPTH, starFlightPath } from "@/lib/journey/star-flight";
 import {
@@ -239,8 +239,8 @@ export default function JourneyScene({
     [projectsHeading],
   );
   const astrophotosIntroAnchor = useMemo(
-    () => (deepSkyTargets.length > 0 ? astrophotosIntroAnchors(layout, deepSkyTargets) : null),
-    [layout, deepSkyTargets],
+    () => (deepSkyTargets.length > 0 ? astrophotosIntroAnchors(layout) : null),
+    [layout, deepSkyTargets.length],
   );
   const astrophotosIntroLines = useMemo<HeadingLine[]>(
     () => [{ runs: [{ text: astrophotosHeading, italic: false }] }],
@@ -458,7 +458,7 @@ export default function JourneyScene({
           onHover={handleProjectSkyHover}
           onSelect={handleProjectSkySelect}
         />
-        <DeepSky layout={layout} targets={deepSkyTargets} />
+        <DeepSky layout={layout} targets={deepSkyTargets} particleShare={particleShare} />
         <SkyTargetPicker
           positions={deepSkyTargetPositions}
           enabled={activeStop === "astrophotos" && shownEntry === null}
@@ -790,10 +790,21 @@ function CameraRig({
     const starPath = size.width < NARROW_SCREEN ? narrowPath : widePath;
     const deepSkyPath = size.width < NARROW_SCREEN ? narrowDeepSky : wideDeepSky;
 
-    const applyAmbientDrift = (scaleDepth?: number) => {
+    const applyAmbientDrift = (scaleDepth?: number, orbitTarget?: readonly [number, number, number]) => {
       const w = driftWeight.current;
       if (w <= 0) return;
       const t = clock.getElapsedTime();
+      if (orbitTarget) {
+        // Calm orbital parallax sway (~±3.2°) around the 3D Pillars of Creation
+        // so depth reads clearly without pulling the reaching-hand silhouette apart.
+        const depth = size.width < NARROW_SCREEN ? ASTROPHOTOS_INTRO_DEPTH.narrow : ASTROPHOTOS_INTRO_DEPTH.wide;
+        const swayX = Math.sin(t * 0.28) * 0.056 * depth * w;
+        const swayY = Math.sin(t * 0.2 + 0.9) * 0.022 * depth * w;
+        camera.translateX(swayX);
+        camera.translateY(swayY);
+        camera.lookAt(orbitTarget[0], orbitTarget[1], orbitTarget[2]);
+        return;
+      }
       camera.rotateY(Math.sin(t * 0.41) * 0.0042 * w);
       camera.rotateX(Math.sin(t * 0.31 + 1.2) * 0.0026 * w);
       if (scaleDepth !== undefined) {
@@ -871,7 +882,11 @@ function CameraRig({
     camera.position.set(...finalPose.position);
     camera.up.set(...finalPose.up);
     camera.lookAt(...finalPose.target);
-    applyAmbientDrift();
+    const onAstrophotosIntro =
+      inAnchoredStretch &&
+      entryView.flight?.kind !== "depart" &&
+      isHoldAt(sampleTimeline(timeline, scrollScreens), "astrophotos");
+    applyAmbientDrift(undefined, onAstrophotosIntro ? finalPose.target : undefined);
 
     if (useEarthNear && entryView.flight?.kind !== "depart") {
       const altitude = Math.hypot(...finalPose.position) - EARTH_RADIUS;

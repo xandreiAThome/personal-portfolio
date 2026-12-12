@@ -90,6 +90,15 @@ export const GALACTIC_CENTER_LIGHT_YEARS = 26_000;
 /** J2000 positions of the galactic center (Sagittarius A*) and the north galactic pole. */
 const GALACTIC_CENTER: SkyPosition = { ra: 266.405, dec: -28.936 };
 const GALACTIC_NORTH_POLE: SkyPosition = { ra: 192.85948, dec: 27.12825 };
+/**
+ * J2000 position and Gaia DR2 distance (Kuhn et al. 2019, 1,740 pc) of the
+ * Eagle Nebula (M16 / NGC 6611), home of the Pillars of Creation.
+ */
+export const PILLARS_OF_CREATION: SkyPosition & { distance: number } = {
+  ra: 274.7007,
+  dec: -13.8072,
+  distance: 5680,
+};
 /** The north pole of the ecliptic, J2000: right ascension 18 h, declination 90° - obliquity. */
 const ECLIPTIC_NORTH_POLE: SkyPosition = { ra: 270, dec: 90 - 23.4392911 };
 

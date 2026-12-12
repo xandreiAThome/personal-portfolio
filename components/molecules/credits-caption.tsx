@@ -40,6 +40,14 @@ const SKY_CREDITS = [
     label: "Milky Way map: NASA/JPL-Caltech/R. Hurt (SSC/Caltech, ssc2008-10a1)",
     href: "https://www.spitzer.caltech.edu/image/ssc2008-10a1-the-milky-way-galaxy",
   },
+  {
+    label: "Pillars of Creation (M16) image: NASA, ESA, CSA, STScI (JWST NIRCam)",
+    href: "https://esawebb.org/images/weic2216a/",
+  },
+  {
+    label: "Pillars of Creation (M16) 3D model: Leah Hustak & Ralf Crawford (STScI / NASA's Universe of Learning)",
+    href: "https://science.nasa.gov/asset/webb/pillars-of-creation-model-for-3d-printing/",
+  },
 ];
 
 /** A paper of a deep-sky distance. */
