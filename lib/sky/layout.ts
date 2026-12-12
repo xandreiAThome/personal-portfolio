@@ -87,6 +87,18 @@ export const AU_KM = 149_597_870.7;
 /** The distance from the Sun to the center of the Milky Way. */
 export const GALACTIC_CENTER_LIGHT_YEARS = 26_000;
 
+/**
+ * Canonical distance from the Sun to the Contact Hold camera, in light-years:
+ * the wide Contact frame (`GALAXY_VIEW` in deep-sky-flight) at the start of
+ * the Hold — `depth` 20,000 units out, with the Sun offset right -0.16 and up
+ * 0.12 per unit of depth (so the camera is `depth * sqrt(1 + right^2 + up^2)`
+ * units from the Sun), converted at the galaxy scale. The narrow framing sits
+ * farther out for composition; this wide value is the one canonical readout
+ * distance. A test in deep-sky-flight.test ties this to `galaxyHoldFrame`.
+ */
+export const CONTACT_CAMERA_LIGHT_YEARS =
+  (20_000 * Math.sqrt(1 + 0.16 ** 2 + 0.12 ** 2)) / SCALE.galaxyPerLightYear;
+
 /** J2000 positions of the galactic center (Sagittarius A*) and the north galactic pole. */
 const GALACTIC_CENTER: SkyPosition = { ra: 266.405, dec: -28.936 };
 const GALACTIC_NORTH_POLE: SkyPosition = { ra: 192.85948, dec: 27.12825 };

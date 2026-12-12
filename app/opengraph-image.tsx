@@ -1,7 +1,9 @@
 import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { CONTACT_CAMERA_LIGHT_YEARS } from "@/lib/sky/layout";
 import { formatCoordinates, MANILA } from "@/lib/sky/place";
+import { deepSkyLightYears } from "@/lib/sky/readout";
 import { BACKGROUND_HEX } from "@/lib/theme";
 
 // Image metadata
@@ -141,7 +143,7 @@ export default async function Image() {
             }}
           >
             <span>xandreiat.homes</span>
-            <span style={{ color: COLORS.accent }}>0 km → 26,000 light-years</span>
+            <span style={{ color: COLORS.accent }}>0 km → ~{deepSkyLightYears(CONTACT_CAMERA_LIGHT_YEARS)}</span>
           </div>
         </div>
       </div>

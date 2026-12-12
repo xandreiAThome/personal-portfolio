@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PerspectiveCamera, Vector3 } from "three";
-import { deepSkyPosition, nearbyStarPosition, PILLARS_OF_CREATION, sceneLayout } from "@/lib/sky/layout";
+import { CONTACT_CAMERA_LIGHT_YEARS, deepSkyPosition, nearbyStarPosition, PILLARS_OF_CREATION, SCALE, sceneLayout } from "@/lib/sky/layout";
 import { findNearbyStar } from "@/lib/sky/stars";
 import { add, dot, length, normalize, scale, sub, type Vec3 } from "@/lib/sky/vector";
 import type { CameraPose } from "./progress";
@@ -19,7 +19,7 @@ import {
   startOpenEntry,
   startSwitchEntry,
 } from "./entry-view";
-import { deepSkyFlightPath, deepSkyFlightVisibility } from "./deep-sky-flight";
+import { deepSkyFlightPath, deepSkyFlightVisibility, galaxyHoldFrame } from "./deep-sky-flight";
 import { starFlightPath } from "./star-flight";
 import { buildTimeline, sampleTimeline } from "./timeline";
 
@@ -193,6 +193,11 @@ describe("deepSkyFlightPath", () => {
     // On a phone the galaxy sits in the upper half, above the bottom caption.
     const narrow = onScreen(center, at(phone, contactHold.start), 390, 844);
     expect(narrow.y).toBeLessThan(844 * 0.4);
+  });
+
+  it("keeps CONTACT_CAMERA_LIGHT_YEARS matched to the wide Contact frame at the Hold start", () => {
+    const frame = galaxyHoldFrame(layout, false);
+    expect(CONTACT_CAMERA_LIGHT_YEARS).toBeCloseTo(length(frame.position) / SCALE.galaxyPerLightYear, 6);
   });
 
   it("flies from Projects Intro straight to the Milky Way when there are no Astrophotos", () => {

@@ -10,6 +10,8 @@ import {
   type AstrophotoTargetDistance,
 } from "./readout-text";
 import { buildTimeline, sampleTimeline } from "./timeline";
+import { CONTACT_CAMERA_LIGHT_YEARS } from "@/lib/sky/layout";
+import { deepSkyLightYears } from "@/lib/sky/readout";
 
 describe("flightDistanceKm", () => {
   const timeline = buildTimeline({ projectCount: 7, astrophotoCount: 3 });
@@ -137,7 +139,7 @@ describe("Regional vertical Flights readout", () => {
     ).toEqual({ value: "Deep sky", detail: null });
   });
 
-  it("counts from the nearest deep-sky object out to the galactic center during flight-astrophotos-to-contact", () => {
+  it("counts from the nearest deep-sky object out to the Contact camera during flight-astrophotos-to-contact", () => {
     const toGalaxy = timeline.flightBetween("astrophotos", "contact")!;
     const kmAt = (t: number, targets: readonly AstrophotoTargetDistance[] = astrophotoTargets) =>
       flightDistanceKm(
@@ -146,7 +148,7 @@ describe("Regional vertical Flights readout", () => {
       )!;
 
     expect(formatFlightDistance(kmAt(0))).toBe("1,350 light-years");
-    expect(formatFlightDistance(kmAt(1))).toBe("26,000 light-years");
+    expect(formatFlightDistance(kmAt(1))).toBe(deepSkyLightYears(CONTACT_CAMERA_LIGHT_YEARS));
     let previous = 0;
     for (let t = 0; t <= 1.0001; t += 0.05) {
       const km = kmAt(Math.min(t, 1));
@@ -167,15 +169,15 @@ describe("Regional vertical Flights readout", () => {
 });
 
 describe("Contact Hold readout", () => {
-  it("gives about 26,000 light-years to the galactic center at the Contact Hold", () => {
+  it("gives the Contact camera distance outside the Milky Way at the Contact Hold", () => {
     for (const astrophotoCount of [3, 0]) {
       const timeline = buildTimeline({ projectCount: 7, astrophotoCount });
       const contactHold = timeline.holdOf("contact")!;
       for (const t of [0, 0.5, 1]) {
         const sample = sampleTimeline(timeline, contactHold.start + t * contactHold.length);
         expect(liveReadout(sample, {})).toEqual({
-          value: "26,000 light-years",
-          detail: "To the galactic center",
+          value: `~${deepSkyLightYears(CONTACT_CAMERA_LIGHT_YEARS)}`,
+          detail: "Outside the Milky Way",
         });
       }
     }
@@ -262,7 +264,7 @@ describe("flightCaptionAt", () => {
     expect(outAt(0.22)).toMatchObject({ title: "Leaving the galactic disk", detail: "" });
     expect(outAt(0.66)).toMatchObject({
       title: "The Milky Way",
-      detail: "26,000 light-years to the galactic center",
+      detail: "",
     });
     expect(outAt(0.97)).toBeNull();
 
@@ -272,7 +274,7 @@ describe("flightCaptionAt", () => {
       flightCaptionAt({ span: toGalaxy, t: 0.66, scrollScreens: 12.15 }, options),
     ).toMatchObject({
       title: "The Milky Way",
-      detail: "26,000 light-years to the galactic center",
+      detail: "",
     });
   });
 });

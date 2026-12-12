@@ -27,8 +27,8 @@ interface DistanceReadoutProps {
  * during vertical Flights and Entry views. At the Home Sky it
  * shows Manila local time; in Earth orbit it shows "Earth orbit" beneath
  * "36,000 km"; at Projects/Astrophotos Intro it shows the regional range; while
- * in an Entry it shows that star or deep-sky object; at the Milky Way
- * it shows 26,000 light-years to the galactic center.
+ * in an Entry it shows that star or deep-sky object; at Contact it shows
+ * the camera's distance from Earth, outside the Milky Way.
  */
 export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadoutProps) {
   const {
