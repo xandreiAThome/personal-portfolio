@@ -25,7 +25,9 @@ export interface ProjectStar {
  */
 function neighborhoodLabelPosition(layout: SceneLayout) {
   const { up } = projectsIntroFrame(layout, false);
-  return scale(up, -750);
+  // 480 units below the Sun: past the orbit rings on wide screens, and still
+  // clear of the phone Intro Plate, which the label would hide behind at 750.
+  return scale(up, -480);
 }
 
 /**
@@ -66,6 +68,7 @@ export function nearbyStarLabels(
             position: neighborhoodLabelPosition(layout),
             text: "Local Stellar Neighborhood",
             offset: 18,
+            variant: "landmark" as const,
             priority: LABEL_PRIORITY.landmark,
           },
         ]

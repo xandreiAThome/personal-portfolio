@@ -33,6 +33,11 @@ export interface SceneLabel {
    */
   side?: "center" | "right";
   strong?: boolean;
+  /**
+   * "landmark": a regional caption set apart from star names (display serif
+   * italic with a short rule beneath). Undefined: an ordinary name label.
+   */
+  variant?: "landmark";
   /** Higher priority wins when two labels overlap (planets > skills > cardinals). */
   priority?: number;
 }
@@ -60,7 +65,7 @@ export function LabelLayer({
 }) {
   return (
     <div ref={layerRef} className="pointer-events-none absolute inset-0 overflow-hidden">
-      {labels.map(({ id, text, offset, side, strong }) => (
+      {labels.map(({ id, text, offset, side, strong, variant }) => (
         <div
           key={id}
           ref={(element) => {
@@ -73,7 +78,7 @@ export function LabelLayer({
             // A transform, not a margin: the overlap check measures the label without the gap.
             style={{ translate: `${side === "right" ? `${SIDE_GAP_PX}px` : "-50%"} -50%` }}
           >
-            <SkyLabel offset={offset} strong={strong}>
+            <SkyLabel offset={offset} strong={strong} variant={variant}>
               {text}
             </SkyLabel>
           </div>

@@ -191,6 +191,9 @@ describe("nearbyStarLabels Local Stellar Neighborhood landmark", () => {
   it("steps aside while a Project is open and ranks below Project stars on overlap", () => {
     expect(landmark(0)).toBeUndefined();
     expect(landmark()!.text).toBe("Local Stellar Neighborhood");
+    // Set apart from the star names, which carry no variant.
+    expect(landmark()!.variant).toBe("landmark");
+    expect(nearbyStarLabels(layout, projectStars).every((label) => label.variant === undefined || label.id.startsWith("landmark"))).toBe(true);
     expect(landmark()!.priority).toBeGreaterThan(LABEL_PRIORITY.nearbyStar);
     expect(landmark()!.priority).toBeLessThan(LABEL_PRIORITY.projectStar);
   });
