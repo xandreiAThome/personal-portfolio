@@ -8,6 +8,8 @@ export const LABEL_PRIORITY = {
   projectStar: 20,
   /** Skill Constellation star labels. */
   skill: 10,
+  /** Regional sky landmark captions (such as the Local Stellar Neighborhood): above background stars, below Project stars. */
+  landmark: 10,
   /** Compass cardinal points and subtle reference marks. */
   cardinal: 5,
   /** The other real stars near the Sun: reference marks, like the compass points. */

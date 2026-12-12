@@ -87,9 +87,30 @@ export const AU_KM = 149_597_870.7;
 /** The distance from the Sun to the center of the Milky Way. */
 export const GALACTIC_CENTER_LIGHT_YEARS = 26_000;
 
+/**
+ * Canonical distance from the Sun to the Contact Hold camera, in light-years:
+ * the wide Contact frame (`GALAXY_VIEW` in deep-sky-flight) at the start of
+ * the Hold — `depth` 20,000 units out, with the Sun offset right -0.16 and up
+ * 0.12 per unit of depth (so the camera is `depth * sqrt(1 + right^2 + up^2)`
+ * units from the Sun), converted at the galaxy scale. The narrow framing sits
+ * farther out for composition; this wide value is the one canonical readout
+ * distance. A test in deep-sky-flight.test ties this to `galaxyHoldFrame`.
+ */
+export const CONTACT_CAMERA_LIGHT_YEARS =
+  (20_000 * Math.sqrt(1 + 0.16 ** 2 + 0.12 ** 2)) / SCALE.galaxyPerLightYear;
+
 /** J2000 positions of the galactic center (Sagittarius A*) and the north galactic pole. */
 const GALACTIC_CENTER: SkyPosition = { ra: 266.405, dec: -28.936 };
 const GALACTIC_NORTH_POLE: SkyPosition = { ra: 192.85948, dec: 27.12825 };
+/**
+ * J2000 position and Gaia DR2 distance (Kuhn et al. 2019, 1,740 pc) of the
+ * Eagle Nebula (M16 / NGC 6611), home of the Pillars of Creation.
+ */
+export const PILLARS_OF_CREATION: SkyPosition & { distance: number } = {
+  ra: 274.7007,
+  dec: -13.8072,
+  distance: 5680,
+};
 /** The north pole of the ecliptic, J2000: right ascension 18 h, declination 90° - obliquity. */
 const ECLIPTIC_NORTH_POLE: SkyPosition = { ra: 270, dec: 90 - 23.4392911 };
 

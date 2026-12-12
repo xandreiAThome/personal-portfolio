@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PerspectiveCamera, Vector3 } from "three";
-import { deepSkyPosition, nearbyStarPosition, sceneLayout } from "@/lib/sky/layout";
+import { CONTACT_CAMERA_LIGHT_YEARS, deepSkyPosition, nearbyStarPosition, PILLARS_OF_CREATION, SCALE, sceneLayout } from "@/lib/sky/layout";
 import { findNearbyStar } from "@/lib/sky/stars";
 import { add, dot, length, normalize, scale, sub, type Vec3 } from "@/lib/sky/vector";
 import type { CameraPose } from "./progress";
@@ -19,7 +19,7 @@ import {
   startOpenEntry,
   startSwitchEntry,
 } from "./entry-view";
-import { deepSkyFlightPath, deepSkyFlightVisibility } from "./deep-sky-flight";
+import { deepSkyFlightPath, deepSkyFlightVisibility, galaxyHoldFrame } from "./deep-sky-flight";
 import { starFlightPath } from "./star-flight";
 import { buildTimeline, sampleTimeline } from "./timeline";
 
@@ -81,13 +81,26 @@ describe("deepSkyFlightPath", () => {
     expect(desktop.poseAt(sampleTimeline(timeline, timeline.holdOf("projects")!.start + 0.5))).toBeNull();
   });
 
-  it("frames all deep-sky targets in front of the camera at the Astrophotos Intro Hold", () => {
+  it("frames the Pillars of Creation (M16) at the Astrophotos Intro Hold with the Galactic Center off-screen", () => {
     const hold = timeline.holdOf("astrophotos")!;
-    const pose = at(desktop, hold.start);
-    for (const target of targets) {
-      const seen = onScreen(deepSkyPosition(layout, target), pose, 1440, 900);
-      expect(seen.inFront).toBe(true);
-    }
+    const pillars = deepSkyPosition(layout, PILLARS_OF_CREATION);
+    const widePose = at(desktop, hold.start);
+    const wideSeen = onScreen(pillars, widePose, 1440, 900);
+    expect(wideSeen.inFront).toBe(true);
+    // Right of center on desktop, clear of the Intro Plate on the left.
+    expect(wideSeen.x).toBeGreaterThan(800);
+    expect(wideSeen.x).toBeLessThan(1250);
+    expect(Math.abs(wideSeen.y - 450)).toBeLessThan(80);
+    // Orbited away from Sagittarius A* so the bright Galactic Center does not sit behind the Pillars.
+    const galacticCore = onScreen(layout.galaxy.center, widePose, 1440, 900);
+    expect(galacticCore.inFront).toBe(false);
+
+    const phonePose = at(phone, hold.start);
+    const phoneSeen = onScreen(pillars, phonePose, 390, 844);
+    expect(phoneSeen.inFront).toBe(true);
+    expect(Math.abs(phoneSeen.x - 195)).toBeLessThan(30);
+    expect(phoneSeen.y).toBeGreaterThan(260);
+    expect(phoneSeen.y).toBeLessThan(460);
   });
 
   it("holds on the line from Earth to each object during an Entry view, with the object in the middle of a wide screen", () => {
@@ -182,6 +195,11 @@ describe("deepSkyFlightPath", () => {
     expect(narrow.y).toBeLessThan(844 * 0.4);
   });
 
+  it("keeps CONTACT_CAMERA_LIGHT_YEARS matched to the wide Contact frame at the Hold start", () => {
+    const frame = galaxyHoldFrame(layout, false);
+    expect(CONTACT_CAMERA_LIGHT_YEARS).toBeCloseTo(length(frame.position) / SCALE.galaxyPerLightYear, 6);
+  });
+
   it("flies from Projects Intro straight to the Milky Way when there are no Astrophotos", () => {
     const noPhotos = buildTimeline({ projectCount: stars.length, astrophotoCount: 0 });
     const path = deepSkyFlightPath(layout, departure, [], { narrow: false });
@@ -198,7 +216,7 @@ describe("astrophotosIntroAnchors and astrophotoContentLayout", () => {
     const desktop = deepSkyFlightPath(layout, departure, targets, { narrow: false });
     const hold = timeline.holdOf("astrophotos")!;
     const pose = desktop.poseAt(sampleTimeline(timeline, hold.start))!;
-    const intro = astrophotosIntroAnchors(layout, targets);
+    const intro = astrophotosIntroAnchors(layout);
     const plate = onScreen(intro.plateAnchor, pose, 1440, 900);
     const heading = onScreen(intro.headingDesktopPosition, pose, 1440, 900);
 

@@ -169,8 +169,9 @@ const bulgeFragmentShader = /* glsl */ `
     float inside = 1.0 - smoothstep(0.14, 0.55, uOpacity);
     float weight = mix(uOpacity * 0.04, min(uOpacity * 3.0, 1.0), inside);
     vec3 glow = vec3(0.17, 0.115, 0.055) * outer + vec3(0.20, 0.145, 0.08) * core;
+    // No #include <colorspace_fragment>: additive blending on a no-bloom sRGB
+    // canvas would gamma-boost this glow before summing with the clouds/disk.
     gl_FragColor = vec4(glow * weight, 1.0);
-    #include <colorspace_fragment>
   }
 `;
 
@@ -244,8 +245,9 @@ const galaxyNebulaFragmentShader = /* glsl */ `
     float d = length(gl_PointCoord - 0.5) * 2.0;
     if (d > 1.0) discard;
     float falloff = exp(-d * d * 2.8) * (1.0 - d * d);
+    // No #include <colorspace_fragment>: gamma-encoding each small additive
+    // puff on a no-bloom sRGB canvas inflates overlapping clouds ~6-10x.
     gl_FragColor = vec4(vColor * (falloff * weight), 1.0);
-    #include <colorspace_fragment>
   }
 `;
 

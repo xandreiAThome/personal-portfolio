@@ -1,3 +1,6 @@
+import { CONTACT_CAMERA_LIGHT_YEARS } from "@/lib/sky/layout";
+import { deepSkyLightYears } from "@/lib/sky/readout";
+
 /** The Waypoints, by the id of their Section's HTML element. */
 export type WaypointId = "home" | "about" | "projects" | "astrophotos" | "contact";
 
@@ -26,5 +29,6 @@ export const WAYPOINTS: readonly Waypoint[] = [
   { sectionId: "projects", label: "Projects", readout: "4.2 light-years" },
   // The page sets the object and distance of the Astrophoto in view. See `DistanceReadout`.
   { sectionId: "astrophotos", label: "Astrophotos", readout: "Deep sky" },
-  { sectionId: "contact", label: "Contact", readout: "26,000 light-years to the galactic center" },
+  // The Contact camera's canonical distance from Earth, outside the Milky Way.
+  { sectionId: "contact", label: "Contact", readout: `~${deepSkyLightYears(CONTACT_CAMERA_LIGHT_YEARS)}` },
 ];

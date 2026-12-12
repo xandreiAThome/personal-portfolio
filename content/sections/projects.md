@@ -1,6 +1,6 @@
 ---
 heading: Projects
-eyebrow: Nearby stars
+eyebrow: Local Stellar Neighborhood
 exploreLabel: Start with the first project
 ---
 

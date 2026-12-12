@@ -25,7 +25,7 @@ export interface IntroIndexItem {
 
 interface SectionIntroHoldProps {
   waypoint: ItemWaypointId;
-  /** Eyebrow label, such as "Nearby stars" or "Deep sky". */
+  /** Eyebrow label, such as "Local Stellar Neighborhood" or "Deep sky". */
   eyebrow: string;
   /** Count label shown beside the eyebrow, such as "07 Projects". */
   countLabel: string;

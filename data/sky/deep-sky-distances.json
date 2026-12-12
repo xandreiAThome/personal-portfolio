@@ -33,5 +33,12 @@
     "cite": "Damiani et al. 2019",
     "source": "Damiani, Prisinzano, Micela & Sciortino 2019, A&A 623, A25 (Gaia DR2, the cluster NGC 6530 in the nebula)",
     "url": "https://arxiv.org/abs/1812.11402"
+  },
+  "NGC 6611": {
+    "lightYears": 5680,
+    "parsecs": 1740,
+    "cite": "Kuhn et al. 2019",
+    "source": "Kuhn, Hillenbrand, Sills, Feigelson & Getman 2019, ApJ 870, 32 (Gaia DR2, the cluster NGC 6611 in the Eagle Nebula)",
+    "url": "https://arxiv.org/abs/1807.02115"
   }
 }

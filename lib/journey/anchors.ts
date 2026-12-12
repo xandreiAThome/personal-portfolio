@@ -256,14 +256,11 @@ export function projectsIntroAnchors(layout: SceneLayout): ItemAnchors {
   );
 }
 
-/** The 3D anchors for the Astrophotos Intro Hold (heading + Intro Plate beside the deep-sky cluster). */
-export function astrophotosIntroAnchors(
-  layout: SceneLayout,
-  targets: readonly DeepSkyObjectPosition[],
-): ItemAnchors {
+/** The 3D anchors for the Astrophotos Intro Hold (heading + Intro Plate beside the Pillars of Creation). */
+export function astrophotosIntroAnchors(layout: SceneLayout): ItemAnchors {
   return itemAnchors(
-    astrophotosIntroFrame(layout, targets, false),
-    astrophotosIntroFrame(layout, targets, true),
+    astrophotosIntroFrame(layout, false),
+    astrophotosIntroFrame(layout, true),
     SECTION_INTRO_PLACEMENT,
   );
 }

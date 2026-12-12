@@ -1,10 +1,12 @@
 "use client";
 
 import { useMemo } from "react";
+import { LABEL_PRIORITY } from "@/lib/journey/label-overlap";
 import { deepSkyPosition, type SceneLayout } from "@/lib/sky/layout";
 import type { SkyPosition } from "@/lib/sky/coordinates";
 import { FadeGroup } from "./fade";
 import type { SceneLabel } from "./labels";
+import { PillarsOfCreation, pillarsLabelPosition } from "./pillars-of-creation";
 import { StarPoints, starPointData } from "./star-points";
 
 /**
@@ -22,9 +24,10 @@ export interface DeepSkyTarget extends SkyPosition {
 }
 
 /**
- * The names of the Astrophoto objects. The object in view has its Plate and
- * its 3D name, so its label steps aside. At the Astrophotos Intro, hovering an
- * object highlights its label.
+ * The names of the Astrophoto objects, plus the quiet landmark label for the
+ * Pillars of Creation (M16). The object in view has its Plate and its 3D name,
+ * so its label steps aside. At the Astrophotos Intro, hovering an object
+ * highlights its label and wins over the M16 landmark label on overlap.
  */
 export function deepSkyLabels(
   layout: SceneLayout,
@@ -32,23 +35,44 @@ export function deepSkyLabels(
   active: number | null,
   hovered: number | null = null,
 ): SceneLabel[] {
-  return targets.flatMap((target, index) =>
-    index === active
-      ? []
-      : [
-          {
-            id: `astrophoto-${target.slug}`,
-            position: deepSkyPosition(layout, target),
-            text: hovered === index ? target.name : target.label,
-            offset: 20,
-            strong: hovered === index,
-          },
-        ],
-  );
+  return [
+    ...targets.flatMap((target, index) =>
+      index === active
+        ? []
+        : [
+            {
+              id: `astrophoto-${target.slug}`,
+              position: deepSkyPosition(layout, target),
+              text: hovered === index ? target.name : target.label,
+              offset: 20,
+              strong: hovered === index,
+              priority: hovered === index ? LABEL_PRIORITY.activeProjectStar : LABEL_PRIORITY.projectStar,
+            },
+          ],
+    ),
+    {
+      id: "landmark-m16-pillars",
+      position: pillarsLabelPosition(layout),
+      text: "Pillars of Creation · M16",
+      offset: 18,
+      priority: LABEL_PRIORITY.nearbyStar,
+    },
+  ];
 }
 
-/** The objects of the Astrophotos, each in its true direction from Earth. */
-export function DeepSky({ layout, targets }: { layout: SceneLayout; targets: readonly DeepSkyTarget[] }) {
+/**
+ * The deep-sky layer: the Pillars of Creation at M16's true direction from
+ * Earth, plus the glowing markers of each Astrophoto's object.
+ */
+export function DeepSky({
+  layout,
+  targets,
+  particleShare,
+}: {
+  layout: SceneLayout;
+  targets: readonly DeepSkyTarget[];
+  particleShare: number;
+}) {
   const points = useMemo(
     () =>
       starPointData(
@@ -64,7 +88,8 @@ export function DeepSky({ layout, targets }: { layout: SceneLayout; targets: rea
 
   return (
     <FadeGroup part="deepSky">
-      <StarPoints points={points} />
+      <PillarsOfCreation layout={layout} particleShare={particleShare} />
+      <StarPoints points={points} renderOrder={3} />
     </FadeGroup>
   );
 }
