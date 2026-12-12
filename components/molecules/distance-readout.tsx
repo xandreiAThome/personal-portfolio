@@ -95,7 +95,7 @@ export function DistanceReadout({ readouts, astrophotoReadouts }: DistanceReadou
           else if (isAboutHold(sample)) show(orbitText, "Earth orbit");
           else if (isSkillsHold(sample)) show(readouts?.about ?? WAYPOINT_READOUT.about, null);
           else if (isHoldAt(sample, "projects")) {
-            show(readouts?.projects ?? WAYPOINT_READOUT.projects, "Nearby stars");
+            show(readouts?.projects ?? WAYPOINT_READOUT.projects, "Local Stellar Neighborhood");
           } else if (isHoldAt(sample, "astrophotos")) {
             const value = readouts?.astrophotos ?? WAYPOINT_READOUT.astrophotos;
             show(value, value === WAYPOINT_READOUT.astrophotos ? null : "Deep sky");

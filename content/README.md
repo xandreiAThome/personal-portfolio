@@ -41,7 +41,7 @@ Each item in `socialLinks` has these fields:
 
 The `photo` in `about.md` shows in the About Section.
 
-In `projects.md` and `astrophotos.md`, `eyebrow` is the small label above the intro, for example `Nearby stars`, and `exploreLabel` is the text on the button that flies to the first Project or Astrophoto, for example `Start with the first project`. The `eyebrow` of `astrophotos.md` is also the distance readout at the Astrophotos when no photo has a known distance.
+In `projects.md` and `astrophotos.md`, `eyebrow` is the small label above the intro, for example `Local Stellar Neighborhood`, and `exploreLabel` is the text on the button that flies to the first Project or Astrophoto, for example `Start with the first project`. The `eyebrow` of `astrophotos.md` is also the distance readout at the Astrophotos when no photo has a known distance.
 
 ## Project files
 

@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { LABEL_PRIORITY } from "@/lib/journey/label-overlap";
+import { projectsIntroFrame } from "@/lib/journey/star-flight";
 import { nearbyStarPosition, type SceneLayout } from "@/lib/sky/layout";
 import { NEARBY_STARS, type NearbyStar } from "@/lib/sky/stars";
 import { starColor } from "@/lib/sky/star-color";
@@ -18,9 +19,20 @@ export interface ProjectStar {
 }
 
 /**
- * The names of the nearby stars and the Sun. The Project stars win over the
- * other stars when two labels overlap, and the star of the active or hovered
- * Project is drawn strong.
+ * Anchor point for the quiet `"Local Stellar Neighborhood"` sky label: just
+ * beneath the nearby-stars cluster at the Projects Intro overview, matching
+ * the vertical atlas-caption rhythm of `"Pillars of Creation · M16"`.
+ */
+function neighborhoodLabelPosition(layout: SceneLayout) {
+  const { up } = projectsIntroFrame(layout, false);
+  return scale(up, -750);
+}
+
+/**
+ * The names of the nearby stars, the Sun, and (at the Projects Intro overview)
+ * the quiet landmark label for the Local Stellar Neighborhood. The Project
+ * stars win over other labels on overlap, and the active or hovered Project
+ * star is drawn strong.
  */
 export function nearbyStarLabels(
   layout: SceneLayout,
@@ -47,6 +59,17 @@ export function nearbyStarLabels(
       priority: LABEL_PRIORITY.nearbyStar,
     })),
     { id: "nearby-Sun", position: [0, 0, 0], text: "Sun", offset: 16, priority: LABEL_PRIORITY.planet },
+    ...(activeProject === null
+      ? [
+          {
+            id: "landmark-local-stellar-neighborhood",
+            position: neighborhoodLabelPosition(layout),
+            text: "Local Stellar Neighborhood",
+            offset: 18,
+            priority: LABEL_PRIORITY.landmark,
+          },
+        ]
+      : []),
   ];
 }
 

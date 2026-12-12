@@ -149,7 +149,7 @@ const noExtras = () => ({});
 /**
  * The Projects and Astrophotos Section files: the heading and the Intro
  * Plate's copy, the small label above the intro (`eyebrow`, such as
- * "Nearby stars") and the label of the button that flies to the first entry
+ * "Local Stellar Neighborhood") and the label of the button that flies to the first entry
  * (`exploreLabel`, such as "Start with the first project").
  */
 const itemSectionFields = {

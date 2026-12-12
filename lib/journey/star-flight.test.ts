@@ -15,6 +15,8 @@ import {
 } from "./entry-view";
 import { starFlightPath, starFlightVisibility } from "./star-flight";
 import { buildTimeline, sampleTimeline } from "./timeline";
+import { nearbyStarLabels, type ProjectStar } from "@/components/organisms/scene/nearby-stars";
+import { LABEL_PRIORITY } from "./label-overlap";
 
 const layout = sceneLayout(new Date("2026-12-10T14:00:00Z"));
 const stars = ["Proxima Centauri", "Rigil Kentaurus", "Barnard's Star", "Sirius"].map(
@@ -160,6 +162,37 @@ describe("projectsIntroAnchors and projectContentLayout", () => {
       expect(plateHoldDistance).toBeGreaterThan(0);
       expect(content[index].mobileLeaderAnchor).toEqual(nearbyStarPosition(layout, star));
     });
+  });
+});
+
+describe("nearbyStarLabels Local Stellar Neighborhood landmark", () => {
+  const projectStars: ProjectStar[] = stars.map((star) => ({ slug: star.name, title: star.name, star }));
+  const landmark = (activeProject: number | null = null, hoveredProject: number | null = null) =>
+    nearbyStarLabels(layout, projectStars, activeProject, hoveredProject).find(
+      (label) => label.id === "landmark-local-stellar-neighborhood",
+    );
+
+  it("places the landmark label below the Sun at the Projects Intro Hold on wide and narrow screens", () => {
+    const hold = timeline.holdOf("projects")!;
+    for (const [narrow, width, height] of [
+      [false, 1440, 900],
+      [true, 390, 844],
+    ] as const) {
+      const path = starFlightPath(layout, stars, { narrow });
+      const pose = path.poseAt(sampleTimeline(timeline, hold.start))!;
+      const sunSeen = onScreen([0, 0, 0], pose, width, height);
+      const seen = onScreen(landmark()!.position, pose, width, height);
+      expect(seen.inFront).toBe(true);
+      expect(Math.abs(seen.x - sunSeen.x)).toBeLessThan(60);
+      expect(seen.y).toBeGreaterThan(sunSeen.y + 120);
+    }
+  });
+
+  it("steps aside while a Project is open and ranks below Project stars on overlap", () => {
+    expect(landmark(0)).toBeUndefined();
+    expect(landmark()!.text).toBe("Local Stellar Neighborhood");
+    expect(landmark()!.priority).toBeGreaterThan(LABEL_PRIORITY.nearbyStar);
+    expect(landmark()!.priority).toBeLessThan(LABEL_PRIORITY.projectStar);
   });
 });
 
