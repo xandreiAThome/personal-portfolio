@@ -13,7 +13,7 @@ import {
   ShaderMaterial,
   Vector3,
 } from "three";
-import { EARTH_SURFACE_POS } from "@/lib/journey/earth-to-sun";
+import { EARTH_SURFACE_POS } from "@/features/journey/lib/earth-to-sun";
 import visibleStars from "@/data/sky/stars.json";
 import constellationLines from "@/data/sky/constellation-lines.json";
 import { horizonDirection } from "@/features/sky/lib/coordinates";
@@ -32,7 +32,7 @@ import {
 import { starBrightness, starColor, starPixelSize } from "@/features/sky/lib/star-color";
 import { twinkleStrength } from "@/features/sky/lib/twinkle";
 import { length, scale, type Vec3 } from "@/features/sky/lib/vector";
-import { FadeGroup } from "./fade";
+import { FadeGroup } from "@/features/journey/scene/fade";
 import { StarPoints, starPointData, type Twinkle } from "@/features/sky/scene/star-points";
 import { applySkyTextMask, SKY_TEXT_MASK_GLSL, skyTextMaskUniforms, type SkyTextMask } from "@/features/sky/scene/star-heading";
 

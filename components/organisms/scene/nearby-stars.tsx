@@ -1,14 +1,14 @@
 "use client";
 
 import { useMemo } from "react";
-import { LABEL_PRIORITY } from "@/lib/journey/label-overlap";
-import { projectsIntroFrame } from "@/lib/journey/star-flight";
+import { LABEL_PRIORITY } from "@/features/journey/lib/label-overlap";
+import { projectsIntroFrame } from "@/features/journey/lib/star-flight";
 import { nearbyStarPosition, type SceneLayout } from "@/features/sky/lib/layout";
 import { NEARBY_STARS, type NearbyStar } from "@/features/sky/lib/stars";
 import { starColor } from "@/features/sky/lib/star-color";
 import { scale } from "@/features/sky/lib/vector";
-import { FadeGroup } from "./fade";
-import type { SceneLabel } from "./labels";
+import { FadeGroup } from "@/features/journey/scene/fade";
+import type { SceneLabel } from "@/features/journey/scene/labels";
 import { StarPoints, starPointData } from "@/features/sky/scene/star-points";
 
 /** A Project and the nearby star where it sits. */

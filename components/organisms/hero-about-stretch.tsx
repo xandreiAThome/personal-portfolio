@@ -9,16 +9,16 @@ import { Markdown } from "@/shared/ui/markdown";
 import { HeroActions, ResumeDialog } from "@/components/molecules/hero-actions";
 import { HeroSection } from "@/components/organisms/hero-section";
 import { AboutSection } from "@/components/organisms/about-section";
-import { useJourney } from "@/components/organisms/journey-provider";
-import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
-import { Plate } from "@/components/organisms/scene/plate-stage";
-import { CaptionBox, CaptionLeaderLine, usePhoneCaption } from "@/components/organisms/phone-caption";
+import { useJourney } from "@/features/journey/organisms/journey-provider";
+import { JOURNEY_STOP_ATTRIBUTE } from "@/features/journey/lib/plate-focus";
+import { Plate } from "@/features/journey/scene/plate-stage";
+import { CaptionBox, CaptionLeaderLine, usePhoneCaption } from "@/features/journey/organisms/phone-caption";
 import type { Section } from "@/lib/content";
-import { anchoredContentLayout } from "@/lib/journey/anchors";
-import { EARTH_GLOBE } from "@/lib/journey/earth-to-sun";
-import { entryFlightCaption, sampleEntryView } from "@/lib/journey/entry-view";
-import { flightCaptionAt } from "@/lib/journey/readout-text";
-import { aboutPlateState, heroPlateState } from "@/lib/journey/plate";
+import { anchoredContentLayout } from "@/features/journey/lib/anchors";
+import { EARTH_GLOBE } from "@/features/journey/lib/earth-to-sun";
+import { entryFlightCaption, sampleEntryView } from "@/features/journey/lib/entry-view";
+import { flightCaptionAt } from "@/features/journey/lib/readout-text";
+import { aboutPlateState, heroPlateState } from "@/features/journey/lib/plate";
 import {
   isAboutHold,
   isAboutToSkillsFlight,
@@ -26,7 +26,7 @@ import {
   isHomeToAboutFlight,
   ramp,
   sampleTimeline,
-} from "@/lib/journey/timeline";
+} from "@/features/journey/lib/timeline";
 import { formatCoordinates, MANILA } from "@/features/sky/lib/place";
 import { cn } from "@/shared/lib/utils";
 

@@ -1,4 +1,4 @@
-import { EARTH_RADIUS } from "@/lib/journey/earth-to-sun";
+import { EARTH_RADIUS } from "@/features/journey/lib/earth-to-sun";
 import { length, type Vec3 } from "./vector";
 
 /** Below this height above the ground, in scene units, the stars twinkle at full strength. */

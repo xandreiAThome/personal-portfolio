@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/shared/lib/utils";
-import { useJourney } from "@/components/organisms/journey-provider";
+import { useJourney } from "@/features/journey/organisms/journey-provider";
 
 interface WaypointRailProps {
   /** The title of each Project, in `order`: shown as contextual sub-ticks in a Project Entry. */

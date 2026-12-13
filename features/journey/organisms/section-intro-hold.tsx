@@ -2,15 +2,15 @@
 
 import { useId, useLayoutEffect, useRef } from "react";
 import { ArrowRight, ChevronRight } from "lucide-react";
-import { ActionCue } from "@/components/atoms/action-cue";
+import { ActionCue } from "@/features/journey/atoms/action-cue";
 import { Markdown } from "@/shared/ui/markdown";
-import { useJourney } from "@/components/organisms/journey-provider";
-import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
-import { Plate } from "@/components/organisms/scene/plate-stage";
-import { CaptionBox, CaptionLeaderLine, usePhoneCaption } from "@/components/organisms/phone-caption";
-import { ITEM_PLATE_FIT_HEIGHT, type ItemAnchors } from "@/lib/journey/anchors";
-import { introPlateState, sampleEntryView } from "@/lib/journey/entry-view";
-import { sampleTimeline, type ItemWaypointId } from "@/lib/journey/timeline";
+import { useJourney } from "./journey-provider";
+import { JOURNEY_STOP_ATTRIBUTE } from "@/features/journey/lib/plate-focus";
+import { Plate } from "@/features/journey/scene/plate-stage";
+import { CaptionBox, CaptionLeaderLine, usePhoneCaption } from "./phone-caption";
+import { ITEM_PLATE_FIT_HEIGHT, type ItemAnchors } from "@/features/journey/lib/anchors";
+import { introPlateState, sampleEntryView } from "@/features/journey/lib/entry-view";
+import { sampleTimeline, type ItemWaypointId } from "@/features/journey/lib/timeline";
 import { cn } from "@/shared/lib/utils";
 
 export interface IntroIndexItem {

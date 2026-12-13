@@ -3,17 +3,17 @@
 import { Component, useCallback, useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
-import type { JourneySceneProps } from "@/components/organisms/journey-scene";
-import { useJourney } from "@/components/organisms/journey-provider";
+import type { JourneySceneProps } from "./journey-scene";
+import { useJourney } from "@/features/journey/organisms/journey-provider";
 import {
   SceneLoadingScreen,
   type SceneLoadStage,
-} from "@/components/organisms/scene-loading-screen";
+} from "./scene-loading-screen";
 import { cn } from "@/shared/lib/utils";
 
 // The scene needs WebGL, so it renders only in the browser. Its code and the
 // sky data download only when `SceneBackdrop` first renders it.
-const JourneyScene = dynamic(() => import("@/components/organisms/journey-scene"), {
+const JourneyScene = dynamic(() => import("./journey-scene"), {
   ssr: false,
 });
 

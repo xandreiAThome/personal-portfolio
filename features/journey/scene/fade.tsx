@@ -4,14 +4,14 @@ import type React from "react";
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import type { Group, Material } from "three";
-import { activeArrival, arrivalVisibility } from "@/lib/journey/arrival";
-import { earthToSunVisibility, type ScenePart } from "@/lib/journey/earth-to-sun";
-import { blendByWaypoint } from "@/lib/journey/progress";
-import { PROJECTS_VISIBILITY, starFlightVisibility } from "@/lib/journey/star-flight";
-import { ASTROPHOTOS_VISIBILITY, deepSkyFlightVisibility } from "@/lib/journey/deep-sky-flight";
-import { sampleTimeline } from "@/lib/journey/timeline";
-import type { WaypointId } from "@/lib/journey/waypoints";
-import { useJourney } from "@/components/organisms/journey-provider";
+import { activeArrival, arrivalVisibility } from "@/features/journey/lib/arrival";
+import { earthToSunVisibility, type ScenePart } from "@/features/journey/lib/earth-to-sun";
+import { blendByWaypoint } from "@/features/journey/lib/progress";
+import { PROJECTS_VISIBILITY, starFlightVisibility } from "@/features/journey/lib/star-flight";
+import { ASTROPHOTOS_VISIBILITY, deepSkyFlightVisibility } from "@/features/journey/lib/deep-sky-flight";
+import { sampleTimeline } from "@/features/journey/lib/timeline";
+import type { WaypointId } from "@/features/journey/lib/waypoints";
+import { useJourney } from "@/features/journey/organisms/journey-provider";
 
 export type { ScenePart };
 

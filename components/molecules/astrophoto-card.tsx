@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { Maximize2 } from "lucide-react";
-import { ActionCue } from "@/components/atoms/action-cue";
+import { ActionCue } from "@/features/journey/atoms/action-cue";
 import { H3 } from "@/shared/ui/heading";
 import { FrameCorners, FrameLabel } from "@/shared/ui/frame";
 import { cn } from "@/shared/lib/utils";

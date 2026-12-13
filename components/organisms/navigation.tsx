@@ -5,9 +5,9 @@ import { motion } from "motion/react";
 import { IoIosMenu } from "react-icons/io";
 import { BrandMark } from "@/components/atoms/brand-mark";
 import { NavLink } from "@/components/molecules/nav-link";
-import { useJourney } from "@/components/organisms/journey-provider";
+import { useJourney } from "@/features/journey/organisms/journey-provider";
 import { REVEAL_TRANSITION } from "@/shared/lib/motion";
-import type { WaypointId } from "@/lib/journey/waypoints";
+import type { WaypointId } from "@/features/journey/lib/waypoints";
 import {
   DropdownMenu,
   DropdownMenuContent,

@@ -1,4 +1,4 @@
-import type { SceneMode } from "@/lib/scene-mode";
+import type { SceneMode } from "./scene-mode";
 import {
   holdScrollPx,
   type ItemWaypointId,

@@ -1,7 +1,7 @@
 "use client";
 
 import { FrameCorners } from "@/shared/ui/frame";
-import { useJourney } from "@/components/organisms/journey-provider";
+import { useJourney } from "@/features/journey/organisms/journey-provider";
 import { cn } from "@/shared/lib/utils";
 
 /**

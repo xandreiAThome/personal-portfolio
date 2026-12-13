@@ -13,7 +13,7 @@ import {
   trustsFrameRateVerdict,
   type FrameRateEvent,
   type Quality,
-} from "@/lib/scene-quality";
+} from "@/features/journey/lib/scene-quality";
 import {
   anchoredContentLayout,
   astrophotoContentLayout,
@@ -23,27 +23,27 @@ import {
   projectsIntroAnchors,
   type ContactAnchors,
   type ItemAnchors,
-} from "@/lib/journey/anchors";
+} from "@/features/journey/lib/anchors";
 import {
   aboutFramingWeight,
   applyAboutViewportFraming,
   EARTH_RADIUS,
   earthToSunPath,
-} from "@/lib/journey/earth-to-sun";
+} from "@/features/journey/lib/earth-to-sun";
 import {
   blendCameraPoses,
   entryPlateState,
   introPlateState,
   sampleEntryView,
   type EntryViewSample,
-} from "@/lib/journey/entry-view";
-import { activeArrival, arrivalPose, arrivalVisibility } from "@/lib/journey/arrival";
-import { CAMERA_FOV_DEG } from "@/lib/journey/hold-frame";
-import { contactPlateState } from "@/lib/journey/plate";
-import { cameraPose, type CameraPose } from "@/lib/journey/progress";
-import { ASTROPHOTOS_INTRO_DEPTH, DEEP_SKY_HOLD_DEPTH, deepSkyFlightPath } from "@/lib/journey/deep-sky-flight";
-import { itemIndexIn } from "@/lib/journey/step-scroll";
-import { PROJECTS_INTRO_DEPTH, STAR_HOLD_DEPTH, starFlightPath } from "@/lib/journey/star-flight";
+} from "@/features/journey/lib/entry-view";
+import { activeArrival, arrivalPose, arrivalVisibility } from "@/features/journey/lib/arrival";
+import { CAMERA_FOV_DEG } from "@/features/journey/lib/hold-frame";
+import { contactPlateState } from "@/features/journey/lib/plate";
+import { cameraPose, type CameraPose } from "@/features/journey/lib/progress";
+import { ASTROPHOTOS_INTRO_DEPTH, DEEP_SKY_HOLD_DEPTH, deepSkyFlightPath } from "@/features/journey/lib/deep-sky-flight";
+import { itemIndexIn } from "@/features/journey/lib/step-scroll";
+import { PROJECTS_INTRO_DEPTH, STAR_HOLD_DEPTH, starFlightPath } from "@/features/journey/lib/star-flight";
 import {
   flightAt,
   isAboutHold,
@@ -54,20 +54,20 @@ import {
   ramp,
   sampleTimeline,
   type ItemWaypointId,
-} from "@/lib/journey/timeline";
+} from "@/features/journey/lib/timeline";
 import { NARROW_SCREEN, useIsMobile } from "@/shared/lib/browser-support";
-import type { WaypointId } from "@/lib/journey/waypoints";
+import type { WaypointId } from "@/features/journey/lib/waypoints";
 import { deepSkyPosition, nearbyStarPosition, sceneLayout, type SceneLayout } from "@/features/sky/lib/layout";
 import { BACKGROUND_HEX } from "@/lib/theme";
 import type { HeadingPart } from "@/lib/content";
-import { useJourney, type JourneyFrameState } from "@/components/organisms/journey-provider";
-import { useCurrentWaypointId } from "@/components/organisms/scene/fade";
+import { useJourney, type JourneyFrameState } from "@/features/journey/organisms/journey-provider";
+import { useCurrentWaypointId } from "./fade";
 import {
   LabelLayer,
   LabelProjector,
   useLabelElements,
   type SceneLabel,
-} from "@/components/organisms/scene/labels";
+} from "./labels";
 import { HomeSky, homeSkyLabels } from "@/components/organisms/scene/home-sky";
 import { SolarSystem, solarSystemLabels } from "@/components/organisms/scene/solar-system";
 import {
@@ -91,8 +91,8 @@ import { EarthFlightObjects } from "@/components/organisms/scene/earth-flight";
 import { loadEarthTextures } from "@/components/organisms/scene/earth-surface";
 import { Heading3D, type HeadingLine } from "@/features/sky/scene/heading-3d";
 import { createSkyTextMask, StarHeading, type SkyTextMask } from "@/features/sky/scene/star-heading";
-import { PlateProjector } from "@/components/organisms/scene/plate-projector";
-import { SkyTargetPicker } from "@/components/organisms/scene/sky-picker";
+import { PlateProjector } from "./plate-projector";
+import { SkyTargetPicker } from "./sky-picker";
 
 /** What the labels of a Waypoint are made from. */
 interface LabelSources {

@@ -11,20 +11,20 @@ import {
   type LineSegments,
   type ShaderMaterial,
 } from "three";
-import { useJourney } from "@/components/organisms/journey-provider";
+import { useJourney } from "@/features/journey/organisms/journey-provider";
 import {
   EARTH_GLOBE,
   EARTH_RADIUS,
   MOON_RADIUS,
   moonPosition,
-} from "@/lib/journey/earth-to-sun";
-import { sampleTimeline } from "@/lib/journey/timeline";
+} from "@/features/journey/lib/earth-to-sun";
+import { sampleTimeline } from "@/features/journey/lib/timeline";
 import { seededRandom } from "@/shared/lib/random";
 import type { SceneLayout } from "@/features/sky/lib/layout";
 import { normalize, sub } from "@/features/sky/lib/vector";
 import { EarthSurface } from "./earth-surface";
-import { useEarthToSunVisibility } from "./fade";
-import { activeArrival } from "@/lib/journey/arrival";
+import { useEarthToSunVisibility } from "@/features/journey/scene/fade";
+import { activeArrival } from "@/features/journey/lib/arrival";
 
 /**
  * The 3D objects of the first long Flight (textured Earth + atmosphere halo,

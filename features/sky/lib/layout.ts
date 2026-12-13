@@ -1,5 +1,5 @@
-import type { CameraPose } from "@/lib/journey/progress";
-import type { WaypointId } from "@/lib/journey/waypoints";
+import type { CameraPose } from "@/features/journey/lib/progress";
+import type { WaypointId } from "@/features/journey/lib/waypoints";
 import {
   equatorialVector,
   horizonAngles,

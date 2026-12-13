@@ -2,14 +2,14 @@
 
 import type React from "react";
 import { useLayoutEffect, useRef } from "react";
-import { useJourney } from "@/components/organisms/journey-provider";
-import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
-import { entryId } from "@/lib/journey/step-scroll";
-import { Plate } from "@/components/organisms/scene/plate-stage";
-import { CaptionBox, CaptionLeaderLine, usePhoneCaption } from "@/components/organisms/phone-caption";
-import { ITEM_PLATE_FIT_HEIGHT, type ItemAnchors } from "@/lib/journey/anchors";
-import { entryPlateState, sampleEntryView } from "@/lib/journey/entry-view";
-import type { ItemWaypointId } from "@/lib/journey/timeline";
+import { useJourney } from "./journey-provider";
+import { JOURNEY_STOP_ATTRIBUTE } from "@/features/journey/lib/plate-focus";
+import { entryId } from "@/features/journey/lib/step-scroll";
+import { Plate } from "@/features/journey/scene/plate-stage";
+import { CaptionBox, CaptionLeaderLine, usePhoneCaption } from "./phone-caption";
+import { ITEM_PLATE_FIT_HEIGHT, type ItemAnchors } from "@/features/journey/lib/anchors";
+import { entryPlateState, sampleEntryView } from "@/features/journey/lib/entry-view";
+import type { ItemWaypointId } from "@/features/journey/lib/timeline";
 
 interface EntryPlateProps {
   /** The Waypoint of the item: a Project or an Astrophoto. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { WAYPOINTS } from "@/lib/journey/waypoints";
+import { WAYPOINTS } from "./waypoints";
 import {
   nextSectionHash,
   sectionHash,

@@ -7,9 +7,9 @@ import { FontLoader, TextGeometry, type Font } from "three-stdlib";
 import regularFontData from "@/data/fonts/instrument-serif-regular.json";
 import italicFontData from "@/data/fonts/instrument-serif-italic.json";
 import type { Vec3 } from "@/features/sky/lib/vector";
-import { LABEL_OBSTACLE_MIN_OPACITY, usePlateStage } from "@/components/organisms/scene/plate-stage";
-import { projectedPlaneRect, type PlaneRect } from "@/lib/journey/label-obstacles";
-import type { ScreenRect } from "@/lib/journey/label-overlap";
+import { LABEL_OBSTACLE_MIN_OPACITY, usePlateStage } from "@/features/journey/scene/plate-stage";
+import { projectedPlaneRect, type PlaneRect } from "@/features/journey/lib/label-obstacles";
+import type { ScreenRect } from "@/features/journey/lib/label-overlap";
 
 export interface HeadingRun {
   text: string;

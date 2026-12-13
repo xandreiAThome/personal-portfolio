@@ -7,15 +7,15 @@ import { ContactForm } from "@/components/molecules/contact-form";
 import { CreditsCaption, type DistanceSource } from "@/components/molecules/credits-caption";
 import { SectionHeading } from "@/shared/ui/section-heading";
 import { SocialLinks } from "@/components/molecules/social-links";
-import { useJourney } from "@/components/organisms/journey-provider";
-import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
-import { Plate, type PlateProjection } from "@/components/organisms/scene/plate-stage";
-import { CaptionBox, CaptionLeaderLine, usePhoneCaption } from "@/components/organisms/phone-caption";
+import { useJourney } from "@/features/journey/organisms/journey-provider";
+import { JOURNEY_STOP_ATTRIBUTE } from "@/features/journey/lib/plate-focus";
+import { Plate, type PlateProjection } from "@/features/journey/scene/plate-stage";
+import { CaptionBox, CaptionLeaderLine, usePhoneCaption } from "@/features/journey/organisms/phone-caption";
 import { useIsMobile } from "@/shared/lib/browser-support";
 import type { Section } from "@/lib/content";
-import { CONTACT_CARD_CONTENT_MAX_HEIGHT_CSS, contactAnchors, type PlateAnchor } from "@/lib/journey/anchors";
-import { contactPlateState } from "@/lib/journey/plate";
-import { sampleTimeline } from "@/lib/journey/timeline";
+import { CONTACT_CARD_CONTENT_MAX_HEIGHT_CSS, contactAnchors, type PlateAnchor } from "@/features/journey/lib/anchors";
+import { contactPlateState } from "@/features/journey/lib/plate";
+import { sampleTimeline } from "@/features/journey/lib/timeline";
 import type { Vec3 } from "@/features/sky/lib/vector";
 
 interface ContactStretchProps {

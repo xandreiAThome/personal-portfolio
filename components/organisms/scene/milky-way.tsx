@@ -19,8 +19,8 @@ import { NARROW_SCREEN } from "@/shared/lib/browser-support";
 import { seededRandom } from "@/shared/lib/random";
 import { GALACTIC_CENTER_LIGHT_YEARS, SCALE, type SceneLayout } from "@/features/sky/lib/layout";
 import { cross } from "@/features/sky/lib/vector";
-import { FadeGroup } from "./fade";
-import type { SceneLabel } from "./labels";
+import { FadeGroup } from "@/features/journey/scene/fade";
+import type { SceneLabel } from "@/features/journey/scene/labels";
 import { StarPoints, starPointData, type StarPoint, type StarPointData } from "@/features/sky/scene/star-points";
 
 const LY = SCALE.galaxyPerLightYear;

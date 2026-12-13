@@ -5,24 +5,24 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { useLenis } from "lenis/react";
 import { ArrowRight } from "lucide-react";
-import { ActionCue } from "@/components/atoms/action-cue";
+import { ActionCue } from "@/features/journey/atoms/action-cue";
 import { Badge } from "@/shared/ui/badge";
 import { FrameLabel } from "@/shared/ui/frame";
 import { Markdown } from "@/shared/ui/markdown";
 import { Tag } from "@/shared/ui/tag";
 import { OPEN_PROJECT_LABEL, ProjectCard } from "@/components/molecules/project-card";
 import { SectionHeading } from "@/shared/ui/section-heading";
-import { EntryPlate } from "@/components/organisms/entry-plate";
-import { useJourney } from "@/components/organisms/journey-provider";
+import { EntryPlate } from "@/features/journey/organisms/entry-plate";
+import { useJourney } from "@/features/journey/organisms/journey-provider";
 import { ProjectPanel } from "@/components/organisms/project-panel";
-import { SectionIntroHold } from "@/components/organisms/section-intro-hold";
+import { SectionIntroHold } from "@/features/journey/organisms/section-intro-hold";
 import type { Project, Section } from "@/lib/content";
 import {
   projectContentLayout,
   projectsIntroAnchors,
   type ItemAnchors,
-} from "@/lib/journey/anchors";
-import { plateNumber } from "@/lib/plate-number";
+} from "@/features/journey/lib/anchors";
+import { plateNumber } from "@/features/journey/lib/plate-number";
 import {
   PROJECT_CARD_SCROLL_MARGIN,
   projectHashTarget,

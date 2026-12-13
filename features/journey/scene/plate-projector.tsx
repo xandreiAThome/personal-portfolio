@@ -2,7 +2,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import type { PerspectiveCamera } from "three";
-import { usePlateStage } from "@/components/organisms/scene/plate-stage";
+import { usePlateStage } from "./plate-stage";
 
 /**
  * Updates CSS3D Plate transforms and mobile SVG leader lines every animation

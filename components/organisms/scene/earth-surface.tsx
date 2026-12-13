@@ -12,7 +12,7 @@ import {
   type Texture,
   type WebGLRenderer,
 } from "three";
-import { useJourney } from "@/components/organisms/journey-provider";
+import { useJourney } from "@/features/journey/organisms/journey-provider";
 import { NARROW_SCREEN } from "@/shared/lib/browser-support";
 import { earthBasis } from "@/features/sky/lib/earth-orientation";
 import { normalize, type Vec3 } from "@/features/sky/lib/vector";

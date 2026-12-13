@@ -3,16 +3,16 @@
 import { useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Vector3 } from "three";
-import { SkyLabel } from "@/components/atoms/sky-label";
+import { SkyLabel } from "@/features/journey/atoms/sky-label";
 import {
   LABEL_PRIORITY,
   resolveLabelOverlaps,
   type ProjectedLabelBox,
-} from "@/lib/journey/label-overlap";
+} from "@/features/journey/lib/label-overlap";
 import { NARROW_SCREEN } from "@/shared/lib/browser-support";
 import type { Vec3 } from "@/features/sky/lib/vector";
-import { canvasPixels } from "@/lib/journey/plate";
-import { usePlateStage } from "@/components/organisms/scene/plate-stage";
+import { canvasPixels } from "@/features/journey/lib/plate";
+import { usePlateStage } from "./plate-stage";
 
 /** How far, in CSS pixels, labels keep clear of a Plate, a phone caption or a 3D heading. */
 const OBSTACLE_MARGIN_PX = 6;

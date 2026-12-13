@@ -27,15 +27,15 @@ import {
   type PlateAlign,
   plateFitScale,
   plateWorldScale,
-} from "@/lib/journey/plate";
+} from "@/features/journey/lib/plate";
 import { cn } from "@/shared/lib/utils";
 import { FrameCorners } from "@/shared/ui/frame";
 import { dot, sub, type Vec3 } from "@/features/sky/lib/vector";
-import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
-import { visibleGlobePoint, type Globe } from "@/lib/journey/globe-point";
-import { anchoredRect, leaderOrigin, projectedPlaneRect } from "@/lib/journey/label-obstacles";
-import type { ScreenRect } from "@/lib/journey/label-overlap";
-import type { JourneyStopId } from "@/lib/journey/step-scroll";
+import { JOURNEY_STOP_ATTRIBUTE } from "@/features/journey/lib/plate-focus";
+import { visibleGlobePoint, type Globe } from "@/features/journey/lib/globe-point";
+import { anchoredRect, leaderOrigin, projectedPlaneRect } from "@/features/journey/lib/label-obstacles";
+import type { ScreenRect } from "@/features/journey/lib/label-overlap";
+import type { JourneyStopId } from "@/features/journey/lib/step-scroll";
 
 /** Geometric anchor and resting pose for projecting one Plate into the 3D scene. */
 export interface PlateProjection {

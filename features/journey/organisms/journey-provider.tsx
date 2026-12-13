@@ -20,20 +20,20 @@ import {
   type CameraPose,
   type HoldRange,
   type JourneyProgress,
-} from "@/lib/journey/progress";
+} from "@/features/journey/lib/progress";
 import {
   anchoredStretchEnd,
   buildTimeline,
   sampleTimeline,
   type ItemWaypointId,
   type JourneyTimeline,
-} from "@/lib/journey/timeline";
+} from "@/features/journey/lib/timeline";
 import {
   flightDistanceOptions,
   type AstrophotoTargetDistance,
   type FlightDistanceOptions,
   type ProjectStarDistance,
-} from "@/lib/journey/readout-text";
+} from "@/features/journey/lib/readout-text";
 import {
   buildControlledStops,
   canScrollInDirection,
@@ -57,7 +57,7 @@ import {
   type JourneyStopId,
   type ScrollDirection,
   type StepScrollState,
-} from "@/lib/journey/step-scroll";
+} from "@/features/journey/lib/step-scroll";
 import {
   createIdleEntryView,
   currentEntry,
@@ -75,31 +75,31 @@ import {
   wrapEntryIndex,
   type EntryViewState,
   type EntryRef,
-} from "@/lib/journey/entry-view";
-import { WAYPOINTS, type Waypoint, type WaypointId } from "@/lib/journey/waypoints";
+} from "@/features/journey/lib/entry-view";
+import { WAYPOINTS, type Waypoint, type WaypointId } from "@/features/journey/lib/waypoints";
 import {
   sampleArrival,
   shouldPlayArrival,
   skipArrival,
   startArrival,
   type ArrivalState,
-} from "@/lib/journey/arrival";
+} from "@/features/journey/lib/arrival";
 import { useAccessibleMode, useReducedMotion, useWebGL } from "@/shared/lib/browser-support";
 import {
   homeSkyTime,
   sceneMode,
   showAccessibleModeOption,
   type SceneMode,
-} from "@/lib/scene-mode";
+} from "@/features/journey/lib/scene-mode";
 import { sceneLayout, type SceneLayout } from "@/features/sky/lib/layout";
 import {
   nextSectionHash,
   replaceUrlHash,
   sectionIdFromHash,
   stopSectionId,
-} from "@/lib/section-hash";
-import { PlateStageProvider } from "@/components/organisms/scene/plate-stage";
-import { usePlateFocusFlights } from "@/lib/journey/plate-focus";
+} from "@/features/journey/lib/section-hash";
+import { PlateStageProvider } from "@/features/journey/scene/plate-stage";
+import { usePlateFocusFlights } from "@/features/journey/lib/plate-focus";
 
 export type { EntryRef };
 

@@ -2,12 +2,12 @@
 
 import { useEffect, useRef } from "react";
 import { FrameCorners } from "@/shared/ui/frame";
-import { useJourney } from "@/components/organisms/journey-provider";
-import { activeArrival, arrivalReadout } from "@/lib/journey/arrival";
-import { entryReadout, sampleEntryView } from "@/lib/journey/entry-view";
-import { EARTH_ORBIT_DISTANCE_KM, formatFlightDistance, liveReadout } from "@/lib/journey/readout-text";
-import { isAboutHold, isHoldAt, isSkillsHold, sampleTimeline } from "@/lib/journey/timeline";
-import { WAYPOINTS, type WaypointId } from "@/lib/journey/waypoints";
+import { useJourney } from "@/features/journey/organisms/journey-provider";
+import { activeArrival, arrivalReadout } from "@/features/journey/lib/arrival";
+import { entryReadout, sampleEntryView } from "@/features/journey/lib/entry-view";
+import { EARTH_ORBIT_DISTANCE_KM, formatFlightDistance, liveReadout } from "@/features/journey/lib/readout-text";
+import { isAboutHold, isHoldAt, isSkillsHold, sampleTimeline } from "@/features/journey/lib/timeline";
+import { WAYPOINTS, type WaypointId } from "@/features/journey/lib/waypoints";
 import { formatManilaTime } from "@/features/sky/lib/readout";
 import { cn } from "@/shared/lib/utils";
 

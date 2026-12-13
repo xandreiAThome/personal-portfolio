@@ -2,10 +2,10 @@
 
 import { ArrowLeft, ArrowRight, ArrowUp, ChevronsUp, Mouse } from "lucide-react";
 import { FrameCorners } from "@/shared/ui/frame";
-import { useJourney } from "@/components/organisms/journey-provider";
-import { entryScrollHint } from "@/lib/journey/entry-view";
-import type { ItemWaypointId, JourneyTimeline } from "@/lib/journey/timeline";
-import { WAYPOINTS } from "@/lib/journey/waypoints";
+import { useJourney } from "@/features/journey/organisms/journey-provider";
+import { entryScrollHint } from "@/features/journey/lib/entry-view";
+import type { ItemWaypointId, JourneyTimeline } from "@/features/journey/lib/timeline";
+import { WAYPOINTS } from "@/features/journey/lib/waypoints";
 
 /** The names in the entry bar's labels, for each Section with entries. */
 const ENTRY_NAMES: Record<ItemWaypointId, { sectionName: string; singular: string }> = {

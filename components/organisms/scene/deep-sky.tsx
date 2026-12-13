@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo } from "react";
-import { LABEL_PRIORITY } from "@/lib/journey/label-overlap";
+import { LABEL_PRIORITY } from "@/features/journey/lib/label-overlap";
 import { deepSkyPosition, type SceneLayout } from "@/features/sky/lib/layout";
 import type { SkyPosition } from "@/features/sky/lib/coordinates";
-import { FadeGroup } from "./fade";
-import type { SceneLabel } from "./labels";
+import { FadeGroup } from "@/features/journey/scene/fade";
+import type { SceneLabel } from "@/features/journey/scene/labels";
 import { PillarsOfCreation, pillarsLabelPosition } from "./pillars-of-creation";
 import { StarPoints, starPointData } from "@/features/sky/scene/star-points";
 

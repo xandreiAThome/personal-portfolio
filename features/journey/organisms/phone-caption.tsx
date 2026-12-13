@@ -3,8 +3,8 @@
 import type React from "react";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { FrameCorners } from "@/shared/ui/frame";
-import { LABEL_OBSTACLE_MIN_OPACITY, LeaderLine, usePlateStage } from "@/components/organisms/scene/plate-stage";
-import type { Globe } from "@/lib/journey/globe-point";
+import { LABEL_OBSTACLE_MIN_OPACITY, LeaderLine, usePlateStage } from "@/features/journey/scene/plate-stage";
+import type { Globe } from "@/features/journey/lib/globe-point";
 import type { Vec3 } from "@/features/sky/lib/vector";
 import { cn } from "@/shared/lib/utils";
 

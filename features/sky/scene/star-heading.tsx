@@ -15,13 +15,13 @@ import {
   Vector4,
 } from "three";
 import type { Font } from "three-stdlib";
-import { useJourney } from "@/components/organisms/journey-provider";
-import { sampleArrival } from "@/lib/journey/arrival";
+import { useJourney } from "@/features/journey/organisms/journey-provider";
+import { sampleArrival } from "@/features/journey/lib/arrival";
 import { getHeadingFonts, type HeadingLine } from "./heading-3d";
-import { LABEL_OBSTACLE_MIN_OPACITY, usePlateStage } from "@/components/organisms/scene/plate-stage";
-import { CAMERA_FOV_DEG } from "@/lib/journey/hold-frame";
-import { projectedPlaneRect, type PlaneRect } from "@/lib/journey/label-obstacles";
-import type { ScreenRect } from "@/lib/journey/label-overlap";
+import { LABEL_OBSTACLE_MIN_OPACITY, usePlateStage } from "@/features/journey/scene/plate-stage";
+import { CAMERA_FOV_DEG } from "@/features/journey/lib/hold-frame";
+import { projectedPlaneRect, type PlaneRect } from "@/features/journey/lib/label-obstacles";
+import type { ScreenRect } from "@/features/journey/lib/label-overlap";
 import { SCALE } from "@/features/sky/lib/layout";
 import {
   GATHER,

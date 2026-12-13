@@ -10,14 +10,14 @@ import {
   Vector3,
   type Mesh,
 } from "three";
-import { LABEL_PRIORITY } from "@/lib/journey/label-overlap";
+import { LABEL_PRIORITY } from "@/features/journey/lib/label-overlap";
 import type { SceneLayout } from "@/features/sky/lib/layout";
 import { skillConstellation, trimmedConstellationSegment } from "@/features/sky/lib/skill-constellation";
 import { drawSkillIconToCanvas, skillIconFor } from "@/features/sky/lib/skill-icons";
 import { add, scale, type Vec3 } from "@/features/sky/lib/vector";
-import { FadeGroup } from "./fade";
-import type { SceneLabel } from "./labels";
-import { canvasPixels } from "@/lib/journey/plate";
+import { FadeGroup } from "@/features/journey/scene/fade";
+import type { SceneLabel } from "@/features/journey/scene/labels";
+import { canvasPixels } from "@/features/journey/lib/plate";
 
 /** Constellation spread in scene units, adapted for desktop vs narrow phone screens. */
 const SPREAD = {

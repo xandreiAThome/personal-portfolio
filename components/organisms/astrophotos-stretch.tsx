@@ -4,23 +4,23 @@ import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { useLenis } from "lenis/react";
 import { Maximize2 } from "lucide-react";
-import { ActionCue } from "@/components/atoms/action-cue";
+import { ActionCue } from "@/features/journey/atoms/action-cue";
 import { FrameLabel } from "@/shared/ui/frame";
 import { Markdown } from "@/shared/ui/markdown";
 import { AstrophotoCard, VIEW_PHOTO_LABEL } from "@/components/molecules/astrophoto-card";
 import { SectionHeading } from "@/shared/ui/section-heading";
 import { AstrophotoViewer } from "@/components/organisms/astrophoto-viewer";
-import { EntryPlate } from "@/components/organisms/entry-plate";
-import { useJourney } from "@/components/organisms/journey-provider";
-import { SectionIntroHold } from "@/components/organisms/section-intro-hold";
+import { EntryPlate } from "@/features/journey/organisms/entry-plate";
+import { useJourney } from "@/features/journey/organisms/journey-provider";
+import { SectionIntroHold } from "@/features/journey/organisms/section-intro-hold";
 import { useIsMobile } from "@/shared/lib/browser-support";
 import type { Astrophoto, Section } from "@/lib/content";
 import {
   astrophotoContentLayout,
   astrophotosIntroAnchors,
   type ItemAnchors,
-} from "@/lib/journey/anchors";
-import { plateNumber } from "@/lib/plate-number";
+} from "@/features/journey/lib/anchors";
+import { plateNumber } from "@/features/journey/lib/plate-number";
 import { astrophotoReadout, catalogNames, deepSkyReadout } from "@/features/sky/lib/readout";
 
 interface AstrophotosStretchProps {

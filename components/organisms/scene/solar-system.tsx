@@ -1,13 +1,13 @@
 "use client";
 
 import { useMemo } from "react";
-import { LABEL_PRIORITY } from "@/lib/journey/label-overlap";
+import { LABEL_PRIORITY } from "@/features/journey/lib/label-overlap";
 import type { PlanetName } from "@/features/sky/lib/planets";
 import type { SceneLayout, ScenePlanet } from "@/features/sky/lib/layout";
 import type { Vec3 } from "@/features/sky/lib/vector";
-import { FadeGroup } from "./fade";
+import { FadeGroup } from "@/features/journey/scene/fade";
 import { PLANET_MAPS, PlanetSurface } from "./planet-surface";
-import type { SceneLabel } from "./labels";
+import type { SceneLabel } from "@/features/journey/scene/labels";
 
 /** Enlarged radii, in scene units (1 AU is 12 units). See docs/adr/0002. */
 const PLANETS: Record<PlanetName, { radius: number; color: Vec3 }> = {

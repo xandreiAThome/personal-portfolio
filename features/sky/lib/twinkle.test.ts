@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EARTH_RADIUS, EARTH_SURFACE_POS } from "@/lib/journey/earth-to-sun";
+import { EARTH_RADIUS, EARTH_SURFACE_POS } from "@/features/journey/lib/earth-to-sun";
 import { TWINKLE_FULL_ALTITUDE, TWINKLE_NONE_ALTITUDE, twinkleStrength } from "./twinkle";
 
 const atAltitude = (altitude: number): [number, number, number] => [0, EARTH_RADIUS + altitude, 0];

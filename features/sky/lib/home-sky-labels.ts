@@ -1,4 +1,4 @@
-import { LABEL_PRIORITY } from "@/lib/journey/label-overlap";
+import { LABEL_PRIORITY } from "@/features/journey/lib/label-overlap";
 import { horizonAngles, horizonDirection } from "./coordinates";
 import { SCALE, type SceneLayout } from "./layout";
 import type { PlanetName } from "./planets";

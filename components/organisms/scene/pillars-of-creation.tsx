@@ -19,8 +19,8 @@ import {
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { NARROW_SCREEN } from "@/shared/lib/browser-support";
-import { astrophotosIntroFrame } from "@/lib/journey/deep-sky-flight";
-import { orthogonalUp } from "@/lib/journey/earth-to-sun";
+import { astrophotosIntroFrame } from "@/features/journey/lib/deep-sky-flight";
+import { orthogonalUp } from "@/features/journey/lib/earth-to-sun";
 import { seededRandom } from "@/shared/lib/random";
 import { deepSkyPosition, PILLARS_OF_CREATION, type SceneLayout } from "@/features/sky/lib/layout";
 import { add, cross, normalize, scale, sub, type Vec3 } from "@/features/sky/lib/vector";

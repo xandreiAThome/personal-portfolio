@@ -1,6 +1,6 @@
-import type { JourneyStopId } from "@/lib/journey/step-scroll";
-import { parseEntryId } from "@/lib/journey/step-scroll";
-import type { Waypoint, WaypointId } from "@/lib/journey/waypoints";
+import type { JourneyStopId } from "./step-scroll";
+import { parseEntryId } from "./step-scroll";
+import type { Waypoint, WaypointId } from "./waypoints";
 import { projectSlug } from "@/lib/project-hash";
 
 /** The URL hash fragment for a Section's Waypoint id, such as `#about`. */
