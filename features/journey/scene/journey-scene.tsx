@@ -57,7 +57,7 @@ import {
 } from "@/features/journey/lib/timeline";
 import { NARROW_SCREEN, useIsMobile } from "@/shared/lib/browser-support";
 import { deepSkyPosition, nearbyStarPosition, sceneLayout, type SceneLayout } from "@/features/sky/lib/layout";
-import { BACKGROUND_HEX } from "@/features/site/lib/theme";
+import { BACKGROUND_HEX } from "@/shared/lib/theme";
 import type { HeadingPart } from "@/features/content/lib";
 import { useJourney, type JourneyFrameState } from "@/features/journey/organisms/journey-provider";
 import { useCurrentWaypointId } from "./fade";

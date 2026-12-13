@@ -27,9 +27,9 @@ import {
   PROJECT_CARD_SCROLL_MARGIN,
   projectHashTarget,
   projectId,
-  projectSlug,
   useProjectHash,
 } from "@/features/projects/lib/project-hash";
+import { projectSlug } from "@/features/journey/lib/project-hash";
 import { lightYears } from "@/features/sky/lib/readout";
 import { useIsMobile } from "@/shared/lib/browser-support";
 

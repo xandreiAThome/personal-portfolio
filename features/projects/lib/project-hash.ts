@@ -1,6 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
-
-const PREFIX = "#project-";
+import { projectSlug } from "@/features/journey/lib/project-hash";
 
 /**
  * The id of a Project's card. As a URL hash, `#project-<slug>`, it opens the
@@ -8,22 +7,6 @@ const PREFIX = "#project-";
  */
 export function projectId(slug: string) {
   return `project-${slug}`;
-}
-
-/**
- * The slug of the Project that a URL hash opens, or null when the hash names
- * no known Project or is malformed.
- */
-export function projectSlug(hash: string, slugs: readonly string[]): string | null {
-  if (!hash.startsWith(PREFIX)) return null;
-  let slug: string;
-  try {
-    slug = decodeURIComponent(hash.slice(PREFIX.length));
-  } catch {
-    // A malformed percent-encoding, such as `#project-%E0`.
-    return null;
-  }
-  return slugs.includes(slug) ? slug : null;
 }
 
 /**
