@@ -3,10 +3,10 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { FrameCorners } from "@/shared/ui/frame";
 import { Markdown } from "@/shared/ui/markdown";
-import { ContactForm } from "@/components/molecules/contact-form";
+import { ContactForm } from "./contact-form";
 import { CreditsCaption, type DistanceSource } from "@/components/molecules/credits-caption";
 import { SectionHeading } from "@/shared/ui/section-heading";
-import { SocialLinks } from "@/components/molecules/social-links";
+import { SocialLinks } from "./social-links";
 import { useJourney } from "@/features/journey/organisms/journey-provider";
 import { JOURNEY_STOP_ATTRIBUTE } from "@/features/journey/lib/plate-focus";
 import { Plate, type PlateProjection } from "@/features/journey/scene/plate-stage";

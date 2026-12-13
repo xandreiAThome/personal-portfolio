@@ -2,7 +2,7 @@ import { Navigation } from "@/components/organisms/navigation";
 import { HeroAboutStretch } from "@/features/home/organisms/hero-about-stretch";
 import { ProjectsStretch } from "@/features/projects/organisms/projects-stretch";
 import { AstrophotosStretch } from "@/features/astrophotos/organisms/astrophotos-stretch";
-import { ContactStretch } from "@/components/organisms/contact-stretch";
+import { ContactStretch } from "@/features/contact/contact-stretch";
 import { JourneyProvider } from "@/features/journey/organisms/journey-provider";
 import { SceneBackdrop } from "@/features/journey/scene/scene-backdrop";
 import { WaypointRail } from "@/features/journey/molecules/waypoint-rail";
