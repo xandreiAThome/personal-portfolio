@@ -313,8 +313,31 @@ export interface ContactAnchors {
   card: PlateAnchor;
   /** The small mono credits caption under the galaxy, like the caption on an atlas plate. */
   credits: PlateAnchor;
-  /** The Sun ("you are here"), where the leader line points: from the phone caption and from the desktop card. */
+  /**
+   * Where the leader lines point: the true Sun on phones (the phone caption),
+   * and on wide screens the Sun marker as shifted with the galaxy (the
+   * desktop card), so the line always ends at the marker.
+   */
   leaderAnchor: Vec3;
+}
+
+/**
+ * How far right the Milky Way sits at the Contact Hold on wide screens, as
+ * tangent offsets per unit of the wide galaxy frame's depth, so the disk
+ * clears the contact card hanging on the left. The "you are here" Sun
+ * marker, its label, and the desktop card's leader line move with the
+ * galaxy by this shift (see `milkyWayContactShift`); on phones there is no
+ * shift and everything stays at the true Sun. The scene ramps the shift in
+ * only as the camera climbs out of the disk toward Contact, so inside the
+ * disk at Astrophotos the galaxy keeps its true position.
+ */
+export const MILKY_WAY_CONTACT_RIGHT_SHIFT = 0.18;
+
+/** The world-space vector of the Milky Way's desktop Contact Hold shift (zero on narrow screens). */
+export function milkyWayContactShift(layout: SceneLayout, narrow: boolean): Vec3 {
+  if (narrow) return [0, 0, 0];
+  const wide = galaxyHoldFrame(layout, false);
+  return scale(wide.right, MILKY_WAY_CONTACT_RIGHT_SHIFT * wide.depth);
 }
 
 /** Where the Contact content sits in the galaxy view, as tangent offsets (x right, y up) per unit of depth. */
@@ -358,7 +381,7 @@ export const CONTACT_CARD_CONTENT_MAX_HEIGHT_CSS = `calc(${((contactCaptionCente
  * column left of the "you are here" marker, and the credits
  * caption under the galaxy, placed in the galaxy camera frames on a wide screen and on a phone.
  */
-export function contactAnchors(layout: SceneLayout): ContactAnchors {
+export function contactAnchors(layout: SceneLayout, narrow = false): ContactAnchors {
   const wide = galaxyHoldFrame(layout, false);
   // Resting orientation turned away from the camera, so the Plates turn to face the visitor on arrival.
   const restTarget = add(wide.position, scale(wide.right, wide.depth * 0.55));
@@ -376,6 +399,6 @@ export function contactAnchors(layout: SceneLayout): ContactAnchors {
     headingDesktopSize: wide.depth * headingSize,
     card: plate(CONTACT_PLACEMENT.card),
     credits: plate(CONTACT_PLACEMENT.credits),
-    leaderAnchor: wide.object,
+    leaderAnchor: add(wide.object, milkyWayContactShift(layout, narrow)),
   };
 }

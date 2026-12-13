@@ -30,11 +30,13 @@ import {
 } from "@/features/home/scene/skill-constellation";
 import { NearbyStars, nearbyStarLabels, type ProjectStar } from "@/features/projects/scene/nearby-stars";
 import { DeepSky, deepSkyLabels, type DeepSkyTarget } from "@/features/astrophotos/scene/deep-sky";
-import { MILKY_WAY_LABELS, MilkyWay } from "@/features/contact/scene/milky-way";
+import { milkyWayLabels, MilkyWay } from "@/features/contact/scene/milky-way";
 
 /** What the labels of a Waypoint are made from. */
 export interface SceneLabelSources {
   layout: SceneLayout;
+  /** True on narrow (phone) screens, where framings differ. */
+  narrow: boolean;
   constellation: PlacedSkillConstellation;
   hoveredSkill: number | null;
   projectStars: readonly ProjectStar[];
@@ -87,7 +89,7 @@ export const sceneComposition: SceneComposition = {
       nearbyStarLabels(layout, projectStars, activeProject, hoveredProject),
     astrophotos: ({ layout, deepSkyTargets, activeAstrophoto, hoveredAstrophoto }) =>
       deepSkyLabels(layout, deepSkyTargets, activeAstrophoto, hoveredAstrophoto),
-    contact: () => MILKY_WAY_LABELS,
+    contact: ({ layout, narrow }) => milkyWayLabels(layout, narrow),
   },
   placeSkillConstellation,
   loadEarthTextures,

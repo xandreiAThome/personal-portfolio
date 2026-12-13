@@ -21,7 +21,7 @@ import { seededRandom } from "@/shared/lib/random";
 import { GALACTIC_CENTER_LIGHT_YEARS, SCALE, type SceneLayout } from "@/features/sky/lib/layout";
 import { cross } from "@/features/sky/lib/vector";
 import { FadeGroup } from "@/features/journey/scene/fade";
-import { galaxyHoldFrame } from "@/features/journey/lib/deep-sky-flight";
+import { milkyWayContactShift } from "@/features/journey/lib/anchors";
 import type { SceneLabel } from "@/features/journey/scene/labels";
 import { StarPoints, starPointData, type StarPoint, type StarPointData } from "@/features/sky/scene/star-points";
 
@@ -30,14 +30,13 @@ const DISK_RADIUS = 50_000 * LY;
 const STAR_POINTS = 26_000;
 const NEBULA_POINTS = 7_500;
 /**
- * How far right the galaxy sits at the Contact Hold on wide screens, as
- * tangent offsets per unit of the wide galaxy frame's depth, so the disk
- * clears the contact card hanging on the left. The shift ramps in only as
- * the camera climbs out of the disk toward Contact (by distance from the
- * Sun): inside the disk, at Astrophotos, the galaxy keeps its true
- * position relative to the Sun.
+ * The desktop Contact Hold right-shift (`milkyWayContactShift` in
+ * journey/lib/anchors) ramps in only as the camera climbs out of the disk
+ * toward Contact, by distance from the Sun: inside the disk, at
+ * Astrophotos, the galaxy and the Sun marker keep their true positions.
+ * The marker and its label move with the galaxy, so their relation to the
+ * disk never changes.
  */
-const CONTACT_DESKTOP_RIGHT_SHIFT = 0.18;
 const CONTACT_SHIFT_START_DISTANCE = 6_000;
 const CONTACT_SHIFT_FULL_DISTANCE = 18_000;
 
@@ -280,13 +279,22 @@ declare module "@react-three/fiber" {
 }
 
 /**
- * The label of the Sun in the Milky Way. The Sun is at the scene origin. The
- * label sits right of the Sun: the contact card is on its left, and a label
- * that touched the card would hide.
+ * The label of the Sun in the Milky Way. The Sun is at the scene origin,
+ * shifted with the galaxy on wide screens (see `milkyWayContactShift`), so
+ * the label stays on the marker. The label sits right of the Sun: the
+ * contact card is on its left, and a label that touched the card would hide.
  */
-export const MILKY_WAY_LABELS: SceneLabel[] = [
-  { id: "you-are-here", position: [0, 0, 0], text: "You are here", side: "right", strong: true },
-];
+export function milkyWayLabels(layout: SceneLayout, narrow: boolean): SceneLabel[] {
+  return [
+    {
+      id: "you-are-here",
+      position: milkyWayContactShift(layout, narrow),
+      text: "You are here",
+      side: "right",
+      strong: true,
+    },
+  ];
+}
 
 /**
  * The Milky Way seen from inside and outside:
@@ -303,28 +311,22 @@ export function MilkyWay({ layout, particleShare }: { layout: SceneLayout; parti
   const stars = useMemo(() => galaxyStarPoints(particleShare), [particleShare]);
   const nebula = useMemo(() => galaxyNebulaPoints(particleShare), [particleShare]);
   const isMobile = useIsMobile();
-  const wideFrame = useMemo(() => galaxyHoldFrame(layout, false), [layout]);
+  const contactShift = useMemo(() => milkyWayContactShift(layout, isMobile), [layout, isMobile]);
   const offsetGroup = useRef<Group>(null);
 
   // Nudge the galaxy right on wide screens as the camera climbs out to the
-  // Contact Hold (see CONTACT_DESKTOP_RIGHT_SHIFT). Phones keep the true
-  // framing, where the galaxy fits above the bottom caption.
+  // Contact Hold. Phones keep the true framing, where the galaxy fits
+  // above the bottom caption. The Sun marker is inside the offset group,
+  // so it moves with the galaxy and stays on the same point of the disk.
   useFrame(({ camera }) => {
     const group = offsetGroup.current;
     if (!group) return;
-    if (isMobile) {
-      group.position.set(0, 0, 0);
-      return;
-    }
-    const shift =
-      CONTACT_DESKTOP_RIGHT_SHIFT *
-      wideFrame.depth *
-      smoothstepBetween(camera.position.length(), CONTACT_SHIFT_START_DISTANCE, CONTACT_SHIFT_FULL_DISTANCE);
-    group.position.set(
-      wideFrame.right[0] * shift,
-      wideFrame.right[1] * shift,
-      wideFrame.right[2] * shift,
+    const ramp = smoothstepBetween(
+      camera.position.length(),
+      CONTACT_SHIFT_START_DISTANCE,
+      CONTACT_SHIFT_FULL_DISTANCE,
     );
+    group.position.set(contactShift[0] * ramp, contactShift[1] * ramp, contactShift[2] * ramp);
   });
 
   // Local frame: +x from the Sun toward the center (l = 0°), +y toward the
@@ -356,8 +358,8 @@ export function MilkyWay({ layout, particleShare }: { layout: SceneLayout; parti
           />
           <GalaxyCloudLayer data={stars} fragmentShader={galaxyStarsFragmentShader} maxPixels={7.5} />
         </group>
+        <YouAreHere />
       </group>
-      <YouAreHere />
     </FadeGroup>
   );
 }

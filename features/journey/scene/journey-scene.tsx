@@ -252,6 +252,7 @@ export default function JourneyScene({
     if (current === "about" && activeStop !== "skills") return [];
     return sceneComposition.labels[current]({
       layout,
+      narrow: isNarrow,
       constellation,
       hoveredSkill,
       projectStars,
@@ -267,6 +268,7 @@ export default function JourneyScene({
     activeProject,
     hoveredProject,
     layout,
+    isNarrow,
     constellation,
     hoveredSkill,
     projectStars,

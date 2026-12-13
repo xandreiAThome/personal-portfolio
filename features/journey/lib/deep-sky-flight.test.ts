@@ -11,6 +11,7 @@ import {
   contactCaptionCenter,
   contactCardContentMaxHeight,
   contactCardTop,
+  milkyWayContactShift,
 } from "./anchors";
 import { orthogonalUp } from "./earth-to-sun";
 import {
@@ -265,7 +266,7 @@ describe("contactAnchors", () => {
       [1920, 1080],
       [1280, 720],
     ]) {
-      const sun = onScreen([0, 0, 0], pose, width, height);
+      const sun = onScreen(anchors.leaderAnchor, pose, width, height);
       const card = onScreen(anchors.card.anchor, pose, width, height);
       const heading = onScreen(anchors.headingDesktopPosition, pose, width, height);
       // The 420 px card fits left of the marker, inside the screen.
@@ -304,8 +305,13 @@ describe("contactAnchors", () => {
     expect(credits.y).toBeLessThan(880);
   });
 
-  it("joins the phone caption and the desktop card to the Sun", () => {
-    expect(anchors.leaderAnchor).toEqual([0, 0, 0]);
+  it("joins the phone caption to the Sun and the desktop card to the shifted marker", () => {
+    // Phones: no shift — the caption's leader line ends at the true Sun.
+    expect(contactAnchors(layout, true).leaderAnchor).toEqual([0, 0, 0]);
+    // Wide screens: the marker (and its leader line) shift right with the galaxy.
+    expect(milkyWayContactShift(layout, true)).toEqual([0, 0, 0]);
+    expect(anchors.leaderAnchor).toEqual(milkyWayContactShift(layout, false));
+    expect(length(anchors.leaderAnchor)).toBeGreaterThan(0);
   });
 });
 

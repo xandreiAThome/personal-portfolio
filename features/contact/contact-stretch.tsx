@@ -46,7 +46,7 @@ interface ContactStretchProps {
 export function ContactStretch({ contact, astrophotoDistances }: ContactStretchProps) {
   const { sceneMode, sceneReady, timeline, layout, frame } = useJourney();
   const isMobile = useIsMobile();
-  const anchors = useMemo(() => (layout ? contactAnchors(layout) : null), [layout]);
+  const anchors = useMemo(() => (layout ? contactAnchors(layout, isMobile) : null), [layout, isMobile]);
 
   const getState = () => {
     if (sceneMode !== "live") return { opacity: 0, faceWeight: 0 };
