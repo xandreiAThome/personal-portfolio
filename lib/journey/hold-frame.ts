@@ -1,6 +1,6 @@
 import type { CameraPose } from "./progress";
 import { orthogonalUp } from "./earth-to-sun";
-import { add, cross, normalize, scale, sub, type Vec3 } from "@/lib/sky/vector";
+import { add, cross, normalize, scale, sub, type Vec3 } from "@/features/sky/lib/vector";
 
 /** The scene camera's vertical field of view, in degrees. */
 export const CAMERA_FOV_DEG = 60;

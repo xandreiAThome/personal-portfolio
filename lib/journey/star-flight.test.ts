@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { PerspectiveCamera, Vector3 } from "three";
-import { nearbyStarPosition, sceneLayout } from "@/lib/sky/layout";
-import { findNearbyStar } from "@/lib/sky/stars";
-import { length, sub, type Vec3 } from "@/lib/sky/vector";
+import { nearbyStarPosition, sceneLayout } from "@/features/sky/lib/layout";
+import { findNearbyStar } from "@/features/sky/lib/stars";
+import { length, sub, type Vec3 } from "@/features/sky/lib/vector";
 import type { CameraPose } from "./progress";
 import { earthToSunPath } from "./earth-to-sun";
 import { projectContentLayout, projectsIntroAnchors } from "./anchors";

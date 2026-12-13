@@ -1,4 +1,4 @@
-import { skillIconFor } from "@/lib/sky/skill-icons";
+import { skillIconFor } from "@/features/sky/lib/skill-icons";
 import { cn } from "@/shared/lib/utils";
 
 interface SkillIconProps {

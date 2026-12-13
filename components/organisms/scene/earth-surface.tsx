@@ -14,8 +14,8 @@ import {
 } from "three";
 import { useJourney } from "@/components/organisms/journey-provider";
 import { NARROW_SCREEN } from "@/shared/lib/browser-support";
-import { earthBasis } from "@/lib/sky/earth-orientation";
-import { normalize, type Vec3 } from "@/lib/sky/vector";
+import { earthBasis } from "@/features/sky/lib/earth-orientation";
+import { normalize, type Vec3 } from "@/features/sky/lib/vector";
 
 /** The length of the crossfade from the placeholder to the textured Earth, in seconds. */
 const TEXTURE_FADE_S = 0.8;

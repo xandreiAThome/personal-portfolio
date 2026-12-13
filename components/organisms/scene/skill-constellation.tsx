@@ -11,10 +11,10 @@ import {
   type Mesh,
 } from "three";
 import { LABEL_PRIORITY } from "@/lib/journey/label-overlap";
-import type { SceneLayout } from "@/lib/sky/layout";
-import { skillConstellation, trimmedConstellationSegment } from "@/lib/sky/skill-constellation";
-import { drawSkillIconToCanvas, skillIconFor } from "@/lib/sky/skill-icons";
-import { add, scale, type Vec3 } from "@/lib/sky/vector";
+import type { SceneLayout } from "@/features/sky/lib/layout";
+import { skillConstellation, trimmedConstellationSegment } from "@/features/sky/lib/skill-constellation";
+import { drawSkillIconToCanvas, skillIconFor } from "@/features/sky/lib/skill-icons";
+import { add, scale, type Vec3 } from "@/features/sky/lib/vector";
 import { FadeGroup } from "./fade";
 import type { SceneLabel } from "./labels";
 import { canvasPixels } from "@/lib/journey/plate";

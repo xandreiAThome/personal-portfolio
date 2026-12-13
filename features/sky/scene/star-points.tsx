@@ -3,7 +3,7 @@
 import { useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { AdditiveBlending, type Camera, PerspectiveCamera, type Points, type ShaderMaterial, Vector3 } from "three";
-import type { Vec3 } from "@/lib/sky/vector";
+import type { Vec3 } from "@/features/sky/lib/vector";
 
 const vertexShader = /* glsl */ `
   attribute float size;

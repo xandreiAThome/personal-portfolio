@@ -57,7 +57,7 @@ import {
 } from "@/lib/journey/timeline";
 import { NARROW_SCREEN, useIsMobile } from "@/shared/lib/browser-support";
 import type { WaypointId } from "@/lib/journey/waypoints";
-import { deepSkyPosition, nearbyStarPosition, sceneLayout, type SceneLayout } from "@/lib/sky/layout";
+import { deepSkyPosition, nearbyStarPosition, sceneLayout, type SceneLayout } from "@/features/sky/lib/layout";
 import { BACKGROUND_HEX } from "@/lib/theme";
 import type { HeadingPart } from "@/lib/content";
 import { useJourney, type JourneyFrameState } from "@/components/organisms/journey-provider";
@@ -89,8 +89,8 @@ import {
 } from "@/components/organisms/scene/deep-sky";
 import { EarthFlightObjects } from "@/components/organisms/scene/earth-flight";
 import { loadEarthTextures } from "@/components/organisms/scene/earth-surface";
-import { Heading3D, type HeadingLine } from "@/components/organisms/scene/heading-3d";
-import { createSkyTextMask, StarHeading, type SkyTextMask } from "@/components/organisms/scene/star-heading";
+import { Heading3D, type HeadingLine } from "@/features/sky/scene/heading-3d";
+import { createSkyTextMask, StarHeading, type SkyTextMask } from "@/features/sky/scene/star-heading";
 import { PlateProjector } from "@/components/organisms/scene/plate-projector";
 import { SkyTargetPicker } from "@/components/organisms/scene/sky-picker";
 

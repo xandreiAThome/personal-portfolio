@@ -4,7 +4,7 @@
 import { Matrix4 } from "three/src/math/Matrix4.js";
 import { Quaternion } from "three/src/math/Quaternion.js";
 import { Vector3 } from "three/src/math/Vector3.js";
-import { add, normalize, scale, sub, type Vec3 } from "@/lib/sky/vector";
+import { add, normalize, scale, sub, type Vec3 } from "@/features/sky/lib/vector";
 import { orthogonalUp } from "./earth-to-sun";
 import type { PlateMotionState } from "./plate";
 import type { CameraPose } from "./progress";
@@ -13,7 +13,7 @@ import { flightAt, isHoldAt, ramp, window4, type ItemWaypointId, type TimelineSa
 import {
   deepSkyLightYears,
   lightYears,
-} from "@/lib/sky/readout";
+} from "@/features/sky/lib/readout";
 import {
   formatFlightDistance,
   KM_PER_LIGHT_YEAR,

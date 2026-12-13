@@ -3,7 +3,7 @@
 // renderer into the first-load bundle.
 import type { Matrix4 } from "three/src/math/Matrix4.js";
 import { Quaternion } from "three/src/math/Quaternion.js";
-import { dot, sub, type Vec3 } from "@/lib/sky/vector";
+import { dot, sub, type Vec3 } from "@/features/sky/lib/vector";
 import {
   flightAt,
   isAboutHold,

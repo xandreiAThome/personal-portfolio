@@ -1,5 +1,5 @@
-import { AU_KM, CONTACT_CAMERA_LIGHT_YEARS, planetDistanceKm, type SceneLayout } from "@/lib/sky/layout";
-import { deepSkyLightYears, lightYearRange, lightYears } from "@/lib/sky/readout";
+import { AU_KM, CONTACT_CAMERA_LIGHT_YEARS, planetDistanceKm, type SceneLayout } from "@/features/sky/lib/layout";
+import { deepSkyLightYears, lightYearRange, lightYears } from "@/features/sky/lib/readout";
 import { flightAt, isHoldAt, piecewiseStops, window4, type TimelineSample } from "./timeline";
 
 /** High Earth orbit altitude for the About Hold, in kilometers. */

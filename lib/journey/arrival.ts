@@ -1,4 +1,4 @@
-import { add, cross, dot, length, normalize, reject, scale, sub } from "@/lib/sky/vector";
+import { add, cross, dot, length, normalize, reject, scale, sub } from "@/features/sky/lib/vector";
 import { EARTH_RADIUS, orthogonalUp, type ScenePart } from "./earth-to-sun";
 import type { CameraPose } from "./progress";
 import { formatFlightDistance, type ReadoutText } from "./readout-text";

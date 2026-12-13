@@ -17,11 +17,11 @@ import {
 } from "three";
 import { NARROW_SCREEN } from "@/shared/lib/browser-support";
 import { seededRandom } from "@/shared/lib/random";
-import { GALACTIC_CENTER_LIGHT_YEARS, SCALE, type SceneLayout } from "@/lib/sky/layout";
-import { cross } from "@/lib/sky/vector";
+import { GALACTIC_CENTER_LIGHT_YEARS, SCALE, type SceneLayout } from "@/features/sky/lib/layout";
+import { cross } from "@/features/sky/lib/vector";
 import { FadeGroup } from "./fade";
 import type { SceneLabel } from "./labels";
-import { StarPoints, starPointData, type StarPoint, type StarPointData } from "./star-points";
+import { StarPoints, starPointData, type StarPoint, type StarPointData } from "@/features/sky/scene/star-points";
 
 const LY = SCALE.galaxyPerLightYear;
 const DISK_RADIUS = 50_000 * LY;

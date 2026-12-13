@@ -8,7 +8,7 @@ import { entryReadout, sampleEntryView } from "@/lib/journey/entry-view";
 import { EARTH_ORBIT_DISTANCE_KM, formatFlightDistance, liveReadout } from "@/lib/journey/readout-text";
 import { isAboutHold, isHoldAt, isSkillsHold, sampleTimeline } from "@/lib/journey/timeline";
 import { WAYPOINTS, type WaypointId } from "@/lib/journey/waypoints";
-import { formatManilaTime } from "@/lib/sky/readout";
+import { formatManilaTime } from "@/features/sky/lib/readout";
 import { cn } from "@/shared/lib/utils";
 
 const WAYPOINT_READOUT = Object.fromEntries(

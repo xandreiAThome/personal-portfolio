@@ -16,7 +16,7 @@ import type { Section } from "@/lib/content";
 import { CONTACT_CARD_CONTENT_MAX_HEIGHT_CSS, contactAnchors, type PlateAnchor } from "@/lib/journey/anchors";
 import { contactPlateState } from "@/lib/journey/plate";
 import { sampleTimeline } from "@/lib/journey/timeline";
-import type { Vec3 } from "@/lib/sky/vector";
+import type { Vec3 } from "@/features/sky/lib/vector";
 
 interface ContactStretchProps {
   contact: Section<"contact">;

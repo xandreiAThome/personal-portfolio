@@ -1,4 +1,4 @@
-import { add, dot, length, normalize, reject, scale, sub, type Vec3 } from "@/lib/sky/vector";
+import { add, dot, length, normalize, reject, scale, sub, type Vec3 } from "@/features/sky/lib/vector";
 
 /** A sphere in the scene, such as the Earth. */
 export interface Globe {

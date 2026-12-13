@@ -21,7 +21,7 @@ import {
   type ItemAnchors,
 } from "@/lib/journey/anchors";
 import { plateNumber } from "@/lib/plate-number";
-import { astrophotoReadout, catalogNames, deepSkyReadout } from "@/lib/sky/readout";
+import { astrophotoReadout, catalogNames, deepSkyReadout } from "@/features/sky/lib/readout";
 
 interface AstrophotosStretchProps {
   section: Section<"astrophotos">;

@@ -2,9 +2,9 @@
 
 import { useMemo } from "react";
 import { LABEL_PRIORITY } from "@/lib/journey/label-overlap";
-import type { PlanetName } from "@/lib/sky/planets";
-import type { SceneLayout, ScenePlanet } from "@/lib/sky/layout";
-import type { Vec3 } from "@/lib/sky/vector";
+import type { PlanetName } from "@/features/sky/lib/planets";
+import type { SceneLayout, ScenePlanet } from "@/features/sky/lib/layout";
+import type { Vec3 } from "@/features/sky/lib/vector";
 import { FadeGroup } from "./fade";
 import { PLANET_MAPS, PlanetSurface } from "./planet-surface";
 import type { SceneLabel } from "./labels";

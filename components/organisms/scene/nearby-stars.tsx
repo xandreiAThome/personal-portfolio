@@ -3,13 +3,13 @@
 import { useMemo } from "react";
 import { LABEL_PRIORITY } from "@/lib/journey/label-overlap";
 import { projectsIntroFrame } from "@/lib/journey/star-flight";
-import { nearbyStarPosition, type SceneLayout } from "@/lib/sky/layout";
-import { NEARBY_STARS, type NearbyStar } from "@/lib/sky/stars";
-import { starColor } from "@/lib/sky/star-color";
-import { scale } from "@/lib/sky/vector";
+import { nearbyStarPosition, type SceneLayout } from "@/features/sky/lib/layout";
+import { NEARBY_STARS, type NearbyStar } from "@/features/sky/lib/stars";
+import { starColor } from "@/features/sky/lib/star-color";
+import { scale } from "@/features/sky/lib/vector";
 import { FadeGroup } from "./fade";
 import type { SceneLabel } from "./labels";
-import { StarPoints, starPointData } from "./star-points";
+import { StarPoints, starPointData } from "@/features/sky/scene/star-points";
 
 /** A Project and the nearby star where it sits. */
 export interface ProjectStar {

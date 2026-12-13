@@ -10,7 +10,7 @@ import {
   type ProjectedLabelBox,
 } from "@/lib/journey/label-overlap";
 import { NARROW_SCREEN } from "@/shared/lib/browser-support";
-import type { Vec3 } from "@/lib/sky/vector";
+import type { Vec3 } from "@/features/sky/lib/vector";
 import { canvasPixels } from "@/lib/journey/plate";
 import { usePlateStage } from "@/components/organisms/scene/plate-stage";
 

@@ -30,7 +30,7 @@ import {
 } from "@/lib/journey/plate";
 import { cn } from "@/shared/lib/utils";
 import { FrameCorners } from "@/shared/ui/frame";
-import { dot, sub, type Vec3 } from "@/lib/sky/vector";
+import { dot, sub, type Vec3 } from "@/features/sky/lib/vector";
 import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
 import { visibleGlobePoint, type Globe } from "@/lib/journey/globe-point";
 import { anchoredRect, leaderOrigin, projectedPlaneRect } from "@/lib/journey/label-obstacles";

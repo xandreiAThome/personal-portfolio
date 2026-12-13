@@ -1,5 +1,5 @@
-import { CONTACT_CAMERA_LIGHT_YEARS } from "@/lib/sky/layout";
-import { deepSkyLightYears } from "@/lib/sky/readout";
+import { CONTACT_CAMERA_LIGHT_YEARS } from "@/features/sky/lib/layout";
+import { deepSkyLightYears } from "@/features/sky/lib/readout";
 
 /** The Waypoints, by the id of their Section's HTML element. */
 export type WaypointId = "home" | "about" | "projects" | "astrophotos" | "contact";

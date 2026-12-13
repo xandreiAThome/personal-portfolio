@@ -3,8 +3,8 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import matter from "gray-matter";
 import { z } from "zod";
-import { findDeepSkyObject, type DeepSkyObject } from "@/lib/sky/deep-sky";
-import { assignStars, findNearbyStar, type NearbyStar } from "@/lib/sky/stars";
+import { findDeepSkyObject, type DeepSkyObject } from "@/features/sky/lib/deep-sky";
+import { assignStars, findNearbyStar, type NearbyStar } from "@/features/sky/lib/stars";
 import { headingParts, renderMarkdown, splitFirstBlock } from "./markdown";
 import { SOCIAL_ICONS } from "./social-icons";
 

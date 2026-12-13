@@ -11,7 +11,7 @@ import { AccessibleModeToggle } from "@/components/molecules/accessible-mode-tog
 import { EntryBar } from "@/components/molecules/entry-bar";
 import { loadAstrophotos, loadProjects, loadSection } from "@/lib/content";
 import { deepSkyDistanceRange } from "@/lib/journey/readout-text";
-import { deepSkyReadout, lightYearRange } from "@/lib/sky/readout";
+import { deepSkyReadout, lightYearRange } from "@/features/sky/lib/readout";
 import { personJsonLd } from "@/lib/site";
 
 export default async function Home() {

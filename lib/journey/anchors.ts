@@ -18,9 +18,9 @@ import {
   galaxyHoldFrame,
   type DeepSkyObjectPosition,
 } from "./deep-sky-flight";
-import { horizonAngles, horizonDirection } from "@/lib/sky/coordinates";
-import type { SceneLayout } from "@/lib/sky/layout";
-import { add, cross, length, normalize, scale, sub, type Vec3 } from "@/lib/sky/vector";
+import { horizonAngles, horizonDirection } from "@/features/sky/lib/coordinates";
+import type { SceneLayout } from "@/features/sky/lib/layout";
+import { add, cross, length, normalize, scale, sub, type Vec3 } from "@/features/sky/lib/vector";
 
 /** Builds a quaternion whose local +Z faces `toward` and local +Y aligns with `up`. */
 function facingQuaternion(from: Vec3, toward: Vec3, up: Vec3): Quaternion {

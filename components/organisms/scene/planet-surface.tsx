@@ -12,9 +12,9 @@ import {
   type Texture,
   type WebGLRenderer,
 } from "three";
-import type { SkyPosition } from "@/lib/sky/coordinates";
-import type { PlanetName } from "@/lib/sky/planets";
-import { cross, normalize, sub, type Vec3 } from "@/lib/sky/vector";
+import type { SkyPosition } from "@/features/sky/lib/coordinates";
+import type { PlanetName } from "@/features/sky/lib/planets";
+import { cross, normalize, sub, type Vec3 } from "@/features/sky/lib/vector";
 
 /** The length of the crossfade from the plain globe to the textured planet, in seconds. */
 const TEXTURE_FADE_S = 0.8;

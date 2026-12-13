@@ -2,12 +2,12 @@
 
 import { useMemo } from "react";
 import { LABEL_PRIORITY } from "@/lib/journey/label-overlap";
-import { deepSkyPosition, type SceneLayout } from "@/lib/sky/layout";
-import type { SkyPosition } from "@/lib/sky/coordinates";
+import { deepSkyPosition, type SceneLayout } from "@/features/sky/lib/layout";
+import type { SkyPosition } from "@/features/sky/lib/coordinates";
 import { FadeGroup } from "./fade";
 import type { SceneLabel } from "./labels";
 import { PillarsOfCreation, pillarsLabelPosition } from "./pillars-of-creation";
-import { StarPoints, starPointData } from "./star-points";
+import { StarPoints, starPointData } from "@/features/sky/scene/star-points";
 
 /**
  * The object of one Astrophoto, as the scene needs it. The page sends only

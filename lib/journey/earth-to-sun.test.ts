@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { PerspectiveCamera, Vector3 } from "three";
-import { horizonAngles, horizonDirection } from "@/lib/sky/coordinates";
-import { sceneLayout } from "@/lib/sky/layout";
-import { SKYLINE_MAX_HEIGHT_DEG } from "@/lib/sky/skyline";
-import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from "@/lib/sky/vector";
+import { horizonAngles, horizonDirection } from "@/features/sky/lib/coordinates";
+import { sceneLayout } from "@/features/sky/lib/layout";
+import { SKYLINE_MAX_HEIGHT_DEG } from "@/features/sky/lib/skyline";
+import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from "@/features/sky/lib/vector";
 import { anchoredContentLayout } from "./anchors";
 import { buildTimeline } from "./timeline";
 import {

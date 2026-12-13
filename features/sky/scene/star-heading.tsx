@@ -17,12 +17,12 @@ import {
 import type { Font } from "three-stdlib";
 import { useJourney } from "@/components/organisms/journey-provider";
 import { sampleArrival } from "@/lib/journey/arrival";
-import { getHeadingFonts, type HeadingLine } from "@/components/organisms/scene/heading-3d";
+import { getHeadingFonts, type HeadingLine } from "./heading-3d";
 import { LABEL_OBSTACLE_MIN_OPACITY, usePlateStage } from "@/components/organisms/scene/plate-stage";
 import { CAMERA_FOV_DEG } from "@/lib/journey/hold-frame";
 import { projectedPlaneRect, type PlaneRect } from "@/lib/journey/label-obstacles";
 import type { ScreenRect } from "@/lib/journey/label-overlap";
-import { SCALE } from "@/lib/sky/layout";
+import { SCALE } from "@/features/sky/lib/layout";
 import {
   GATHER,
   letterHaze,
@@ -33,8 +33,8 @@ import {
   seededRandom,
   type LetterShape,
   type Ring,
-} from "@/lib/sky/star-lettering";
-import type { Vec3 } from "@/lib/sky/vector";
+} from "@/features/sky/lib/star-lettering";
+import type { Vec3 } from "@/features/sky/lib/vector";
 
 /** How far the title is from the camera: on the sky, in front of the star sphere and the horizon. */
 const SKY_DISTANCE = SCALE.skyRadius * 0.85;

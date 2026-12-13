@@ -20,8 +20,8 @@ import {
 } from "@/lib/journey/earth-to-sun";
 import { sampleTimeline } from "@/lib/journey/timeline";
 import { seededRandom } from "@/shared/lib/random";
-import type { SceneLayout } from "@/lib/sky/layout";
-import { normalize, sub } from "@/lib/sky/vector";
+import type { SceneLayout } from "@/features/sky/lib/layout";
+import { normalize, sub } from "@/features/sky/lib/vector";
 import { EarthSurface } from "./earth-surface";
 import { useEarthToSunVisibility } from "./fade";
 import { activeArrival } from "@/lib/journey/arrival";

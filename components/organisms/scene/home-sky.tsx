@@ -16,9 +16,9 @@ import {
 import { EARTH_SURFACE_POS } from "@/lib/journey/earth-to-sun";
 import visibleStars from "@/data/sky/stars.json";
 import constellationLines from "@/data/sky/constellation-lines.json";
-import { horizonDirection } from "@/lib/sky/coordinates";
-import { homeSkyMarkers } from "@/lib/sky/home-sky-labels";
-import { SCALE, type SceneLayout } from "@/lib/sky/layout";
+import { horizonDirection } from "@/features/sky/lib/coordinates";
+import { homeSkyMarkers } from "@/features/sky/lib/home-sky-labels";
+import { SCALE, type SceneLayout } from "@/features/sky/lib/layout";
 import {
   DEFAULT_SKYLINE_SEED,
   generateSkyline,
@@ -28,13 +28,13 @@ import {
   skylineProfile,
   skylineWindows,
   type SkylineBuilding,
-} from "@/lib/sky/skyline";
-import { starBrightness, starColor, starPixelSize } from "@/lib/sky/star-color";
-import { twinkleStrength } from "@/lib/sky/twinkle";
-import { length, scale, type Vec3 } from "@/lib/sky/vector";
+} from "@/features/sky/lib/skyline";
+import { starBrightness, starColor, starPixelSize } from "@/features/sky/lib/star-color";
+import { twinkleStrength } from "@/features/sky/lib/twinkle";
+import { length, scale, type Vec3 } from "@/features/sky/lib/vector";
 import { FadeGroup } from "./fade";
-import { StarPoints, starPointData, type Twinkle } from "./star-points";
-import { applySkyTextMask, SKY_TEXT_MASK_GLSL, skyTextMaskUniforms, type SkyTextMask } from "./star-heading";
+import { StarPoints, starPointData, type Twinkle } from "@/features/sky/scene/star-points";
+import { applySkyTextMask, SKY_TEXT_MASK_GLSL, skyTextMaskUniforms, type SkyTextMask } from "@/features/sky/scene/star-heading";
 
 /** One row of data/sky/stars.json. See data/sky/README.md. */
 type StarRow = [ra: number, dec: number, mag: number, ci: number | null, distance: number | null, name: string];
@@ -189,7 +189,7 @@ function ConstellationLines({ layout, textMaskRef }: { layout: SceneLayout; text
  * The labels of the Home Sky: the Sun, the Moon and the naked-eye planets
  * above the 0° horizon, plus the cardinal points. The camera is at Earth there.
  */
-export { buildHomeSkyLabels as homeSkyLabels } from "@/lib/sky/home-sky-labels";
+export { buildHomeSkyLabels as homeSkyLabels } from "@/features/sky/lib/home-sky-labels";
 
 /** The Sun, the Moon and the planets the eye can see, at their true places on the sky. */
 function SolarSystemMarkers({ layout }: { layout: SceneLayout }) {

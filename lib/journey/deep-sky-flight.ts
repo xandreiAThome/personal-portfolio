@@ -10,9 +10,9 @@ import {
 } from "./earth-to-sun";
 import type { EntryViewSample } from "./entry-view";
 import { flightAt, isHoldAt, piecewiseStops, type TimelineSample } from "./timeline";
-import { deepSkyPosition, PILLARS_OF_CREATION, type SceneLayout } from "@/lib/sky/layout";
-import type { SkyPosition } from "@/lib/sky/coordinates";
-import { add, cross, length, normalize, scale, sub, turnToward, type Vec3 } from "@/lib/sky/vector";
+import { deepSkyPosition, PILLARS_OF_CREATION, type SceneLayout } from "@/features/sky/lib/layout";
+import type { SkyPosition } from "@/features/sky/lib/coordinates";
+import { add, cross, length, normalize, scale, sub, turnToward, type Vec3 } from "@/features/sky/lib/vector";
 
 /** An Astrophoto's object: a sky position and its distance from Earth in light-years, if known. */
 export type DeepSkyObjectPosition = SkyPosition & { distance?: number };

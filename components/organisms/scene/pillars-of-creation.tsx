@@ -22,9 +22,9 @@ import { NARROW_SCREEN } from "@/shared/lib/browser-support";
 import { astrophotosIntroFrame } from "@/lib/journey/deep-sky-flight";
 import { orthogonalUp } from "@/lib/journey/earth-to-sun";
 import { seededRandom } from "@/shared/lib/random";
-import { deepSkyPosition, PILLARS_OF_CREATION, type SceneLayout } from "@/lib/sky/layout";
-import { add, cross, normalize, scale, sub, type Vec3 } from "@/lib/sky/vector";
-import { starPointData, type StarPoint, type StarPointData } from "./star-points";
+import { deepSkyPosition, PILLARS_OF_CREATION, type SceneLayout } from "@/features/sky/lib/layout";
+import { add, cross, normalize, scale, sub, type Vec3 } from "@/features/sky/lib/vector";
+import { starPointData, type StarPoint, type StarPointData } from "@/features/sky/scene/star-points";
 
 /**
  * Scene-unit height of the normalized NASA/STScI 4-pillar 3D model at M16's

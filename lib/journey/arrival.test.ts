@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { sceneLayout } from "@/lib/sky/layout";
-import { dot, length, normalize, sub, type Vec3 } from "@/lib/sky/vector";
+import { sceneLayout } from "@/features/sky/lib/layout";
+import { dot, length, normalize, sub, type Vec3 } from "@/features/sky/lib/vector";
 import { buildTimeline } from "./timeline";
 import {
   activeArrival,

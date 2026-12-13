@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dot, length, normalize, sub, type Vec3 } from "@/lib/sky/vector";
+import { dot, length, normalize, sub, type Vec3 } from "@/features/sky/lib/vector";
 import { visibleGlobePoint, type Globe } from "./globe-point";
 
 const globe: Globe = { center: [0, 0, 0], radius: 1 };

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { PerspectiveCamera, Vector3 } from "three";
-import { CONTACT_CAMERA_LIGHT_YEARS, deepSkyPosition, nearbyStarPosition, PILLARS_OF_CREATION, SCALE, sceneLayout } from "@/lib/sky/layout";
-import { findNearbyStar } from "@/lib/sky/stars";
-import { add, dot, length, normalize, scale, sub, type Vec3 } from "@/lib/sky/vector";
+import { CONTACT_CAMERA_LIGHT_YEARS, deepSkyPosition, nearbyStarPosition, PILLARS_OF_CREATION, SCALE, sceneLayout } from "@/features/sky/lib/layout";
+import { findNearbyStar } from "@/features/sky/lib/stars";
+import { add, dot, length, normalize, scale, sub, type Vec3 } from "@/features/sky/lib/vector";
 import type { CameraPose } from "./progress";
 import {
   astrophotoContentLayout,

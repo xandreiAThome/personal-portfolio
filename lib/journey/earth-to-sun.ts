@@ -12,8 +12,8 @@ import {
   type JourneyTimeline,
   type TimelineSample,
 } from "./timeline";
-import { horizonAngles, horizonDirection } from "@/lib/sky/coordinates";
-import type { SceneLayout } from "@/lib/sky/layout";
+import { horizonAngles, horizonDirection } from "@/features/sky/lib/coordinates";
+import type { SceneLayout } from "@/features/sky/lib/layout";
 import {
   add,
   cross,
@@ -24,7 +24,7 @@ import {
   scale,
   sub,
   type Vec3,
-} from "@/lib/sky/vector";
+} from "@/features/sky/lib/vector";
 
 /** Scene radius of the Earth globe (matches Earth in SolarSystem). */
 export const EARTH_RADIUS = 0.6;

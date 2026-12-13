@@ -13,7 +13,7 @@ import {
   DialogTitle,
 } from "@/shared/ui/dialog";
 import type { Project } from "@/lib/content";
-import { lightYears } from "@/lib/sky/readout";
+import { lightYears } from "@/features/sky/lib/readout";
 
 interface ProjectPanelProps {
   /** The open Project, or null when the panel is closed. */

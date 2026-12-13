@@ -9,9 +9,9 @@ import {
 } from "./earth-to-sun";
 import { blendCameraPoses, type EntryViewSample } from "./entry-view";
 import { flightAt, isHoldAt, piecewiseStops, type TimelineSample } from "./timeline";
-import { nearbyStarPosition, type SceneLayout } from "@/lib/sky/layout";
-import type { SkyPosition } from "@/lib/sky/coordinates";
-import { add, length, normalize, scale, sub } from "@/lib/sky/vector";
+import { nearbyStarPosition, type SceneLayout } from "@/features/sky/lib/layout";
+import type { SkyPosition } from "@/features/sky/lib/coordinates";
+import { add, length, normalize, scale, sub } from "@/features/sky/lib/vector";
 import { holdFrame, holdPose, orientedHoldFrame, type HoldFrame } from "./hold-frame";
 
 /** A Project's star: a sky position and its distance from Earth in light-years. */

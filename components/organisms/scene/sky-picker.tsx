@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import type { Camera } from "three";
 import { Vector3 } from "three";
-import type { Vec3 } from "@/lib/sky/vector";
+import type { Vec3 } from "@/features/sky/lib/vector";
 import { canvasPixels } from "@/lib/journey/plate";
 
 /** Hit-test radius around a projected 3D sky target, in CSS pixels. */

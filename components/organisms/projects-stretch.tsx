@@ -30,7 +30,7 @@ import {
   projectSlug,
   useProjectHash,
 } from "@/lib/project-hash";
-import { lightYears } from "@/lib/sky/readout";
+import { lightYears } from "@/features/sky/lib/readout";
 import { useIsMobile } from "@/shared/lib/browser-support";
 
 interface ProjectsStretchProps {

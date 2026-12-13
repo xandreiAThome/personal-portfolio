@@ -1,4 +1,4 @@
-import type { Vec3 } from "@/lib/sky/vector";
+import type { Vec3 } from "@/features/sky/lib/vector";
 
 /**
  * The scroll range where the camera holds at one Waypoint. Between the `end`

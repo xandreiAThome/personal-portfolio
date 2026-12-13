@@ -27,7 +27,7 @@ import {
   ramp,
   sampleTimeline,
 } from "@/lib/journey/timeline";
-import { formatCoordinates, MANILA } from "@/lib/sky/place";
+import { formatCoordinates, MANILA } from "@/features/sky/lib/place";
 import { cn } from "@/shared/lib/utils";
 
 interface HeroAboutStretchProps {

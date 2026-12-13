@@ -91,7 +91,7 @@ import {
   showAccessibleModeOption,
   type SceneMode,
 } from "@/lib/scene-mode";
-import { sceneLayout, type SceneLayout } from "@/lib/sky/layout";
+import { sceneLayout, type SceneLayout } from "@/features/sky/lib/layout";
 import {
   nextSectionHash,
   replaceUrlHash,

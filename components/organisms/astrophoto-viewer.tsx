@@ -12,7 +12,7 @@ import {
   DialogTitle,
 } from "@/shared/ui/dialog";
 import type { Astrophoto } from "@/lib/content";
-import { astrophotoReadout, catalogNames } from "@/lib/sky/readout";
+import { astrophotoReadout, catalogNames } from "@/features/sky/lib/readout";
 import { cn } from "@/shared/lib/utils";
 
 interface AstrophotoViewerProps {
