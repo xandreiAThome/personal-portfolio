@@ -1,5 +1,5 @@
 import { Navigation } from "@/components/organisms/navigation";
-import { HeroAboutStretch } from "@/components/organisms/hero-about-stretch";
+import { HeroAboutStretch } from "@/features/home/organisms/hero-about-stretch";
 import { ProjectsStretch } from "@/components/organisms/projects-stretch";
 import { AstrophotosStretch } from "@/components/organisms/astrophotos-stretch";
 import { ContactStretch } from "@/components/organisms/contact-stretch";

@@ -68,14 +68,14 @@ import {
   useLabelElements,
   type SceneLabel,
 } from "./labels";
-import { HomeSky, homeSkyLabels } from "@/components/organisms/scene/home-sky";
-import { SolarSystem, solarSystemLabels } from "@/components/organisms/scene/solar-system";
+import { HomeSky, homeSkyLabels } from "@/features/home/scene/home-sky";
+import { SolarSystem, solarSystemLabels } from "@/features/home/scene/solar-system";
 import {
   SkillConstellation,
   placeSkillConstellation,
   skillLabels,
   type PlacedSkillConstellation,
-} from "@/components/organisms/scene/skill-constellation";
+} from "@/features/home/scene/skill-constellation";
 import {
   NearbyStars,
   nearbyStarLabels,
@@ -87,8 +87,8 @@ import {
   deepSkyLabels,
   type DeepSkyTarget,
 } from "@/components/organisms/scene/deep-sky";
-import { EarthFlightObjects } from "@/components/organisms/scene/earth-flight";
-import { loadEarthTextures } from "@/components/organisms/scene/earth-surface";
+import { EarthFlightObjects } from "@/features/home/scene/earth-flight";
+import { loadEarthTextures } from "@/features/home/scene/earth-surface";
 import { Heading3D, type HeadingLine } from "@/features/sky/scene/heading-3d";
 import { createSkyTextMask, StarHeading, type SkyTextMask } from "@/features/sky/scene/star-heading";
 import { PlateProjector } from "./plate-projector";

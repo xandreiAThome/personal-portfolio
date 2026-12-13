@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { H1 } from "@/shared/ui/heading";
 import { Markdown } from "@/shared/ui/markdown";
-import { HeroActions, ResumeDialog } from "@/components/molecules/hero-actions";
+import { HeroActions, ResumeDialog } from "@/features/home/molecules/hero-actions";
 import { useJourney } from "@/features/journey/organisms/journey-provider";
 import type { Section } from "@/lib/content";
 import { formatCoordinates, MANILA } from "@/features/sky/lib/place";
