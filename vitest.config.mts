@@ -6,7 +6,7 @@ export default defineConfig({
     alias: {
       "@": import.meta.dirname,
       // The real package throws outside a React Server Components bundle.
-      "server-only": path.join(import.meta.dirname, "lib/test/server-only-stub.ts"),
+      "server-only": path.join(import.meta.dirname, "shared/lib/test/server-only-stub.ts"),
     },
   },
   test: {

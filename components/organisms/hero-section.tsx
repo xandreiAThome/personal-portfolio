@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { H1 } from "@/components/atoms/heading";
-import { Markdown } from "@/components/atoms/markdown";
+import { H1 } from "@/shared/ui/heading";
+import { Markdown } from "@/shared/ui/markdown";
 import { HeroActions, ResumeDialog } from "@/components/molecules/hero-actions";
 import { useJourney } from "@/components/organisms/journey-provider";
 import type { Section } from "@/lib/content";
 import { formatCoordinates, MANILA } from "@/lib/sky/place";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 /**
  * The Hero's entrance: each part rises a little, one after the other. It is

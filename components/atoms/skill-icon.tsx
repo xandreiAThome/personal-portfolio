@@ -1,5 +1,5 @@
 import { skillIconFor } from "@/lib/sky/skill-icons";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 interface SkillIconProps {
   /** Skill name from `content/sections/about.md`. */

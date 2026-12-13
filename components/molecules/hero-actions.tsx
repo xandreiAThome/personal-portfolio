@@ -2,15 +2,15 @@
 
 import type React from "react";
 import { IoDownload } from "react-icons/io5";
-import { FrameCorners } from "@/components/atoms/frame";
+import { FrameCorners } from "@/shared/ui/frame";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { cn } from "@/lib/utils";
+} from "@/shared/ui/dialog";
+import { cn } from "@/shared/lib/utils";
 
 /** Shared button base and primary ink styles for Hero CTA buttons and the Resume PDF download. */
 const BUTTON_BASE =

@@ -28,8 +28,8 @@ import {
   plateFitScale,
   plateWorldScale,
 } from "@/lib/journey/plate";
-import { cn } from "@/lib/utils";
-import { FrameCorners } from "@/components/atoms/frame";
+import { cn } from "@/shared/lib/utils";
+import { FrameCorners } from "@/shared/ui/frame";
 import { dot, sub, type Vec3 } from "@/lib/sky/vector";
 import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
 import { visibleGlobePoint, type Globe } from "@/lib/journey/globe-point";

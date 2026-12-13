@@ -15,8 +15,8 @@ import {
   type Texture,
   type WebGLRenderer,
 } from "three";
-import { NARROW_SCREEN } from "@/lib/browser-support";
-import { seededRandom } from "@/lib/random";
+import { NARROW_SCREEN } from "@/shared/lib/browser-support";
+import { seededRandom } from "@/shared/lib/random";
 import { GALACTIC_CENTER_LIGHT_YEARS, SCALE, type SceneLayout } from "@/lib/sky/layout";
 import { cross } from "@/lib/sky/vector";
 import { FadeGroup } from "./fade";

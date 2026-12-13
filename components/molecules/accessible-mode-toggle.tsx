@@ -1,8 +1,8 @@
 "use client";
 
-import { FrameCorners } from "@/components/atoms/frame";
+import { FrameCorners } from "@/shared/ui/frame";
 import { useJourney } from "@/components/organisms/journey-provider";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 /**
  * Shown only when the visitor's device asks for reduced motion and WebGL is

@@ -1,11 +1,11 @@
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import Image from "next/image";
 import { ArrowRight } from "lucide-react";
 import { ActionCue } from "@/components/atoms/action-cue";
-import { H3 } from "@/components/atoms/heading";
-import { Badge } from "@/components/atoms/badge";
-import { FrameCorners, FrameLabel } from "@/components/atoms/frame";
-import { Tag } from "@/components/atoms/tag";
+import { H3 } from "@/shared/ui/heading";
+import { Badge } from "@/shared/ui/badge";
+import { FrameCorners, FrameLabel } from "@/shared/ui/frame";
+import { Tag } from "@/shared/ui/tag";
 import { PROJECT_CARD_SCROLL_MARGIN } from "@/lib/project-hash";
 
 /** The words on a Project's action bar: a click opens its panel. */

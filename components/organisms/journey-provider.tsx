@@ -12,7 +12,7 @@ import {
   type RefObject,
 } from "react";
 import { useLenis } from "lenis/react";
-import { clickScrollTo } from "@/lib/motion";
+import { clickScrollTo } from "@/shared/lib/motion";
 import {
   currentWaypoint,
   journeyProgress,
@@ -84,7 +84,7 @@ import {
   startArrival,
   type ArrivalState,
 } from "@/lib/journey/arrival";
-import { useAccessibleMode, useReducedMotion, useWebGL } from "@/lib/browser-support";
+import { useAccessibleMode, useReducedMotion, useWebGL } from "@/shared/lib/browser-support";
 import {
   homeSkyTime,
   sceneMode,

@@ -1,11 +1,11 @@
 "use client";
 import Image from "next/image";
 import { motion } from "motion/react";
-import { REVEAL_TRANSITION } from "@/lib/motion";
-import { Frame } from "@/components/atoms/frame";
-import { Markdown } from "@/components/atoms/markdown";
+import { REVEAL_TRANSITION } from "@/shared/lib/motion";
+import { Frame } from "@/shared/ui/frame";
+import { Markdown } from "@/shared/ui/markdown";
 import { SkillIcon } from "@/components/atoms/skill-icon";
-import { SectionHeading } from "@/components/molecules/section-heading";
+import { SectionHeading } from "@/shared/ui/section-heading";
 import type { Section } from "@/lib/content";
 
 interface AboutSectionProps {

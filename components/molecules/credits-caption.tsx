@@ -1,6 +1,6 @@
 import distances from "@/data/sky/deep-sky-distances.json";
-import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
+import { cn } from "@/shared/lib/utils";
 
 /** The data sources of the sky. See data/sky/README.md for their licenses. */
 const SKY_CREDITS = [

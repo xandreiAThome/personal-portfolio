@@ -9,7 +9,7 @@ import {
   resolveLabelOverlaps,
   type ProjectedLabelBox,
 } from "@/lib/journey/label-overlap";
-import { NARROW_SCREEN } from "@/lib/browser-support";
+import { NARROW_SCREEN } from "@/shared/lib/browser-support";
 import type { Vec3 } from "@/lib/sky/vector";
 import { canvasPixels } from "@/lib/journey/plate";
 import { usePlateStage } from "@/components/organisms/scene/plate-stage";

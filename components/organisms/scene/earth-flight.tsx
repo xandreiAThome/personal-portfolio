@@ -19,7 +19,7 @@ import {
   moonPosition,
 } from "@/lib/journey/earth-to-sun";
 import { sampleTimeline } from "@/lib/journey/timeline";
-import { seededRandom } from "@/lib/random";
+import { seededRandom } from "@/shared/lib/random";
 import type { SceneLayout } from "@/lib/sky/layout";
 import { normalize, sub } from "@/lib/sky/vector";
 import { EarthSurface } from "./earth-surface";

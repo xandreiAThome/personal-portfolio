@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FrameCorners } from "@/components/atoms/frame";
-import { Markdown } from "@/components/atoms/markdown";
+import { FrameCorners } from "@/shared/ui/frame";
+import { Markdown } from "@/shared/ui/markdown";
 import { ZoomableImage } from "@/components/molecules/zoomable-image";
 import {
   Dialog,
@@ -10,10 +10,10 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/shared/ui/dialog";
 import type { Astrophoto } from "@/lib/content";
 import { astrophotoReadout, catalogNames } from "@/lib/sky/readout";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 interface AstrophotoViewerProps {
   /** The open Astrophoto, or null when the viewer is closed. */

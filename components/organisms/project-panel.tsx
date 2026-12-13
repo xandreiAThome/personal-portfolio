@@ -2,16 +2,16 @@
 
 import Image from "next/image";
 import { FiExternalLink } from "react-icons/fi";
-import { Markdown } from "@/components/atoms/markdown";
-import { FrameCorners } from "@/components/atoms/frame";
-import { Tag } from "@/components/atoms/tag";
+import { Markdown } from "@/shared/ui/markdown";
+import { FrameCorners } from "@/shared/ui/frame";
+import { Tag } from "@/shared/ui/tag";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/shared/ui/dialog";
 import type { Project } from "@/lib/content";
 import { lightYears } from "@/lib/sky/readout";
 

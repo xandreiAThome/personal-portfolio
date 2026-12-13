@@ -8,7 +8,7 @@ import { FaGithub } from "react-icons/fa";
 import { MdOutlineEmail } from "react-icons/md";
 import type { Section } from "@/lib/content";
 import type { SocialIcon } from "@/lib/content/social-icons";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 const iconMap: Record<SocialIcon, React.ReactNode> = {
   FaGithub: <FaGithub />,

@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, ArrowRight, ArrowUp, ChevronsUp, Mouse } from "lucide-react";
-import { FrameCorners } from "@/components/atoms/frame";
+import { FrameCorners } from "@/shared/ui/frame";
 import { useJourney } from "@/components/organisms/journey-provider";
 import { entryScrollHint } from "@/lib/journey/entry-view";
 import type { ItemWaypointId, JourneyTimeline } from "@/lib/journey/timeline";

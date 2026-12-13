@@ -6,12 +6,12 @@ import Image from "next/image";
 import { useLenis } from "lenis/react";
 import { ArrowRight } from "lucide-react";
 import { ActionCue } from "@/components/atoms/action-cue";
-import { Badge } from "@/components/atoms/badge";
-import { FrameLabel } from "@/components/atoms/frame";
-import { Markdown } from "@/components/atoms/markdown";
-import { Tag } from "@/components/atoms/tag";
+import { Badge } from "@/shared/ui/badge";
+import { FrameLabel } from "@/shared/ui/frame";
+import { Markdown } from "@/shared/ui/markdown";
+import { Tag } from "@/shared/ui/tag";
 import { OPEN_PROJECT_LABEL, ProjectCard } from "@/components/molecules/project-card";
-import { SectionHeading } from "@/components/molecules/section-heading";
+import { SectionHeading } from "@/shared/ui/section-heading";
 import { EntryPlate } from "@/components/organisms/entry-plate";
 import { useJourney } from "@/components/organisms/journey-provider";
 import { ProjectPanel } from "@/components/organisms/project-panel";
@@ -31,7 +31,7 @@ import {
   useProjectHash,
 } from "@/lib/project-hash";
 import { lightYears } from "@/lib/sky/readout";
-import { useIsMobile } from "@/lib/browser-support";
+import { useIsMobile } from "@/shared/lib/browser-support";
 
 interface ProjectsStretchProps {
   section: Section<"projects">;

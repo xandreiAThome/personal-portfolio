@@ -3,9 +3,9 @@
 import type React from "react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import { Frame, FrameCorners } from "@/components/atoms/frame";
-import { H1_CLASS } from "@/components/atoms/heading";
-import { Markdown } from "@/components/atoms/markdown";
+import { Frame, FrameCorners } from "@/shared/ui/frame";
+import { H1_CLASS } from "@/shared/ui/heading";
+import { Markdown } from "@/shared/ui/markdown";
 import { HeroActions, ResumeDialog } from "@/components/molecules/hero-actions";
 import { HeroSection } from "@/components/organisms/hero-section";
 import { AboutSection } from "@/components/organisms/about-section";
@@ -28,7 +28,7 @@ import {
   sampleTimeline,
 } from "@/lib/journey/timeline";
 import { formatCoordinates, MANILA } from "@/lib/sky/place";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 interface HeroAboutStretchProps {
   hero: Section<"hero">;

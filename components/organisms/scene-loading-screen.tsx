@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { FrameCorners, FrameLabel } from "@/components/atoms/frame";
-import { cn } from "@/lib/utils";
+import { FrameCorners, FrameLabel } from "@/shared/ui/frame";
+import { cn } from "@/shared/lib/utils";
 
 /** How far the 3D scene got: the steps that the loading screen shows. */
 export type SceneLoadStage = "preparing" | "downloading" | "maps" | "drawing" | "ready";

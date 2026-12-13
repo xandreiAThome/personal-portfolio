@@ -1,9 +1,9 @@
 import Image from "next/image";
 import { Maximize2 } from "lucide-react";
 import { ActionCue } from "@/components/atoms/action-cue";
-import { H3 } from "@/components/atoms/heading";
-import { FrameCorners, FrameLabel } from "@/components/atoms/frame";
-import { cn } from "@/lib/utils";
+import { H3 } from "@/shared/ui/heading";
+import { FrameCorners, FrameLabel } from "@/shared/ui/frame";
+import { cn } from "@/shared/lib/utils";
 
 /** The words on an Astrophoto's action bar: a click opens the full-size photo. */
 export const VIEW_PHOTO_LABEL = "View full photo";

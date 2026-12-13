@@ -6,14 +6,14 @@ import { IoIosMenu } from "react-icons/io";
 import { BrandMark } from "@/components/atoms/brand-mark";
 import { NavLink } from "@/components/molecules/nav-link";
 import { useJourney } from "@/components/organisms/journey-provider";
-import { REVEAL_TRANSITION } from "@/lib/motion";
+import { REVEAL_TRANSITION } from "@/shared/lib/motion";
 import type { WaypointId } from "@/lib/journey/waypoints";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from "@/shared/ui/dropdown-menu";
 
 interface NavigationProps {
   /** False when the Astrophotos Section is hidden, because every Astrophoto is a draft. */

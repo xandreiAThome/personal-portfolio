@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { FrameCorners } from "@/components/atoms/frame";
+import { FrameCorners } from "@/shared/ui/frame";
 import { useJourney } from "@/components/organisms/journey-provider";
 import { activeArrival, arrivalReadout } from "@/lib/journey/arrival";
 import { entryReadout, sampleEntryView } from "@/lib/journey/entry-view";
@@ -9,7 +9,7 @@ import { EARTH_ORBIT_DISTANCE_KM, formatFlightDistance, liveReadout } from "@/li
 import { isAboutHold, isHoldAt, isSkillsHold, sampleTimeline } from "@/lib/journey/timeline";
 import { WAYPOINTS, type WaypointId } from "@/lib/journey/waypoints";
 import { formatManilaTime } from "@/lib/sky/readout";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 const WAYPOINT_READOUT = Object.fromEntries(
   WAYPOINTS.map((w) => [w.sectionId, w.readout]),

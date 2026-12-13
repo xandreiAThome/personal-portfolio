@@ -3,7 +3,7 @@
 import { useId, useLayoutEffect, useRef } from "react";
 import { ArrowRight, ChevronRight } from "lucide-react";
 import { ActionCue } from "@/components/atoms/action-cue";
-import { Markdown } from "@/components/atoms/markdown";
+import { Markdown } from "@/shared/ui/markdown";
 import { useJourney } from "@/components/organisms/journey-provider";
 import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
 import { Plate } from "@/components/organisms/scene/plate-stage";
@@ -11,7 +11,7 @@ import { CaptionBox, CaptionLeaderLine, usePhoneCaption } from "@/components/org
 import { ITEM_PLATE_FIT_HEIGHT, type ItemAnchors } from "@/lib/journey/anchors";
 import { introPlateState, sampleEntryView } from "@/lib/journey/entry-view";
 import { sampleTimeline, type ItemWaypointId } from "@/lib/journey/timeline";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 export interface IntroIndexItem {
   readonly key: string;

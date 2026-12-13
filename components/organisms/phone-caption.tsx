@@ -2,11 +2,11 @@
 
 import type React from "react";
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { FrameCorners } from "@/components/atoms/frame";
+import { FrameCorners } from "@/shared/ui/frame";
 import { LABEL_OBSTACLE_MIN_OPACITY, LeaderLine, usePlateStage } from "@/components/organisms/scene/plate-stage";
 import type { Globe } from "@/lib/journey/globe-point";
 import type { Vec3 } from "@/lib/sky/vector";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 interface CaptionBoxProps extends React.ComponentProps<"div"> {
   /** The classes of the inner box that scrolls, such as its padding. */

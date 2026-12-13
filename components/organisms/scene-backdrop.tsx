@@ -9,7 +9,7 @@ import {
   SceneLoadingScreen,
   type SceneLoadStage,
 } from "@/components/organisms/scene-loading-screen";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 // The scene needs WebGL, so it renders only in the browser. Its code and the
 // sky data download only when `SceneBackdrop` first renders it.

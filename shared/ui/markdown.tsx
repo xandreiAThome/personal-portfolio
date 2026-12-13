@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 interface MarkdownProps {
   /** HTML that the content module rendered from an owner-written markdown body. */

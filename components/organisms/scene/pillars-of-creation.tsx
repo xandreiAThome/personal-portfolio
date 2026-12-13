@@ -18,10 +18,10 @@ import {
   type WebGLRenderer,
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { NARROW_SCREEN } from "@/lib/browser-support";
+import { NARROW_SCREEN } from "@/shared/lib/browser-support";
 import { astrophotosIntroFrame } from "@/lib/journey/deep-sky-flight";
 import { orthogonalUp } from "@/lib/journey/earth-to-sun";
-import { seededRandom } from "@/lib/random";
+import { seededRandom } from "@/shared/lib/random";
 import { deepSkyPosition, PILLARS_OF_CREATION, type SceneLayout } from "@/lib/sky/layout";
 import { add, cross, normalize, scale, sub, type Vec3 } from "@/lib/sky/vector";
 import { starPointData, type StarPoint, type StarPointData } from "./star-points";

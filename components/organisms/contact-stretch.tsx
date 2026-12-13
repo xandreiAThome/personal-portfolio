@@ -1,17 +1,17 @@
 "use client";
 
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { FrameCorners } from "@/components/atoms/frame";
-import { Markdown } from "@/components/atoms/markdown";
+import { FrameCorners } from "@/shared/ui/frame";
+import { Markdown } from "@/shared/ui/markdown";
 import { ContactForm } from "@/components/molecules/contact-form";
 import { CreditsCaption, type DistanceSource } from "@/components/molecules/credits-caption";
-import { SectionHeading } from "@/components/molecules/section-heading";
+import { SectionHeading } from "@/shared/ui/section-heading";
 import { SocialLinks } from "@/components/molecules/social-links";
 import { useJourney } from "@/components/organisms/journey-provider";
 import { JOURNEY_STOP_ATTRIBUTE } from "@/lib/journey/plate-focus";
 import { Plate, type PlateProjection } from "@/components/organisms/scene/plate-stage";
 import { CaptionBox, CaptionLeaderLine, usePhoneCaption } from "@/components/organisms/phone-caption";
-import { useIsMobile } from "@/lib/browser-support";
+import { useIsMobile } from "@/shared/lib/browser-support";
 import type { Section } from "@/lib/content";
 import { CONTACT_CARD_CONTENT_MAX_HEIGHT_CSS, contactAnchors, type PlateAnchor } from "@/lib/journey/anchors";
 import { contactPlateState } from "@/lib/journey/plate";

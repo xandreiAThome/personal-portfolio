@@ -3,7 +3,7 @@
 import type React from "react";
 import { ReactLenis } from "lenis/react";
 import { MotionConfig } from "motion/react";
-import { useAccessibleMode } from "@/lib/browser-support";
+import { useAccessibleMode } from "./browser-support";
 
 /**
  * Smooth scrolling with Lenis, and the motion settings of the page. The 3D

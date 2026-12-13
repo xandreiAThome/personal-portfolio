@@ -1,4 +1,4 @@
-import { seededRandom } from "@/lib/random";
+import { seededRandom } from "@/shared/lib/random";
 import { add, length, scale, sub, type Vec3 } from "./vector";
 
 export interface SkillStar {

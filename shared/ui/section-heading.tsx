@@ -1,5 +1,5 @@
-import { H2 } from "@/components/atoms/heading";
-import { cn } from "@/lib/utils";
+import { H2 } from "./heading";
+import { cn } from "@/shared/lib/utils";
 
 interface SectionHeadingProps {
   /** A short label above the heading, such as "Biography". */

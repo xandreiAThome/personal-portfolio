@@ -5,15 +5,15 @@ import Image from "next/image";
 import { useLenis } from "lenis/react";
 import { Maximize2 } from "lucide-react";
 import { ActionCue } from "@/components/atoms/action-cue";
-import { FrameLabel } from "@/components/atoms/frame";
-import { Markdown } from "@/components/atoms/markdown";
+import { FrameLabel } from "@/shared/ui/frame";
+import { Markdown } from "@/shared/ui/markdown";
 import { AstrophotoCard, VIEW_PHOTO_LABEL } from "@/components/molecules/astrophoto-card";
-import { SectionHeading } from "@/components/molecules/section-heading";
+import { SectionHeading } from "@/shared/ui/section-heading";
 import { AstrophotoViewer } from "@/components/organisms/astrophoto-viewer";
 import { EntryPlate } from "@/components/organisms/entry-plate";
 import { useJourney } from "@/components/organisms/journey-provider";
 import { SectionIntroHold } from "@/components/organisms/section-intro-hold";
-import { useIsMobile } from "@/lib/browser-support";
+import { useIsMobile } from "@/shared/lib/browser-support";
 import type { Astrophoto, Section } from "@/lib/content";
 import {
   astrophotoContentLayout,
