@@ -16,7 +16,7 @@ import { EntryPlate } from "@/features/journey/organisms/entry-plate";
 import { useJourney } from "@/features/journey/organisms/journey-provider";
 import { ProjectPanel } from "./project-panel";
 import { SectionIntroHold } from "@/features/journey/organisms/section-intro-hold";
-import type { Project, Section } from "@/lib/content";
+import type { Project, Section } from "@/features/content/lib";
 import {
   projectContentLayout,
   projectsIntroAnchors,

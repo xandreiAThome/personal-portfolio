@@ -12,7 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/shared/ui/dialog";
-import type { Project } from "@/lib/content";
+import type { Project } from "@/features/content/lib";
 import { lightYears } from "@/features/sky/lib/readout";
 
 interface ProjectPanelProps {

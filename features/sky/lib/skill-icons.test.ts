@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadSection } from "@/lib/content";
+import { loadSection } from "@/features/content/lib";
 import { FALLBACK_STAR_ICON, hasSkillIcon, skillIconFor } from "./skill-icons";
 
 describe("skillIconFor", () => {

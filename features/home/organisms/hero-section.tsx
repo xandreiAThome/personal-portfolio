@@ -5,7 +5,7 @@ import { H1 } from "@/shared/ui/heading";
 import { Markdown } from "@/shared/ui/markdown";
 import { HeroActions, ResumeDialog } from "@/features/home/molecules/hero-actions";
 import { useJourney } from "@/features/journey/organisms/journey-provider";
-import type { Section } from "@/lib/content";
+import type { Section } from "@/features/content/lib";
 import { formatCoordinates, MANILA } from "@/features/sky/lib/place";
 import { cn } from "@/shared/lib/utils";
 

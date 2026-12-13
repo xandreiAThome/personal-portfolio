@@ -3,8 +3,8 @@
 import { useMemo } from "react";
 import { motion } from "motion/react";
 import { IoIosMenu } from "react-icons/io";
-import { BrandMark } from "@/components/atoms/brand-mark";
-import { NavLink } from "@/components/molecules/nav-link";
+import { BrandMark } from "@/features/site/atoms/brand-mark";
+import { NavLink } from "@/features/site/molecules/nav-link";
 import { useJourney } from "@/features/journey/organisms/journey-provider";
 import { REVEAL_TRANSITION } from "@/shared/lib/motion";
 import type { WaypointId } from "@/features/journey/lib/waypoints";

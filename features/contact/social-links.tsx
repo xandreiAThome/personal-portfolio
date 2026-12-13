@@ -6,8 +6,8 @@ import { ArrowUpRight } from "lucide-react";
 import { CiLinkedin } from "react-icons/ci";
 import { FaGithub } from "react-icons/fa";
 import { MdOutlineEmail } from "react-icons/md";
-import type { Section } from "@/lib/content";
-import type { SocialIcon } from "@/lib/content/social-icons";
+import type { Section } from "@/features/content/lib";
+import type { SocialIcon } from "@/features/content/lib/social-icons";
 import { cn } from "@/shared/lib/utils";
 
 const iconMap: Record<SocialIcon, React.ReactNode> = {

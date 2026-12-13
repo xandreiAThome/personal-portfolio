@@ -11,7 +11,7 @@ import {
   isSkillsHold,
   sampleTimeline,
 } from "./timeline";
-import { loadAstrophotos } from "@/lib/content";
+import { loadAstrophotos } from "@/features/content/lib";
 
 describe("buildTimeline", () => {
   it("computes contiguous section-level Holds and Flights regardless of Project/Astrophoto count", () => {

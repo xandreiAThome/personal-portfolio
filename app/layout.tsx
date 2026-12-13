@@ -4,8 +4,8 @@ import { Inter, Instrument_Serif } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { LenisProvider } from "@/shared/lib/lenis-provider";
 import { cn } from "@/shared/lib/utils";
-import { BACKGROUND_HEX } from "@/lib/theme";
-import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";
+import { BACKGROUND_HEX } from "@/features/site/lib/theme";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/features/site/lib/site";
 import "./globals.css";
 
 // Body text and labels.

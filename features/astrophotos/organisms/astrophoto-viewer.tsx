@@ -11,7 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/shared/ui/dialog";
-import type { Astrophoto } from "@/lib/content";
+import type { Astrophoto } from "@/features/content/lib";
 import { astrophotoReadout, catalogNames } from "@/features/sky/lib/readout";
 import { cn } from "@/shared/lib/utils";
 

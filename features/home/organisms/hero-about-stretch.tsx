@@ -13,7 +13,7 @@ import { useJourney } from "@/features/journey/organisms/journey-provider";
 import { JOURNEY_STOP_ATTRIBUTE } from "@/features/journey/lib/plate-focus";
 import { Plate } from "@/features/journey/scene/plate-stage";
 import { CaptionBox, CaptionLeaderLine, usePhoneCaption } from "@/features/journey/organisms/phone-caption";
-import type { Section } from "@/lib/content";
+import type { Section } from "@/features/content/lib";
 import { anchoredContentLayout } from "@/features/journey/lib/anchors";
 import { EARTH_GLOBE } from "@/features/journey/lib/earth-to-sun";
 import { entryFlightCaption, sampleEntryView } from "@/features/journey/lib/entry-view";

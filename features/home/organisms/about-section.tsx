@@ -6,7 +6,7 @@ import { Frame } from "@/shared/ui/frame";
 import { Markdown } from "@/shared/ui/markdown";
 import { SkillIcon } from "@/features/home/atoms/skill-icon";
 import { SectionHeading } from "@/shared/ui/section-heading";
-import type { Section } from "@/lib/content";
+import type { Section } from "@/features/content/lib";
 
 interface AboutSectionProps {
   about: Section<"about">;

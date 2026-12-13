@@ -1,4 +1,4 @@
-import { Navigation } from "@/components/organisms/navigation";
+import { Navigation } from "@/features/site/organisms/navigation";
 import { HeroAboutStretch } from "@/features/home/organisms/hero-about-stretch";
 import { ProjectsStretch } from "@/features/projects/organisms/projects-stretch";
 import { AstrophotosStretch } from "@/features/astrophotos/organisms/astrophotos-stretch";
@@ -9,10 +9,10 @@ import { WaypointRail } from "@/features/journey/molecules/waypoint-rail";
 import { DistanceReadout } from "@/features/journey/molecules/distance-readout";
 import { AccessibleModeToggle } from "@/features/journey/molecules/accessible-mode-toggle";
 import { EntryBar } from "@/features/journey/molecules/entry-bar";
-import { loadAstrophotos, loadProjects, loadSection } from "@/lib/content";
+import { loadAstrophotos, loadProjects, loadSection } from "@/features/content/lib";
 import { deepSkyDistanceRange } from "@/features/journey/lib/readout-text";
 import { deepSkyReadout, lightYearRange } from "@/features/sky/lib/readout";
-import { personJsonLd } from "@/lib/site";
+import { personJsonLd } from "@/features/site/lib/site";
 
 export default async function Home() {
   const [hero, about, projectsSection, astrophotosSection, contact, projects, astrophotos] =

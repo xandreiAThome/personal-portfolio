@@ -14,7 +14,7 @@ import { EntryPlate } from "@/features/journey/organisms/entry-plate";
 import { useJourney } from "@/features/journey/organisms/journey-provider";
 import { SectionIntroHold } from "@/features/journey/organisms/section-intro-hold";
 import { useIsMobile } from "@/shared/lib/browser-support";
-import type { Astrophoto, Section } from "@/lib/content";
+import type { Astrophoto, Section } from "@/features/content/lib";
 import {
   astrophotoContentLayout,
   astrophotosIntroAnchors,
