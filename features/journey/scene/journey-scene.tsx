@@ -68,65 +68,21 @@ import {
   useLabelElements,
   type SceneLabel,
 } from "./labels";
-import { HomeSky, homeSkyLabels } from "@/features/home/scene/home-sky";
-import { SolarSystem, solarSystemLabels } from "@/features/home/scene/solar-system";
-import {
-  SkillConstellation,
-  placeSkillConstellation,
-  skillLabels,
-  type PlacedSkillConstellation,
-} from "@/features/home/scene/skill-constellation";
-import {
-  NearbyStars,
-  nearbyStarLabels,
-  type ProjectStar,
-} from "@/features/projects/scene/nearby-stars";
-import { MILKY_WAY_LABELS, MilkyWay } from "@/features/contact/scene/milky-way";
-import {
-  DeepSky,
-  deepSkyLabels,
-  type DeepSkyTarget,
-} from "@/features/astrophotos/scene/deep-sky";
-import { EarthFlightObjects } from "@/features/home/scene/earth-flight";
-import { loadEarthTextures } from "@/features/home/scene/earth-surface";
+// Section scene pieces arrive through the composition root (`app/scene-composition.tsx`,
+// ADR 0004); only the data types threaded through this module's props are imported here.
+import { sceneComposition } from "@/app/scene-composition";
+import type { ProjectStar } from "@/features/projects/scene/nearby-stars";
+import type { DeepSkyTarget } from "@/features/astrophotos/scene/deep-sky";
 import { Heading3D, type HeadingLine } from "@/features/sky/scene/heading-3d";
 import { createSkyTextMask, StarHeading, type SkyTextMask } from "@/features/sky/scene/star-heading";
 import { PlateProjector } from "./plate-projector";
 import { SkyTargetPicker } from "./sky-picker";
 
-/** What the labels of a Waypoint are made from. */
-interface LabelSources {
-  layout: SceneLayout;
-  constellation: PlacedSkillConstellation;
-  hoveredSkill: number | null;
-  projectStars: readonly ProjectStar[];
-  /** The index of the Project open in its Entry, or `null`. */
-  activeProject: number | null;
-  /** The index of the Project hovered on the Intro Plate or 3D sky, or `null`. */
-  hoveredProject: number | null;
-  deepSkyTargets: readonly DeepSkyTarget[];
-  /** The index of the Astrophoto open in its Entry, or `null`. */
-  activeAstrophoto: number | null;
-  /** The index of the Astrophoto hovered on the Intro Plate or 3D sky, or `null`. */
-  hoveredAstrophoto: number | null;
-}
-
 /**
- * The labels at each Waypoint. How visible each part of the scene is at each
- * Waypoint is in `components/organisms/scene/fade.tsx`.
+ * The labels at each Waypoint come from the composition root
+ * (`app/scene-composition.tsx`). How visible each part of the scene is at each
+ * Waypoint is in `./fade`.
  */
-const LABELS: Record<WaypointId, (sources: LabelSources) => SceneLabel[]> = {
-  home: ({ layout }) => homeSkyLabels(layout),
-  about: ({ layout, constellation, hoveredSkill }) => [
-    ...solarSystemLabels(layout),
-    ...skillLabels(constellation, hoveredSkill),
-  ],
-  projects: ({ layout, projectStars, activeProject, hoveredProject }) =>
-    nearbyStarLabels(layout, projectStars, activeProject, hoveredProject),
-  astrophotos: ({ layout, deepSkyTargets, activeAstrophoto, hoveredAstrophoto }) =>
-    deepSkyLabels(layout, deepSkyTargets, activeAstrophoto, hoveredAstrophoto),
-  contact: () => MILKY_WAY_LABELS,
-};
 
 export interface JourneySceneProps {
   /** Hero heading parts (for the 3D Hero title, with regular and italic runs). */
@@ -219,7 +175,7 @@ export default function JourneyScene({
   const layout = useMemo(() => sharedLayout ?? sceneLayout(skyTime), [sharedLayout, skyTime]);
   const anchors = useMemo(() => anchoredContentLayout(layout), [layout]);
   const constellation = useMemo(
-    () => placeSkillConstellation(layout, skills, isNarrow),
+    () => sceneComposition.placeSkillConstellation(layout, skills, isNarrow),
     [layout, skills, isNarrow],
   );
   const heroLines = useMemo(() => buildHeroLines(heroHeadingParts), [heroHeadingParts]);
@@ -320,7 +276,7 @@ export default function JourneyScene({
     if (!current) return [];
     // Keep Earth orbit (`hold-about`) uncluttered; show Solar System + Skill labels at `hold-skills`.
     if (current === "about" && activeStop !== "skills") return [];
-    return LABELS[current]({
+    return sceneComposition.labels[current]({
       layout,
       constellation,
       hoveredSkill,
@@ -407,7 +363,7 @@ export default function JourneyScene({
         onCreated={({ gl }) => {
           gl.domElement.addEventListener("webglcontextlost", onFail);
           // Without the maps, the placeholder globe stays.
-          loadEarthTextures(gl).then(handleMapsLoaded, handleMapsLoaded);
+          sceneComposition.loadEarthTextures(gl).then(handleMapsLoaded, handleMapsLoaded);
         }}
       >
         <FirstFrameSignal onDrawn={onReady} mapsLoadedRef={mapsLoadedRef} />
@@ -419,8 +375,7 @@ export default function JourneyScene({
         <color attach="background" args={[BACKGROUND_HEX]} />
         <CameraRig layout={layout} deepSkyTargets={deepSkyTargets} projectStars={projectStars} />
         <PlateProjector flat={flatPlates} />
-        <HomeSky layout={layout} particleShare={particleShare} textMaskRef={skyTextMaskRef} />
-        <EarthFlightObjects layout={layout} particleShare={particleShare} />
+        {sceneComposition.home({ layout, particleShare, skyTextMaskRef })}
         <AnchoredHeadings
           anchors={anchors}
           heroLines={heroLines}
@@ -443,14 +398,14 @@ export default function JourneyScene({
         <ContactHeading anchor={contactAnchor} lines={contactLines} />
         <ItemHeadings waypoint="projects" anchors={projectAnchors} lines={projectLines} maxWideFraction={0.34} />
         <ItemHeadings waypoint="astrophotos" anchors={astrophotoAnchors} lines={astrophotoLines} maxWideFraction={0.5} />
-        <SolarSystem layout={layout} />
-        <SkillConstellation
-          constellation={constellation}
-          hovered={hoveredSkill}
-          hoverable={activeStop === "skills"}
-          onHover={setHoveredSkill}
-        />
-        <NearbyStars layout={layout} projectStars={projectStars} />
+        {sceneComposition.about({
+          layout,
+          constellation,
+          hoveredSkill,
+          skillsActive: activeStop === "skills",
+          onHoverSkill: setHoveredSkill,
+        })}
+        {sceneComposition.projects({ layout, projectStars })}
         <SkyTargetPicker
           positions={projectStarPositions}
           enabled={activeStop === "projects" && shownEntry === null}
@@ -458,7 +413,7 @@ export default function JourneyScene({
           onHover={handleProjectSkyHover}
           onSelect={handleProjectSkySelect}
         />
-        <DeepSky layout={layout} targets={deepSkyTargets} particleShare={particleShare} />
+        {sceneComposition.astrophotos({ layout, targets: deepSkyTargets, particleShare })}
         <SkyTargetPicker
           positions={deepSkyTargetPositions}
           enabled={activeStop === "astrophotos" && shownEntry === null}
@@ -466,7 +421,7 @@ export default function JourneyScene({
           onHover={handleAstrophotoSkyHover}
           onSelect={handleAstrophotoSkySelect}
         />
-        <MilkyWay layout={layout} particleShare={particleShare} />
+        {sceneComposition.contact({ layout, particleShare })}
         <LabelProjector
           labels={labels}
           elements={labelElements}
