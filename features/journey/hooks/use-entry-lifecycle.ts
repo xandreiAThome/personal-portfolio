@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import {
   createIdleEntryView,
   currentEntry,
@@ -15,32 +15,38 @@ import {
   wrapEntryIndex,
   type EntryRef,
 } from "@/features/journey/lib/entry-view";
-import type { JourneyBag } from "./journey-bag";
+import type { CameraPose } from "@/features/journey/lib/progress";
+import type { JourneyProviderState } from "./journey-provider-state";
+import type { useStepScrollState } from "./use-step-scroll-state";
 
 /**
  * Entry-view lifecycle: the settle timers and the open/switch/step/exit/
- * depart callbacks over the shared bag. `enterEntry` lives in
- * `useStepScroll` (it is a Flight to the entry's stop); `stepEntry` here
- * calls `launchEntryFlight` directly.
+ * depart callbacks. Owns the entry-view refs (and the camera pose ref the
+ * scene writes through the context); the step-scroll arrival cooldown is
+ * not touched directly — the callbacks go through the step-scroll state
+ * hook's `clearArrivalCooldown`/`guardArrivalCooldown`. `enterEntry` lives
+ * in `useStepScroll` (it is a Flight to the entry's stop); `stepEntry` here
+ * calls `launchEntryFlight` directly. `settleEntryViewNow` is the settle
+ * other hooks need, so they never write the entry view ref themselves.
  */
-export function useEntryLifecycle(bag: JourneyBag) {
-  const {
-    entryViewRef,
-    entryViewTokenRef,
-    entryViewTimerRef,
-    cameraPoseRef,
-    stepStateRef,
-    setShownEntry,
-    setHoveredEntry,
-    entryCounts,
-  } = bag;
+export function useEntryLifecycle(
+  providerState: Pick<JourneyProviderState, "setShownEntry" | "setHoveredEntry" | "entryCounts">,
+  stepStateApi: ReturnType<typeof useStepScrollState>,
+) {
+  const { setShownEntry, setHoveredEntry, entryCounts } = providerState;
+  const { clearArrivalCooldown, guardArrivalCooldown } = stepStateApi;
+
+  const entryViewRef = useRef(createIdleEntryView());
+  const entryViewTokenRef = useRef(0);
+  const entryViewTimerRef = useRef<number | null>(null);
+  const cameraPoseRef = useRef<CameraPose | null>(null);
 
   const clearEntryViewTimer = useCallback(() => {
     if (entryViewTimerRef.current !== null) {
       window.clearTimeout(entryViewTimerRef.current);
       entryViewTimerRef.current = null;
     }
-  }, [entryViewTimerRef]);
+  }, []);
 
   useEffect(() => clearEntryViewTimer, [clearEntryViewTimer]);
 
@@ -49,13 +55,13 @@ export function useEntryLifecycle(bag: JourneyBag) {
     clearEntryViewTimer();
     entryViewTokenRef.current += 1;
     return entryViewTokenRef.current;
-  }, [clearEntryViewTimer, entryViewTokenRef]);
+  }, [clearEntryViewTimer]);
 
   /** Back to the main vertical Journey, with no entry. */
   const resetEntryView = useCallback(() => {
     restartEntryView();
     entryViewRef.current = createIdleEntryView();
-  }, [restartEntryView, entryViewRef]);
+  }, [restartEntryView]);
 
   /** Settles the entry Flight after `delayMs`, unless a newer one started, then calls `onSettled`. */
   const settleAfter = useCallback((token: number, delayMs: number, onSettled?: () => void) => {
@@ -65,7 +71,13 @@ export function useEntryLifecycle(bag: JourneyBag) {
       settleEntryView(entryViewRef, performance.now());
       onSettled?.();
     }, delayMs);
-  }, [entryViewRef, entryViewTimerRef, entryViewTokenRef]);
+  }, []);
+
+  /** Settles the entry view at `nowMs` and returns it — the entry-owned part of a settle. */
+  const settleEntryViewNow = useCallback(
+    (nowMs: number) => settleEntryView(entryViewRef, nowMs),
+    [],
+  );
 
   const clearEntryView = useCallback(() => {
     resetEntryView();
@@ -87,7 +99,7 @@ export function useEntryLifecycle(bag: JourneyBag) {
       setHoveredEntry(null);
       return true;
     },
-    [restartEntryView, cameraPoseRef, entryViewRef, setHoveredEntry, setShownEntry],
+    [restartEntryView, setHoveredEntry, setShownEntry],
   );
 
   const launchEntryFlight = useCallback(
@@ -118,11 +130,7 @@ export function useEntryLifecycle(bag: JourneyBag) {
 
       const token = restartEntryView();
       // Clear any leftover vertical arrival cooldown so intentional downward scroll exits cleanly.
-      stepStateRef.current = {
-        ...stepStateRef.current,
-        lastArrivalAtMs: null,
-        lastDirection: null,
-      };
+      clearArrivalCooldown();
       const livePose = cameraPoseRef.current ?? undefined;
       const fromIndex = settled.section === section ? (currentEntry(settled)?.index ?? null) : null;
 
@@ -136,7 +144,14 @@ export function useEntryLifecycle(bag: JourneyBag) {
       setHoveredEntry(null);
       settleAfter(token, next.flight?.durationMs ?? 0, onArrive);
     },
-    [entryCounts, restartEntryView, settleAfter, cameraPoseRef, entryViewRef, setHoveredEntry, setShownEntry, stepStateRef],
+    [
+      entryCounts,
+      restartEntryView,
+      settleAfter,
+      clearArrivalCooldown,
+      setHoveredEntry,
+      setShownEntry,
+    ],
   );
 
   const exitEntry = useCallback(() => {
@@ -153,14 +168,10 @@ export function useEntryLifecycle(bag: JourneyBag) {
     setHoveredEntry(null);
 
     // Prevent leftover upward trackpad momentum from immediately stepping to the previous section.
-    stepStateRef.current = {
-      ...stepStateRef.current,
-      lastArrivalAtMs: nowMs + ENTRY_FLIGHT_MS.exit,
-      lastDirection: -1,
-    };
+    guardArrivalCooldown(nowMs + ENTRY_FLIGHT_MS.exit);
 
     settleAfter(token, ENTRY_FLIGHT_MS.exit);
-  }, [restartEntryView, settleAfter, cameraPoseRef, entryViewRef, setHoveredEntry, setShownEntry, stepStateRef]);
+  }, [restartEntryView, settleAfter, guardArrivalCooldown, setHoveredEntry, setShownEntry]);
 
   const stepEntry = useCallback(
     (delta: 1 | -1) => {
@@ -171,10 +182,13 @@ export function useEntryLifecycle(bag: JourneyBag) {
       if (count <= 1) return;
       launchEntryFlight({ section, index: wrapEntryIndex(index, delta, count) });
     },
-    [entryCounts, launchEntryFlight, entryViewRef],
+    [entryCounts, launchEntryFlight],
   );
 
   return {
+    entryViewRef,
+    cameraPoseRef,
+    settleEntryViewNow,
     clearEntryView,
     resetEntryView,
     departFromEntry,

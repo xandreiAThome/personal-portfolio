@@ -1,15 +1,9 @@
 "use client";
 
-/* eslint-disable react-hooks/immutability -- the hooks mutate the provider-owned refs
-   in the shared bag by design (ticket 12); arriving via props, the rule treats them
-   as immutable, which does not hold for the ref bag. */
-import { useCallback, useEffect, type RefObject } from "react";
-import type Lenis from "lenis";
+import { useCallback, useEffect, useRef } from "react";
 import { clickScrollTo } from "@/shared/lib/motion";
 import {
   canScrollInDirection,
-  completeFlight,
-  createStepScrollState,
   flightDurationSec,
   flightTargetOf,
   HANDOFF_TOLERANCE_PX,
@@ -30,16 +24,16 @@ import {
   gateEntryScroll,
   isExitingEntry,
   isInEntry,
-  settleEntryView,
   type EntryRef,
 } from "@/features/journey/lib/entry-view";
-import { skipArrival } from "@/features/journey/lib/arrival";
 import { stopSectionId } from "@/features/journey/lib/section-hash";
 import type { WaypointId } from "@/features/journey/lib/waypoints";
-import type { JourneyBag } from "./journey-bag";
+import type { JourneyProviderState } from "./journey-provider-state";
 import type { useArrival } from "./use-arrival";
 import type { useEntryLifecycle } from "./use-entry-lifecycle";
+import type { useJourneyScrollSync } from "./use-journey-scroll-sync";
 import type { useSectionHash } from "./use-section-hash";
+import type { useStepScrollState } from "./use-step-scroll-state";
 
 /**
  * How long the camera blends off an entry into a vertical Flight of
@@ -53,34 +47,50 @@ function departBlendMs(durationSec: number) {
  * Step-scroll Flights and gestures: `executeFlight`, `flyToStop` (and the
  * `enterEntry`/`flyTo`/`flyToSection` wrappers) plus the wheel/touch/key/
  * pointer gesture effect. Cross-calls the entry lifecycle, the section-hash
- * sync, and the Arrival chrome sync through the APIs passed in.
+ * sync, and the Arrival (through `skipArrivalIfPlaying`) through the APIs
+ * passed in; the step-scroll state itself is read and written through the
+ * step-scroll state hook, and the flight flag through the scroll sync.
  */
 export function useStepScroll(
-  bag: JourneyBag,
+  providerState: Pick<
+    JourneyProviderState,
+    | "mode"
+    | "timeline"
+    | "controlledStopsRef"
+    | "directTargetRef"
+    | "verticalStopRef"
+    | "waypointsRef"
+    | "holdRanges"
+    | "entryCounts"
+    | "lenisRef"
+  >,
   entryApi: ReturnType<typeof useEntryLifecycle>,
   hashApi: ReturnType<typeof useSectionHash>,
   arrivalApi: ReturnType<typeof useArrival>,
-  lenisRef: RefObject<Lenis | undefined>,
+  stepStateApi: ReturnType<typeof useStepScrollState>,
+  scrollSyncApi: ReturnType<typeof useJourneyScrollSync>,
 ) {
   const {
     mode,
     timeline,
-    stepStateRef,
     controlledStopsRef,
-    flightTokenRef,
     directTargetRef,
-    frame,
     verticalStopRef,
     waypointsRef,
     holdRanges,
-    entryViewRef,
-    entryScrollBusyUntilRef,
     entryCounts,
-    arrivalRef,
-  } = bag;
-  const { departFromEntry, launchEntryFlight, exitEntry, stepEntry } = entryApi;
+    lenisRef,
+  } = providerState;
+  const { departFromEntry, launchEntryFlight, exitEntry, stepEntry, settleEntryViewNow } =
+    entryApi;
   const { syncSectionHash, releaseDirectTarget } = hashApi;
-  const { syncArrivalChrome } = arrivalApi;
+  const { skipArrivalIfPlaying } = arrivalApi;
+  const { getStepState, replaceStepState, resetStepState, completeStepFlight } = stepStateApi;
+  const { setFlightActive, isFlightActive } = scrollSyncApi;
+
+  const flightTokenRef = useRef(0);
+  // Until when scroll input in an Entry is ignored: one scroll gesture moves one Entry (see `gateEntryScroll`).
+  const entryScrollBusyUntilRef = useRef(0);
 
   const executeFlight = useCallback(
     (
@@ -97,7 +107,7 @@ export function useStepScroll(
       } else {
         releaseDirectTarget();
       }
-      frame.current.isFlightActive = true;
+      setFlightActive(true);
       const instance = lenisRef.current;
       if (instance) {
         const vh = Math.max(window.innerHeight, 1);
@@ -113,13 +123,9 @@ export function useStepScroll(
           onComplete: () => {
             if (flightTokenRef.current !== token) return;
             if (isControlled) {
-              stepStateRef.current = completeFlight(
-                stepStateRef.current,
-                controlledStopsRef.current,
-                performance.now(),
-              );
+              completeStepFlight(controlledStopsRef.current, performance.now());
             }
-            frame.current.isFlightActive = false;
+            setFlightActive(false);
             releaseDirectTarget();
             onArrive?.();
           },
@@ -127,18 +133,17 @@ export function useStepScroll(
       } else {
         window.scrollTo({ top: targetPx, behavior: "smooth" });
         if (isControlled) {
-          stepStateRef.current = completeFlight(
-            stepStateRef.current,
+          completeStepFlight(
             controlledStopsRef.current,
             performance.now() + Math.round(durationSec * 1000),
           );
         }
-        frame.current.isFlightActive = false;
+        setFlightActive(false);
         releaseDirectTarget();
         onArrive?.();
       }
     },
-    [timeline, syncSectionHash, releaseDirectTarget, controlledStopsRef, directTargetRef, flightTokenRef, frame, lenisRef, stepStateRef],
+    [timeline, syncSectionHash, releaseDirectTarget, completeStepFlight, controlledStopsRef, directTargetRef, setFlightActive, lenisRef],
   );
 
   const flyToStop = useCallback(
@@ -178,7 +183,7 @@ export function useStepScroll(
 
       // Clicking "Projects" or "Astrophotos" while in an Entry inside that section returns smoothly to its Intro.
       if (!itemTarget && (target === "projects" || target === "astrophotos")) {
-        const settled = settleEntryView(entryViewRef, nowMs);
+        const settled = settleEntryViewNow(nowMs);
         if (settled.section === target && isInEntry(settled)) {
           syncSectionHash(sectionId);
           exitEntry();
@@ -188,7 +193,7 @@ export function useStepScroll(
       }
 
       // Entering or switching an entry inside the section we are already settled on.
-      if (itemTarget && verticalStopRef.current === itemTarget.waypoint && !frame.current.isFlightActive) {
+      if (itemTarget && verticalStopRef.current === itemTarget.waypoint && !isFlightActive()) {
         const sectionStop = controlledStopsRef.current.find((s) => s.id === itemTarget.waypoint);
         if (sectionStop && Math.abs(window.scrollY - sectionStop.targetPx) <= 24) {
           syncSectionHash(sectionId);
@@ -205,7 +210,7 @@ export function useStepScroll(
         : onArrive;
 
       if (controlledStopsRef.current.some((stop) => stop.id === target)) {
-        const plan = requestDirectFlight(stepStateRef.current, controlledStopsRef.current, {
+        const plan = requestDirectFlight(getStepState(), controlledStopsRef.current, {
           targetId: target,
           scrollY: window.scrollY,
           nowMs,
@@ -215,14 +220,14 @@ export function useStepScroll(
           finish?.();
           return;
         }
-        stepStateRef.current = plan.state;
+        replaceStepState(plan.state);
         executeFlight(plan.targetPx, plan.durationSec, true, finish, sectionId);
         return;
       }
 
       // Before the page is measured there are no controlled stops: fly to the Section directly.
       const stops = controlledStopsRef.current;
-      stepStateRef.current = createStepScrollState(Math.max(stops.length - 1, 0));
+      resetStepState(Math.max(stops.length - 1, 0));
       const idx = waypointsRef.current.findIndex((w) => w.sectionId === target);
       const holdRange = idx >= 0 ? holdRanges.current[idx] : undefined;
       const targetPx =
@@ -247,14 +252,15 @@ export function useStepScroll(
       departFromEntry,
       syncSectionHash,
       releaseDirectTarget,
+      getStepState,
+      isFlightActive,
+      replaceStepState,
+      resetStepState,
+      settleEntryViewNow,
       controlledStopsRef,
       directTargetRef,
-      entryViewRef,
-      flightTokenRef,
-      frame,
       holdRanges,
       lenisRef,
-      stepStateRef,
       verticalStopRef,
       waypointsRef,
     ],
@@ -313,17 +319,9 @@ export function useStepScroll(
     let wheelQuietUntil = 0;
     let wheelSwallowEnd = 0;
     let swallowTouch = false;
-    const skipArrivalNow = (nowMs: number) => {
-      const before = arrivalRef.current;
-      if (before.status !== "playing") return false;
-      arrivalRef.current = skipArrival(before, nowMs);
-      if (arrivalRef.current === before) return false;
-      syncArrivalChrome();
-      return true;
-    };
     const swallowsWheel = (event: WheelEvent) => {
       const nowMs = performance.now();
-      if (skipArrivalNow(nowMs)) {
+      if (skipArrivalIfPlaying(nowMs)) {
         wheelSwallowEnd = nowMs + 1500;
       } else if (nowMs >= wheelQuietUntil || nowMs >= wheelSwallowEnd) {
         return false;
@@ -335,11 +333,11 @@ export function useStepScroll(
       return true;
     };
     const onPointerDown = () => {
-      skipArrivalNow(performance.now());
+      skipArrivalIfPlaying(performance.now());
     };
 
     const isEntryViewActive = (nowMs: number) => {
-      const settled = settleEntryView(entryViewRef, nowMs);
+      const settled = settleEntryViewNow(nowMs);
       return { inEntry: isInEntry(settled), exiting: isExitingEntry(settled) };
     };
 
@@ -351,7 +349,7 @@ export function useStepScroll(
      * ignored because the last one is still under way.
      */
     const scrollInEntry = (direction: ScrollDirection, nowMs: number): "handled" | "leave" => {
-      const settled = settleEntryView(entryViewRef, nowMs);
+      const settled = settleEntryViewNow(nowMs);
       const entry = currentEntry(settled);
       if (!entry) return "handled";
       const target = entryScrollTarget(entry.index, entryCounts[entry.section], direction);
@@ -402,7 +400,7 @@ export function useStepScroll(
         return;
       }
 
-      const transition = handleStepGesture(stepStateRef.current, controlledStopsRef.current, {
+      const transition = handleStepGesture(getStepState(), controlledStopsRef.current, {
         direction,
         scrollY: window.scrollY,
         nowMs,
@@ -418,7 +416,7 @@ export function useStepScroll(
           transition.action === "pass-through" ? 1100 : departBlendMs(transition.durationSec),
         );
       }
-      stepStateRef.current = transition.state;
+      replaceStepState(transition.state);
       if (transition.action === "pass-through") return;
 
       event.preventDefault();
@@ -429,7 +427,7 @@ export function useStepScroll(
     };
 
     const onTouchStart = (event: TouchEvent) => {
-      if (skipArrivalNow(performance.now())) swallowTouch = true;
+      if (skipArrivalIfPlaying(performance.now())) swallowTouch = true;
       if (swallowTouch) {
         touchStart = null;
         return;
@@ -462,7 +460,7 @@ export function useStepScroll(
       // Horizontal swipe cycles entries in a Project or Astrophoto Entry.
       if (Math.abs(dx) >= 10 && Math.abs(dx) > Math.abs(dy)) {
         if (
-          isInEntry(settleEntryView(entryViewRef, nowMs)) &&
+          isInEntry(settleEntryViewNow(nowMs)) &&
           !hasOpenDialog() &&
           !isInOpenMenu(touchStart.target)
         ) {
@@ -499,7 +497,7 @@ export function useStepScroll(
           touchStart.handled = true;
           if (!inEntry || scrollInEntry(direction, nowMs) === "handled") return;
           if (direction === 1) {
-            const transition = handleStepGesture(stepStateRef.current, controlledStopsRef.current, {
+            const transition = handleStepGesture(getStepState(), controlledStopsRef.current, {
               direction,
               scrollY: window.scrollY,
               nowMs,
@@ -507,7 +505,7 @@ export function useStepScroll(
             if (transition.action === "ignore") return;
             if (transition.action === "fly") {
               departFromEntry(nowMs, departBlendMs(transition.durationSec));
-              stepStateRef.current = transition.state;
+              replaceStepState(transition.state);
               executeFlight(transition.targetPx, transition.durationSec, true);
             } else if (transition.action === "pass-through") {
               flyToStop("contact");
@@ -520,13 +518,14 @@ export function useStepScroll(
       const stops = controlledStopsRef.current;
       const boundaryStop = stops[stops.length - 1];
       const scrollY = window.scrollY;
-      if (!stepStateRef.current.flight && boundaryStop) {
+      if (!getStepState().flight && boundaryStop) {
         if (scrollY > boundaryStop.targetPx + HANDOFF_TOLERANCE_PX) return;
         if (scrollY >= boundaryStop.targetPx - HANDOFF_TOLERANCE_PX && direction === 1) {
+          const stateBeforeBoundary = getStepState();
           const inCooldown =
-            stepStateRef.current.lastArrivalAtMs !== null &&
-            stepStateRef.current.lastDirection === 1 &&
-            nowMs - stepStateRef.current.lastArrivalAtMs < SETTLE_COOLDOWN_MS;
+            stateBeforeBoundary.lastArrivalAtMs !== null &&
+            stateBeforeBoundary.lastDirection === 1 &&
+            nowMs - stateBeforeBoundary.lastArrivalAtMs < SETTLE_COOLDOWN_MS;
           if (!inCooldown) return;
         }
         if (scrollY <= 2 && direction === -1) return;
@@ -537,12 +536,12 @@ export function useStepScroll(
       event.stopPropagation();
       if (!touchStart.handled && Math.abs(dy) >= TOUCH_SWIPE_THRESHOLD_PX) {
         touchStart.handled = true;
-        const transition = handleStepGesture(stepStateRef.current, stops, {
+        const transition = handleStepGesture(getStepState(), stops, {
           direction,
           scrollY,
           nowMs,
         });
-        stepStateRef.current = transition.state;
+        replaceStepState(transition.state);
         if (transition.action === "fly") {
           executeFlight(transition.targetPx, transition.durationSec, true);
         }
@@ -561,7 +560,7 @@ export function useStepScroll(
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (skipArrivalNow(performance.now())) {
+      if (skipArrivalIfPlaying(performance.now())) {
         // Tab still moves the focus. Any other key only ends the Arrival.
         if (event.key !== "Tab") event.preventDefault();
         return;
@@ -591,7 +590,7 @@ export function useStepScroll(
       // Escape closes the Entry and goes back to the section Intro (when no modal dialog is open).
       if (event.key === "Escape") {
         if (hasOpenDialog() || isInOpenMenu(active)) return;
-        if (isInEntry(settleEntryView(entryViewRef, nowMs))) {
+        if (isInEntry(settleEntryViewNow(nowMs))) {
           event.preventDefault();
           exitEntry();
         }
@@ -601,14 +600,14 @@ export function useStepScroll(
       // Left / Right arrows cycle entries (or enter entry 0 from an Intro Hold on ArrowRight).
       if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
         if (bypass()) return;
-        if (isInEntry(settleEntryView(entryViewRef, nowMs))) {
+        if (isInEntry(settleEntryViewNow(nowMs))) {
           event.preventDefault();
           stepEntry(event.key === "ArrowRight" ? 1 : -1);
           return;
         }
         if (
           event.key === "ArrowRight" &&
-          !frame.current.isFlightActive &&
+          !isFlightActive() &&
           (verticalStopRef.current === "projects" || verticalStopRef.current === "astrophotos")
         ) {
           event.preventDefault();
@@ -637,7 +636,7 @@ export function useStepScroll(
         return;
       }
 
-      const transition = handleStepGesture(stepStateRef.current, controlledStopsRef.current, {
+      const transition = handleStepGesture(getStepState(), controlledStopsRef.current, {
         direction,
         scrollY: window.scrollY,
         nowMs,
@@ -657,7 +656,7 @@ export function useStepScroll(
       if (inEntry || exiting) {
         departFromEntry(nowMs, departBlendMs(transition.durationSec));
       }
-      stepStateRef.current = transition.state;
+      replaceStepState(transition.state);
       event.preventDefault();
       if (transition.action === "fly") {
         executeFlight(transition.targetPx, transition.durationSec, true);
@@ -688,14 +687,14 @@ export function useStepScroll(
     stepEntry,
     launchEntryFlight,
     flyToStop,
-    syncArrivalChrome,
+    skipArrivalIfPlaying,
+    settleEntryViewNow,
+    getStepState,
+    replaceStepState,
+    isFlightActive,
     entryCounts,
-    arrivalRef,
     controlledStopsRef,
     entryScrollBusyUntilRef,
-    entryViewRef,
-    frame,
-    stepStateRef,
     verticalStopRef,
   ]);
 

@@ -29,7 +29,7 @@ interface ContactStretchProps {
  *
  * - Live scene: the Contact Hold, the last span of the timeline. The 3D
  *   heading is in the scene on wide screens (see `ContactHeading` in
- *   journey-scene.tsx) and at the top of the bottom caption on phones. On
+ *   contact-heading.tsx) and at the top of the bottom caption on phones. On
  *   wide screens the Section intro, the contact form and the social links sit
  *   on one framed card that hangs under the heading, beside the "you are here"
  *   marker, and the data credits and the copyright are a small mono caption under the

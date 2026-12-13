@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, type RefObject } from "react";
+import { useCallback, useEffect, useRef, type RefObject } from "react";
 import {
   nextSectionHash,
   replaceUrlHash,
@@ -8,7 +8,7 @@ import {
 } from "@/features/journey/lib/section-hash";
 import type { JourneyStopId } from "@/features/journey/lib/step-scroll";
 import type { WaypointId } from "@/features/journey/lib/waypoints";
-import type { JourneyBag } from "./journey-bag";
+import type { JourneyProviderState } from "./journey-provider-state";
 
 /**
  * URL-hash sync: `syncSectionHash`/`releaseDirectTarget`, the scroll → hash
@@ -18,7 +18,15 @@ import type { JourneyBag } from "./journey-bag";
  * `syncSectionHash`/`releaseDirectTarget` from this hook.
  */
 export function useSectionHash(
-  bag: JourneyBag,
+  providerState: Pick<
+    JourneyProviderState,
+    | "projectSlugs"
+    | "directTargetRef"
+    | "currentSectionRef"
+    | "waypointsRef"
+    | "mode"
+    | "currentSectionId"
+  >,
   flyToStopRef: RefObject<
     ((stopId: JourneyStopId, options?: { onArrive?: () => void }) => void) | null
   >,
@@ -27,11 +35,12 @@ export function useSectionHash(
     projectSlugs,
     directTargetRef,
     currentSectionRef,
-    prevSectionIdRef,
     waypointsRef,
     mode,
     currentSectionId,
-  } = bag;
+  } = providerState;
+
+  const prevSectionIdRef = useRef<WaypointId | null>(null);
 
   const syncSectionHash = useCallback(
     (sectionId: WaypointId) => {
@@ -66,7 +75,7 @@ export function useSectionHash(
     if (prev !== currentSectionId) {
       syncSectionHash(currentSectionId);
     }
-  }, [mode, currentSectionId, syncSectionHash, currentSectionRef, directTargetRef, prevSectionIdRef]);
+  }, [mode, currentSectionId, syncSectionHash, currentSectionRef, directTargetRef]);
 
   useEffect(() => {
     const onHashChange = () => {

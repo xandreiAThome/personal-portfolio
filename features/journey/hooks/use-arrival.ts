@@ -1,24 +1,32 @@
 "use client";
 
-import { useCallback, useEffect } from "react";
-import { sampleArrival, shouldPlayArrival, startArrival } from "@/features/journey/lib/arrival";
-import type { JourneyBag } from "./journey-bag";
+import { useCallback, useEffect, useRef } from "react";
+import {
+  skipArrival,
+  sampleArrival,
+  shouldPlayArrival,
+  startArrival,
+  type ArrivalState,
+} from "@/features/journey/lib/arrival";
+import type { JourneyProviderState } from "./journey-provider-state";
 
 /**
- * The Arrival: chrome arming on the root element, the decide-once and start
- * effects, and `cancelArrival`. The step-scroll gesture skips a playing
- * Arrival through the returned `syncArrivalChrome`.
+ * The Arrival: owns the arrival refs, chrome arming on the root element, the
+ * decide-once and start effects, and `cancelArrival`. The step-scroll
+ * gesture skips a playing Arrival through `skipArrivalIfPlaying`, so it
+ * never writes the arrival ref itself.
  */
-export function useArrival(bag: JourneyBag) {
-  const {
-    arrivalRef,
-    arrivalDecidedRef,
-    arrivalChromeRaf,
-    timeline,
-    mode,
-    sceneReady,
-    effectiveSceneReady,
-  } = bag;
+export function useArrival(
+  providerState: Pick<
+    JourneyProviderState,
+    "timeline" | "mode" | "sceneReady" | "effectiveSceneReady"
+  >,
+) {
+  const { timeline, mode, sceneReady, effectiveSceneReady } = providerState;
+
+  const arrivalRef = useRef<ArrivalState>({ status: "off" });
+  const arrivalDecidedRef = useRef(false);
+  const arrivalChromeRaf = useRef(0);
 
   /**
    * Marks the root element while the Arrival hides the interface over the
@@ -38,8 +46,8 @@ export function useArrival(bag: JourneyBag) {
       arrivalChromeRaf.current = requestAnimationFrame(tick);
     };
     tick();
-  }, [arrivalChromeRaf, arrivalRef]);
-  useEffect(() => () => cancelAnimationFrame(arrivalChromeRaf.current), [arrivalChromeRaf]);
+  }, []);
+  useEffect(() => () => cancelAnimationFrame(arrivalChromeRaf.current), []);
 
   const arrivalConditions = useCallback(
     () => ({
@@ -57,7 +65,7 @@ export function useArrival(bag: JourneyBag) {
     if (!shouldPlayArrival(arrivalConditions())) return;
     arrivalRef.current = { status: "armed" };
     syncArrivalChrome();
-  }, [mode, sceneReady, arrivalConditions, syncArrivalChrome, arrivalDecidedRef, arrivalRef]);
+  }, [mode, sceneReady, arrivalConditions, syncArrivalChrome]);
 
   // Start the Arrival as the scene shows, if the Journey still starts at the Hero.
   useEffect(() => {
@@ -66,13 +74,26 @@ export function useArrival(bag: JourneyBag) {
       ? startArrival(arrivalRef.current, performance.now())
       : { status: "off" };
     syncArrivalChrome();
-  }, [effectiveSceneReady, arrivalConditions, syncArrivalChrome, arrivalRef]);
+  }, [effectiveSceneReady, arrivalConditions, syncArrivalChrome]);
 
   const cancelArrival = useCallback(() => {
     if (arrivalRef.current.status !== "armed") return;
     arrivalRef.current = { status: "off" };
     syncArrivalChrome();
-  }, [syncArrivalChrome, arrivalRef]);
+  }, [syncArrivalChrome]);
 
-  return { syncArrivalChrome, cancelArrival };
+  /** Jumps a playing Arrival to its end; returns true when it skipped (or was already at its end). */
+  const skipArrivalIfPlaying = useCallback(
+    (nowMs: number) => {
+      const before = arrivalRef.current;
+      if (before.status !== "playing") return false;
+      arrivalRef.current = skipArrival(before, nowMs);
+      if (arrivalRef.current === before) return false;
+      syncArrivalChrome();
+      return true;
+    },
+    [syncArrivalChrome],
+  );
+
+  return { arrivalRef, syncArrivalChrome, cancelArrival, skipArrivalIfPlaying };
 }
