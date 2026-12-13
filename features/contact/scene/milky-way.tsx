@@ -11,15 +11,17 @@ import {
   SRGBColorSpace,
   TextureLoader,
   Vector3,
+  type Group,
   type Points,
   type Texture,
   type WebGLRenderer,
 } from "three";
-import { NARROW_SCREEN } from "@/shared/lib/browser-support";
+import { NARROW_SCREEN, useIsMobile } from "@/shared/lib/browser-support";
 import { seededRandom } from "@/shared/lib/random";
 import { GALACTIC_CENTER_LIGHT_YEARS, SCALE, type SceneLayout } from "@/features/sky/lib/layout";
 import { cross } from "@/features/sky/lib/vector";
 import { FadeGroup } from "@/features/journey/scene/fade";
+import { galaxyHoldFrame } from "@/features/journey/lib/deep-sky-flight";
 import type { SceneLabel } from "@/features/journey/scene/labels";
 import { StarPoints, starPointData, type StarPoint, type StarPointData } from "@/features/sky/scene/star-points";
 
@@ -27,6 +29,23 @@ const LY = SCALE.galaxyPerLightYear;
 const DISK_RADIUS = 50_000 * LY;
 const STAR_POINTS = 26_000;
 const NEBULA_POINTS = 7_500;
+/**
+ * How far right the galaxy sits at the Contact Hold on wide screens, as
+ * tangent offsets per unit of the wide galaxy frame's depth, so the disk
+ * clears the contact card hanging on the left. The shift ramps in only as
+ * the camera climbs out of the disk toward Contact (by distance from the
+ * Sun): inside the disk, at Astrophotos, the galaxy keeps its true
+ * position relative to the Sun.
+ */
+const CONTACT_DESKTOP_RIGHT_SHIFT = 0.18;
+const CONTACT_SHIFT_START_DISTANCE = 6_000;
+const CONTACT_SHIFT_FULL_DISTANCE = 18_000;
+
+function smoothstepBetween(value: number, edge0: number, edge1: number) {
+  const t = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
 /** The pitch angle of the spiral arms. */
 const PITCH = (13 * Math.PI) / 180;
 /** The angle of the central bar from the Sun–center line, toward Galactic longitude 270° (+z). */
@@ -283,6 +302,30 @@ export const MILKY_WAY_LABELS: SceneLabel[] = [
 export function MilkyWay({ layout, particleShare }: { layout: SceneLayout; particleShare: number }) {
   const stars = useMemo(() => galaxyStarPoints(particleShare), [particleShare]);
   const nebula = useMemo(() => galaxyNebulaPoints(particleShare), [particleShare]);
+  const isMobile = useIsMobile();
+  const wideFrame = useMemo(() => galaxyHoldFrame(layout, false), [layout]);
+  const offsetGroup = useRef<Group>(null);
+
+  // Nudge the galaxy right on wide screens as the camera climbs out to the
+  // Contact Hold (see CONTACT_DESKTOP_RIGHT_SHIFT). Phones keep the true
+  // framing, where the galaxy fits above the bottom caption.
+  useFrame(({ camera }) => {
+    const group = offsetGroup.current;
+    if (!group) return;
+    if (isMobile) {
+      group.position.set(0, 0, 0);
+      return;
+    }
+    const shift =
+      CONTACT_DESKTOP_RIGHT_SHIFT *
+      wideFrame.depth *
+      smoothstepBetween(camera.position.length(), CONTACT_SHIFT_START_DISTANCE, CONTACT_SHIFT_FULL_DISTANCE);
+    group.position.set(
+      wideFrame.right[0] * shift,
+      wideFrame.right[1] * shift,
+      wideFrame.right[2] * shift,
+    );
+  });
 
   // Local frame: +x from the Sun toward the center (l = 0°), +y toward the
   // north galactic pole (b = +90°), +z toward l = 270°. The center is at the
@@ -301,16 +344,18 @@ export function MilkyWay({ layout, particleShare }: { layout: SceneLayout; parti
 
   return (
     <FadeGroup part="milkyWay">
-      <group matrix={matrix} matrixAutoUpdate={false}>
-        <GalaxyDisk />
-        <GalacticBulge />
-        <GalaxyCloudLayer
-          data={nebula}
-          fragmentShader={galaxyNebulaFragmentShader}
-          maxPixels={140}
-          nearFade={[1400, 3200]}
-        />
-        <GalaxyCloudLayer data={stars} fragmentShader={galaxyStarsFragmentShader} maxPixels={7.5} />
+      <group ref={offsetGroup}>
+        <group matrix={matrix} matrixAutoUpdate={false}>
+          <GalaxyDisk />
+          <GalacticBulge />
+          <GalaxyCloudLayer
+            data={nebula}
+            fragmentShader={galaxyNebulaFragmentShader}
+            maxPixels={140}
+            nearFade={[1400, 3200]}
+          />
+          <GalaxyCloudLayer data={stars} fragmentShader={galaxyStarsFragmentShader} maxPixels={7.5} />
+        </group>
       </group>
       <YouAreHere />
     </FadeGroup>
