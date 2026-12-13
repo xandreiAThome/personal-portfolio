@@ -1,18 +1,18 @@
-import { Navigation } from "@/components/organisms/navigation";
-import { HeroAboutStretch } from "@/components/organisms/hero-about-stretch";
-import { ProjectsStretch } from "@/components/organisms/projects-stretch";
-import { AstrophotosStretch } from "@/components/organisms/astrophotos-stretch";
-import { ContactStretch } from "@/components/organisms/contact-stretch";
-import { JourneyProvider } from "@/components/organisms/journey-provider";
-import { SceneBackdrop } from "@/components/organisms/scene-backdrop";
-import { WaypointRail } from "@/components/molecules/waypoint-rail";
-import { DistanceReadout } from "@/components/molecules/distance-readout";
-import { AccessibleModeToggle } from "@/components/molecules/accessible-mode-toggle";
-import { EntryBar } from "@/components/molecules/entry-bar";
-import { loadAstrophotos, loadProjects, loadSection } from "@/lib/content";
-import { deepSkyDistanceRange } from "@/lib/journey/readout-text";
-import { deepSkyReadout, lightYearRange } from "@/lib/sky/readout";
-import { personJsonLd } from "@/lib/site";
+import { Navigation } from "@/features/site/organisms/navigation";
+import { HeroAboutStretch } from "@/features/home/organisms/hero-about-stretch";
+import { ProjectsStretch } from "@/features/projects/organisms/projects-stretch";
+import { AstrophotosStretch } from "@/features/astrophotos/organisms/astrophotos-stretch";
+import { ContactStretch } from "@/features/contact/contact-stretch";
+import { JourneyProvider } from "@/features/journey/organisms/journey-provider";
+import { SceneBackdrop } from "@/features/journey/scene/scene-backdrop";
+import { WaypointRail } from "@/features/journey/molecules/waypoint-rail";
+import { DistanceReadout } from "@/features/journey/molecules/distance-readout";
+import { AccessibleModeToggle } from "@/features/journey/molecules/accessible-mode-toggle";
+import { EntryBar } from "@/features/journey/molecules/entry-bar";
+import { loadAstrophotos, loadProjects, loadSection } from "@/features/content/lib";
+import { deepSkyDistanceRange } from "@/features/journey/lib/readout-text";
+import { deepSkyReadout, lightYearRange } from "@/features/sky/lib/readout";
+import { personJsonLd } from "@/features/site/lib/site";
 
 export default async function Home() {
   const [hero, about, projectsSection, astrophotosSection, contact, projects, astrophotos] =

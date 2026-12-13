@@ -49,7 +49,7 @@ The lines of the 88 constellations (89 figures: Serpens has two parts). Each ent
 
 ## `deep-sky.json`
 
-The deep-sky objects of OpenNGC: the NGC and IC catalogs, and the addendum with objects such as the Pleiades. The `object` field of an Astrophoto file must name one of them. The lookup is in `lib/sky/deep-sky.ts`. The file is large, so only the server reads it. The scene gets only the objects of the Astrophotos.
+The deep-sky objects of OpenNGC: the NGC and IC catalogs, and the addendum with objects such as the Pleiades. The `object` field of an Astrophoto file must name one of them. The lookup is in `features/sky/lib/deep-sky.ts`. The file is large, so only the server reads it. The scene gets only the objects of the Astrophotos.
 
 The file has two lists:
 
@@ -103,7 +103,7 @@ Real Metro Manila buildings and `building:part` towers (`1–12 km` from `MANILA
 Each row is `[azimuthDeg, widthDeg, heightM, distanceKm]`:
 - `azimuthDeg`: center azimuth clockwise from north, in degrees (`[0, 360)`). Manila Bay (`200°–320°`) is kept open water.
 - `widthDeg`: angular footprint width along the horizon, in degrees.
-- `heightM`: building height in meters (from OSM `height` or `building:levels * 3.4 m`). At runtime `lib/sky/skyline.ts` projects this into angular height (`<= 3°`) with gentle distance compression (ADR 0002).
+- `heightM`: building height in meters (from OSM `height` or `building:levels * 3.4 m`). At runtime `features/sky/lib/skyline.ts` projects this into angular height (`<= 3°`) with gentle distance compression (ADR 0002).
 - `distanceKm`: true horizontal distance from `MANILA`, in kilometers, used for both height projection and multi-depth atmospheric shading.
 
 - Source: OpenStreetMap via Overpass API (`https://overpass-api.de/api/interpreter`).

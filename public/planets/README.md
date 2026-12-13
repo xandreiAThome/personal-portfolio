@@ -1,6 +1,6 @@
 # Planet maps
 
-The textured planets in the Solar System view (`components/organisms/scene/planet-surface.tsx`) use these maps. Each map is equirectangular: longitude from left to right, and latitude 90° N at the top. The Earth in that view uses `public/earth/earth-day-2048.webp`. Saturn, Uranus and Neptune have no map, because they are outside the Solar System view.
+The textured planets in the Solar System view (`features/home/scene/planet-surface.tsx`) use these maps. Each map is equirectangular: longitude from left to right, and latitude 90° N at the top. The Earth in that view uses `public/earth/earth-day-2048.webp`. Saturn, Uranus and Neptune have no map, because they are outside the Solar System view.
 
 | File | Size | Contents |
 | --- | --- | --- |
@@ -11,7 +11,7 @@ The textured planets in the Solar System view (`components/organisms/scene/plane
 
 ## Sources
 
-The images are from NASA and are in the public domain. The site credits (`components/molecules/credits-caption.tsx`) name each source.
+The images are from NASA and are in the public domain. The site credits (`features/site/molecules/credits-caption.tsx`) name each source.
 
 - Mercury: Enhanced Color Mercury Map, PIA17386, 4096 × 2048. Credit: NASA/Johns Hopkins University Applied Physics Laboratory/Carnegie Institution of Washington. The source is in false color, so the command below makes it gray. `https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia17/pia17386/PIA17386.tif`
 - Venus: NASA 3D Resources, 1440 × 720. The source is bright orange-red false color, so the command below shifts it to pale gold so it is not redder than Mars. `https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/Images%20and%20Textures/Venus/Venus.tif`

@@ -1,6 +1,6 @@
 # Nebula assets
 
-The Pillars of Creation in the Eagle Nebula (`M16` / `NGC 6611`) at the Astrophotos Intro Hold (`components/organisms/scene/pillars-of-creation.tsx`) combines NASA/STScI's official 4-pillar 3D model with the JWST NIRCam texture and a 3D star cluster (`NGC 6611`).
+The Pillars of Creation in the Eagle Nebula (`M16` / `NGC 6611`) at the Astrophotos Intro Hold (`features/astrophotos/scene/pillars-of-creation.tsx`) combines NASA/STScI's official 4-pillar 3D model with the JWST NIRCam texture and a 3D star cluster (`NGC 6611`).
 
 | File | Size | Contents |
 | --- | --- | --- |
@@ -21,7 +21,7 @@ The nebula is anchored in the true J2000 direction of `M16` / `NGC 6611` (RA `27
   - Page: `https://esawebb.org/images/weic2216a/`
   - Publication JPEG (3835 × 4000): `https://cdn.esawebb.org/archives/images/publicationjpg/weic2216a.jpg`
 
-Both are credited in `components/molecules/credits-caption.tsx`.
+Both are credited in `features/site/molecules/credits-caption.tsx`.
 
 ## Make the files again
 

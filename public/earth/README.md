@@ -1,6 +1,6 @@
 # Earth maps
 
-The textured Earth in the 3D scene (`components/organisms/scene/earth-surface.tsx`) uses these maps. They are equirectangular: longitude −180° to 180° from left to right, and latitude 90° N at the top.
+The textured Earth in the 3D scene (`features/home/scene/earth-surface.tsx`) uses these maps. They are equirectangular: longitude −180° to 180° from left to right, and latitude 90° N at the top.
 
 | File | Size | Contents |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ The textured Earth in the 3D scene (`components/organisms/scene/earth-surface.ts
 
 ## Sources
 
-The images are from NASA and are in the public domain. NASA asks for the credit "NASA Earth Observatory", so the site credits (`components/molecules/credits-caption.tsx`) name it.
+The images are from NASA and are in the public domain. NASA asks for the credit "NASA Earth Observatory", so the site credits (`features/site/molecules/credits-caption.tsx`) name it.
 
 - Day: Blue Marble Next Generation, December 2004, with topography, 5400 × 2700. `https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography/december/world.topo.200412.3x5400x2700.jpg`
 - Night: Black Marble 2016, grayscale, 0.1°, 3600 × 1800. `https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144897/BlackMarble_2016_01deg_gray.jpg`
