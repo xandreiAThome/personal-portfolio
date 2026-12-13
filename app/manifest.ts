@@ -1,5 +1,5 @@
 import { MetadataRoute } from "next";
-import { BACKGROUND_HEX } from "@/features/site/lib/theme";
+import { BACKGROUND_HEX } from "@/shared/lib/theme";
 import { SITE_DESCRIPTION, SITE_TITLE } from "@/features/site/lib/site";
 
 export default function manifest(): MetadataRoute.Manifest {

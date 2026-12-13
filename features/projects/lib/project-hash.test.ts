@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildControlledStops, flightTargetOf, entryId } from "@/features/journey/lib/step-scroll";
 import { buildTimeline, sampleTimeline } from "@/features/journey/lib/timeline";
-import { projectHashTarget, projectSlug } from "./project-hash";
+import { projectHashTarget } from "./project-hash";
+import { projectSlug } from "@/features/journey/lib/project-hash";
 
 const slugs = ["pyscribe", "cosmic-portfolio"];
 
