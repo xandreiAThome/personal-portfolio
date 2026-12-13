@@ -7,6 +7,7 @@ interface NavLinkProps {
   label: string;
   active?: boolean;
   onClick?: (e: React.MouseEvent) => void;
+  className?: string;
 }
 
 export function NavLink({
@@ -14,6 +15,7 @@ export function NavLink({
   label,
   active = false,
   onClick,
+  className,
 }: NavLinkProps) {
   return (
     <a
@@ -23,10 +25,14 @@ export function NavLink({
       className={cn(
         "data-label relative block py-1 cursor-pointer transition-colors duration-300 hover:text-accent",
         active ? "text-foreground" : "text-muted-foreground",
+        className,
       )}
     >
-      {label}
-      {active && <span className="absolute -bottom-1 left-0 h-px w-full bg-foreground" />}
+      {/* The underline hugs the label even when the anchor fills its row (mobile menu). */}
+      <span className="relative">
+        {label}
+        {active && <span className="absolute -bottom-1 left-0 h-px w-full bg-foreground" />}
+      </span>
     </a>
   );
 }

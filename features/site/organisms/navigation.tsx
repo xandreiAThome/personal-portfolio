@@ -92,13 +92,14 @@ export function Navigation({ showAstrophotos }: NavigationProps) {
             <DropdownMenuContent className="bg-background border-hairline shadow-none min-w-48">
               {navItems.map((item) => (
                 <DropdownMenuItem
-                  className="w-full focus:bg-secondary"
+                  className="p-0 focus:bg-secondary"
                   key={item.href}
                 >
                   <NavLink
                     href={item.href}
                     label={item.label}
                     active={activeId === item.id}
+                    className="w-full px-2 py-2.5"
                     onClick={(e) =>
                       handleNavigate(e as React.MouseEvent<HTMLAnchorElement>, item.id)
                     }
