@@ -28,19 +28,14 @@ import {
   type ProjectStarDistance,
 } from "@/features/journey/lib/readout-text";
 import {
-  createStepScrollState,
   entryId,
   itemIndexIn,
   type ControlledStop,
   type ControlledStopId,
   type JourneyStopId,
-  type StepScrollState,
 } from "@/features/journey/lib/step-scroll";
-import {
-  createIdleEntryView,
-  type EntryViewState,
-  type EntryRef,
-} from "@/features/journey/lib/entry-view";
+import type Lenis from "lenis";
+import { type EntryViewState, type EntryRef } from "@/features/journey/lib/entry-view";
 import { type Waypoint, type WaypointId } from "@/features/journey/lib/waypoints";
 import { type ArrivalState } from "@/features/journey/lib/arrival";
 import { useAccessibleMode, useReducedMotion, useWebGL } from "@/shared/lib/browser-support";
@@ -53,12 +48,15 @@ import {
 import { sceneLayout, type SceneLayout } from "@/features/sky/lib/layout";
 import { PlateStageProvider } from "@/features/journey/scene/plate-stage";
 import { usePlateFocusFlights } from "@/features/journey/lib/plate-focus";
-import type { JourneyBag } from "@/features/journey/hooks/journey-bag";
+import type { JourneyProviderState } from "@/features/journey/hooks/journey-provider-state";
 import { useArrival } from "@/features/journey/hooks/use-arrival";
 import { useEntryLifecycle } from "@/features/journey/hooks/use-entry-lifecycle";
+import { useJourneyMeasurement } from "@/features/journey/hooks/use-journey-measurement";
 import { useJourneyMode } from "@/features/journey/hooks/use-journey-mode";
+import { useJourneyScrollSync } from "@/features/journey/hooks/use-journey-scroll-sync";
 import { useSectionHash } from "@/features/journey/hooks/use-section-hash";
 import { useStepScroll } from "@/features/journey/hooks/use-step-scroll";
+import { useStepScrollState } from "@/features/journey/hooks/use-step-scroll-state";
 
 export type { EntryRef };
 
@@ -195,8 +193,6 @@ export function JourneyProvider({
   const [current, setCurrent] = useState(0);
   const [verticalStop, setVerticalStop] = useState<ControlledStopId>("home");
   const [shownEntry, setShownEntry] = useState<EntryRef | null>(null);
-  // Until when scroll input in an Entry is ignored: one scroll gesture moves one Entry (see `gateEntryScroll`).
-  const entryScrollBusyUntilRef = useRef(0);
   const [hoveredEntry, setHoveredEntry] = useState<EntryRef | null>(null);
   const [visitTime] = useState(readVisitTime);
   const webgl = useWebGL();
@@ -230,101 +226,74 @@ export function JourneyProvider({
     [layout, projectStars, astrophotoTargets],
   );
 
+  // Refs shared across hooks live here (see `JourneyProviderState`); refs a
+  // single hook owns are created in that hook (entry view, arrival, frame,
+  // progress, step-scroll state, …) and read back from its return value.
   const holdRanges = useRef<HoldRange[]>([]);
   const waypointsRef = useRef<readonly Waypoint[]>([]);
   const controlledStopsRef = useRef<readonly ControlledStop[]>([]);
-  const stepStateRef = useRef<StepScrollState>(createStepScrollState(0));
-  const flightTokenRef = useRef(0);
   const verticalStopRef = useRef<ControlledStopId>("home");
   const currentSectionRef = useRef<WaypointId | null>(null);
-  const prevSectionIdRef = useRef<WaypointId | null>(null);
   const directTargetRef = useRef<WaypointId | null>(null);
-  const entryViewRef = useRef<EntryViewState>(createIdleEntryView());
-  const entryViewTokenRef = useRef(0);
-  const entryViewTimerRef = useRef<number | null>(null);
-  const cameraPoseRef = useRef<CameraPose | null>(null);
-  const arrivalRef = useRef<ArrivalState>({ status: "off" });
-  const arrivalDecidedRef = useRef(false);
-  const progress = useRef<JourneyProgress>({ from: 0, to: 0, t: 0 });
-  const frame = useRef<JourneyFrameState>({
-    scrollScreens: 0,
-    speedScreensPerSec: 0,
-    inAnchoredStretch: false,
-    isFlightActive: false,
-  });
-  const arrivalChromeRaf = useRef(0);
+  // The Lenis instance, synced by `useJourneyScrollSync` from `useLenis`.
+  const lenisRef = useRef<Lenis | undefined>(undefined);
   const anchoredEnd = anchoredStretchEnd(timeline);
   const currentSectionId: WaypointId | null = waypoints[current]?.sectionId ?? null;
 
-  const bag: JourneyBag = {
-    waypoints,
-    current,
-    verticalStop,
-    shownEntry,
-    hoveredEntry,
+  const providerState: JourneyProviderState = {
     setWaypoints,
     setCurrent,
     setVerticalStop,
     setShownEntry,
     setHoveredEntry,
-    sceneReady,
     setSceneReady,
-    sceneFailed,
     setSceneFailed,
-    accessibleMode,
     updateAccessibleMode,
-    webgl,
-    reducedMotion,
-    visitTime,
     mode,
+    sceneReady,
     effectiveSceneReady,
-    canToggleAccessibleMode,
-    skyTime,
-    layout,
     timeline,
     entryCounts,
-    distances,
     anchoredEnd,
     currentSectionId,
     projectSlugs,
-    projectStars,
-    astrophotoTargets,
-    projectCount,
-    astrophotoCount,
-    entryScrollBusyUntilRef,
     holdRanges,
     waypointsRef,
     controlledStopsRef,
-    stepStateRef,
-    flightTokenRef,
     verticalStopRef,
     currentSectionRef,
-    prevSectionIdRef,
     directTargetRef,
-    entryViewRef,
-    entryViewTokenRef,
-    entryViewTimerRef,
-    cameraPoseRef,
-    arrivalRef,
-    arrivalDecidedRef,
-    progress,
-    frame,
-    arrivalChromeRaf,
+    lenisRef,
   };
 
   // `useSectionHash` follows manual hash edits through the latest `flyToStop`.
   const flyToStopRef = useRef<Journey["flyToStop"] | null>(null);
 
-  // Call order is load-bearing: entry lifecycle and hash sync are created
-  // first, mode next (it calls them), and step-scroll last (it calls all).
-  const entryApi = useEntryLifecycle(bag);
-  const hashApi = useSectionHash(bag, flyToStopRef);
-  const arrivalApi = useArrival(bag);
-  const modeApi = useJourneyMode(bag, entryApi, hashApi);
-  const scrollApi = useStepScroll(bag, entryApi, hashApi, arrivalApi, modeApi.lenisRef);
+  // Call order is load-bearing: the step-scroll state owner is created
+  // first (the entry lifecycle, scroll sync, measurement, and step-scroll
+  // call its methods), then entry and hash sync, the Arrival, and mode;
+  // scroll sync next (it owns the frame/progress refs and `updateScroll`),
+  // measurement after it (it calls `updateScroll`), and step-scroll last
+  // (it calls all of them).
+  const stepStateApi = useStepScrollState();
+  const entryApi = useEntryLifecycle(providerState, stepStateApi);
+  const hashApi = useSectionHash(providerState, flyToStopRef);
+  const arrivalApi = useArrival(providerState);
+  const modeApi = useJourneyMode(providerState, entryApi);
+  const scrollSyncApi = useJourneyScrollSync(providerState, entryApi, hashApi, stepStateApi);
+  useJourneyMeasurement(providerState, scrollSyncApi, stepStateApi);
+  const scrollApi = useStepScroll(
+    providerState,
+    entryApi,
+    hashApi,
+    arrivalApi,
+    stepStateApi,
+    scrollSyncApi,
+  );
 
-  const { cancelArrival } = arrivalApi;
-  const { stepEntry, exitEntry } = entryApi;
+  const { arrivalRef, cancelArrival } = arrivalApi;
+  const { entryViewRef, cameraPoseRef, stepEntry, exitEntry } = entryApi;
+  const { frame, progress } = scrollSyncApi;
   const { enterEntry, flyTo, flyToSection, flyToStop } = scrollApi;
   const { setAccessibleMode, markSceneReady, reportSceneFailure } = modeApi;
 
@@ -382,6 +351,11 @@ export function JourneyProvider({
     }),
     [
       cancelArrival,
+      arrivalRef,
+      cameraPoseRef,
+      entryViewRef,
+      frame,
+      progress,
       waypoints,
       timeline,
       current,

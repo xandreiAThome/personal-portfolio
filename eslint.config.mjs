@@ -126,7 +126,7 @@ const eslintConfig = defineConfig([
     },
   },
   // Site shell: may import journey, shared, and data. Must not import
-  // Sections, content, or app (any import kind).
+  // Sections, content, sky, or app (any import kind).
   {
     files: [`features/site/**/*.${EXTENSIONS}`],
     rules: {
@@ -135,10 +135,10 @@ const eslintConfig = defineConfig([
         {
           patterns: [
             {
-              group: [...featureGroup(...SECTIONS, "content"), ...appGroup],
+              group: [...featureGroup(...SECTIONS, "content", "sky"), ...appGroup],
               caseSensitive: true,
               message:
-                "The site shell must not import Sections, content, or app. Import from journey, shared, or data instead.",
+                "The site shell must not import Sections, content, sky, or app. Import from journey, shared, or data instead.",
             },
           ],
         },
