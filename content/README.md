@@ -37,7 +37,7 @@ Each item in `socialLinks` has these fields:
 
 - `label`: the text on the link.
 - `url`: the link address. Use `mailto:` for an email address.
-- `icon`: one of `FaGithub`, `CiLinkedin` or `MdOutlineEmail`. Other names stop the build. To add an icon, add its name in `lib/content/social-icons.ts` and its icon in `components/organisms/contact-section.tsx`.
+- `icon`: one of `FaGithub`, `CiLinkedin` or `MdOutlineEmail`. Other names stop the build. To add an icon, add its name in `features/content/lib/social-icons.ts` and its icon in `features/contact/contact-stretch.tsx`.
 
 The `photo` in `about.md` shows in the About Section.
 

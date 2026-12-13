@@ -56,7 +56,6 @@ import {
   type ItemWaypointId,
 } from "@/features/journey/lib/timeline";
 import { NARROW_SCREEN, useIsMobile } from "@/shared/lib/browser-support";
-import type { WaypointId } from "@/features/journey/lib/waypoints";
 import { deepSkyPosition, nearbyStarPosition, sceneLayout, type SceneLayout } from "@/features/sky/lib/layout";
 import { BACKGROUND_HEX } from "@/features/site/lib/theme";
 import type { HeadingPart } from "@/features/content/lib";

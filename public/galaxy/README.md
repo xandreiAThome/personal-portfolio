@@ -1,6 +1,6 @@
 # Milky Way maps
 
-The Milky Way at the Contact Waypoint (`components/organisms/scene/milky-way.tsx`) uses these maps, layered with a 3D central bulge and a 3D starfield.
+The Milky Way at the Contact Waypoint (`features/contact/scene/milky-way.tsx`) uses these maps, layered with a 3D central bulge and a 3D starfield.
 
 | File | Size | Contents |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ The image looks down on the Milky Way from the north galactic pole (`b = +90°`)
 
 ## Source
 
-The image is an artist's concept by Robert Hurt (Spitzer Science Center / Caltech) for NASA/JPL-Caltech, in the public domain. The site credits (`components/molecules/credits-caption.tsx`) name NASA/JPL-Caltech/R. Hurt (SSC/Caltech).
+The image is an artist's concept by Robert Hurt (Spitzer Science Center / Caltech) for NASA/JPL-Caltech, in the public domain. The site credits (`features/site/molecules/credits-caption.tsx`) name NASA/JPL-Caltech/R. Hurt (SSC/Caltech).
 
 - Clean map (`ssc2008-10a1`, 5600 × 5600): `https://www.spitzer.caltech.edu/system/avm_images/binaries/1927/jpg_original/ssc2008-10a1.jpg`
 - Page: `https://www.spitzer.caltech.edu/image/ssc2008-10a1-the-milky-way-galaxy`

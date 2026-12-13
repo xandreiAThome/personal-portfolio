@@ -7,7 +7,7 @@ export type WaypointId = "home" | "about" | "projects" | "astrophotos" | "contac
 /**
  * The place in space where the Journey stops to show one Section. The camera
  * pose of each Waypoint depends on the sky at the moment of the visit, so it
- * comes from `sceneLayout` in `lib/sky/layout.ts`.
+ * comes from `sceneLayout` in `features/sky/lib/layout.ts`.
  */
 export interface Waypoint {
   /** The id of the Section's HTML element. */
