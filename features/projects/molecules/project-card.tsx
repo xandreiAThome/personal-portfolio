@@ -6,7 +6,7 @@ import { H3 } from "@/shared/ui/heading";
 import { Badge } from "@/shared/ui/badge";
 import { FrameCorners, FrameLabel } from "@/shared/ui/frame";
 import { Tag } from "@/shared/ui/tag";
-import { PROJECT_CARD_SCROLL_MARGIN } from "@/lib/project-hash";
+import { PROJECT_CARD_SCROLL_MARGIN } from "@/features/projects/lib/project-hash";
 
 /** The words on a Project's action bar: a click opens its panel. */
 export const OPEN_PROJECT_LABEL = "See project details";

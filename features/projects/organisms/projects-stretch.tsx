@@ -10,11 +10,11 @@ import { Badge } from "@/shared/ui/badge";
 import { FrameLabel } from "@/shared/ui/frame";
 import { Markdown } from "@/shared/ui/markdown";
 import { Tag } from "@/shared/ui/tag";
-import { OPEN_PROJECT_LABEL, ProjectCard } from "@/components/molecules/project-card";
+import { OPEN_PROJECT_LABEL, ProjectCard } from "@/features/projects/molecules/project-card";
 import { SectionHeading } from "@/shared/ui/section-heading";
 import { EntryPlate } from "@/features/journey/organisms/entry-plate";
 import { useJourney } from "@/features/journey/organisms/journey-provider";
-import { ProjectPanel } from "@/components/organisms/project-panel";
+import { ProjectPanel } from "./project-panel";
 import { SectionIntroHold } from "@/features/journey/organisms/section-intro-hold";
 import type { Project, Section } from "@/lib/content";
 import {
@@ -29,7 +29,7 @@ import {
   projectId,
   projectSlug,
   useProjectHash,
-} from "@/lib/project-hash";
+} from "@/features/projects/lib/project-hash";
 import { lightYears } from "@/features/sky/lib/readout";
 import { useIsMobile } from "@/shared/lib/browser-support";
 

@@ -15,7 +15,7 @@ import {
 } from "./entry-view";
 import { starFlightPath, starFlightVisibility } from "./star-flight";
 import { buildTimeline, sampleTimeline } from "./timeline";
-import { nearbyStarLabels, type ProjectStar } from "@/components/organisms/scene/nearby-stars";
+import { nearbyStarLabels, type ProjectStar } from "@/features/projects/scene/nearby-stars";
 import { LABEL_PRIORITY } from "./label-overlap";
 
 const layout = sceneLayout(new Date("2026-12-10T14:00:00Z"));

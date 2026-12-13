@@ -80,7 +80,7 @@ import {
   NearbyStars,
   nearbyStarLabels,
   type ProjectStar,
-} from "@/components/organisms/scene/nearby-stars";
+} from "@/features/projects/scene/nearby-stars";
 import { MILKY_WAY_LABELS, MilkyWay } from "@/components/organisms/scene/milky-way";
 import {
   DeepSky,
