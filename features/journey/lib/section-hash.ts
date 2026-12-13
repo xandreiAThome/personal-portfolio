@@ -1,7 +1,7 @@
 import type { JourneyStopId } from "./step-scroll";
 import { parseEntryId } from "./step-scroll";
 import type { Waypoint, WaypointId } from "./waypoints";
-import { projectSlug } from "@/features/projects/lib/project-hash";
+import { projectSlug } from "./project-hash";
 
 /** The URL hash fragment for a Section's Waypoint id, such as `#about`. */
 export function sectionHash(sectionId: WaypointId): `#${WaypointId}` {
