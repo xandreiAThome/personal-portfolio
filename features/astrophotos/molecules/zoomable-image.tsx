@@ -13,7 +13,7 @@ import {
   type Size,
   type ZoomFrame,
   type ZoomView,
-} from "@/lib/zoom-view";
+} from "@/features/astrophotos/lib/zoom-view";
 
 /** How much one click of a zoom button or one key press zooms. */
 const ZOOM_STEP = 1.5;

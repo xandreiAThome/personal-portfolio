@@ -86,7 +86,7 @@ import {
   DeepSky,
   deepSkyLabels,
   type DeepSkyTarget,
-} from "@/components/organisms/scene/deep-sky";
+} from "@/features/astrophotos/scene/deep-sky";
 import { EarthFlightObjects } from "@/features/home/scene/earth-flight";
 import { loadEarthTextures } from "@/features/home/scene/earth-surface";
 import { Heading3D, type HeadingLine } from "@/features/sky/scene/heading-3d";

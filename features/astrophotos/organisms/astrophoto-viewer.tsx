@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { FrameCorners } from "@/shared/ui/frame";
 import { Markdown } from "@/shared/ui/markdown";
-import { ZoomableImage } from "@/components/molecules/zoomable-image";
+import { ZoomableImage } from "@/features/astrophotos/molecules/zoomable-image";
 import {
   Dialog,
   DialogContent,
