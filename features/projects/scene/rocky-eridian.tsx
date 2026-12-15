@@ -281,6 +281,7 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
   const waveIntensityRef = useRef(0);
   const pulseRemainingRef = useRef(0);
   const hasGreetedRef = useRef(false);
+  const bubbleModeRef = useRef<"greeting" | "interaction">("greeting");
   const bubbleVisibleUntilRef = useRef(0);
   const worldPosRef = useRef(new Vector3());
 
@@ -521,13 +522,16 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
       const rockyVisible = isObjectChainVisible(root) && stoneMat.opacity > 0.2;
       if (!rockyVisible) {
         hasGreetedRef.current = false;
+        bubbleModeRef.current = "greeting";
         bubbleVisibleUntilRef.current = 0;
       } else {
         if (!hasGreetedRef.current) {
           hasGreetedRef.current = true;
+          bubbleModeRef.current = "greeting";
           bubbleVisibleUntilRef.current = elapsed + INITIAL_GREETING_SECONDS;
         }
         if (hoveredRef.current || pulseRemainingRef.current > 0) {
+          bubbleModeRef.current = "interaction";
           bubbleVisibleUntilRef.current = Math.max(
             bubbleVisibleUntilRef.current,
             elapsed + INTERACTION_BUBBLE_SECONDS,
@@ -558,7 +562,7 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
     }
     if (bubbleTextRef.current) {
       const nextText =
-        waveIntensityRef.current > 0.35
+        bubbleModeRef.current === "interaction"
           ? "Jazz hands! Amaze, amaze!"
           : "Amaze! Look at projects, question?";
       if (bubbleTextRef.current.textContent !== nextText) {
