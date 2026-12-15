@@ -6,7 +6,7 @@ import { add, scale, type Vec3 } from "@/features/sky/lib/vector";
 export const ROCKY_LEG_COUNT = 5;
 
 /** World-space radius of Rocky's xenonite EVA sphere (sized for the 2600-unit Intro Hold). */
-export const ROCKY_SPHERE_RADIUS = 58;
+export const ROCKY_SPHERE_RADIUS = 135;
 
 /** Duration of a click/tap "jazz hands" wave pulse, in seconds. */
 export const ROCKY_WAVE_PULSE_SECONDS = 2.2;
@@ -20,9 +20,9 @@ export const ROCKY_WAVE_PULSE_SECONDS = 2.2;
  */
 export function rockyAnchorPosition(layout: SceneLayout, narrow: boolean): Vec3 {
   const { right, up, forward } = projectsIntroFrame(layout, narrow);
-  const rightOffset = narrow ? 220 : 520;
-  const upOffset = narrow ? 310 : 280;
-  const depthOffset = narrow ? -120 : -180;
+  const rightOffset = narrow ? 240 : 540;
+  const upOffset = narrow ? 320 : 290;
+  const depthOffset = narrow ? -220 : -320;
 
   return add(
     add(scale(right, rightOffset), scale(up, upOffset)),

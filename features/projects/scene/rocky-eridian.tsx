@@ -24,7 +24,7 @@ import {
   stepWaveIntensity,
 } from "@/features/projects/lib/rocky";
 
-const PICK_RADIUS_PX = 44;
+const PICK_RADIUS_PX = 72;
 const CLICK_DRAG_LIMIT_PX = 10;
 
 const ROCKY_VERTEX_SHADER = /* glsl */ `
@@ -65,7 +65,7 @@ const STONE_FRAGMENT_SHADER = /* glsl */ `
     float mineral = sin(vLocalPos.x * 26.0) * cos(vLocalPos.y * 29.0) * sin(vLocalPos.z * 23.0);
     vec3 albedo = mix(uBaseColor, uHighlightColor, 0.5 + 0.5 * mineral * uGrain);
 
-    vec3 color = albedo * (0.24 + key * 0.72 + fill) + uRimColor * fresnel * 0.42;
+    vec3 color = albedo * (0.38 + key * 0.72 + fill) + uRimColor * fresnel * 0.65;
     gl_FragColor = vec4(color, uOpacity);
   }
 `;
@@ -91,8 +91,8 @@ const XENONITE_FRAGMENT_SHADER = /* glsl */ `
     vec3 warmRim = vec3(1.15, 0.88, 0.58);
     vec3 rimColor = mix(coolRim, warmRim, 0.35 + 0.35 * uWave);
 
-    vec3 color = rimColor * (0.35 + fresnel * (1.15 + uWave * 0.35) + facet * 0.08);
-    float alpha = clamp((0.06 + fresnel * 0.46) * uOpacity, 0.0, 0.65);
+    vec3 color = rimColor * (0.22 + fresnel * (1.25 + uWave * 0.35) + facet * 0.06);
+    float alpha = clamp((0.03 + fresnel * 0.52) * uOpacity, 0.0, 0.68);
     gl_FragColor = vec4(color, alpha);
   }
 `;
@@ -183,15 +183,15 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
     const domeBottom = displaceVolcanic(new ConeGeometry(0.56, 0.14, 5), 0.05);
     const tunic = new CylinderGeometry(0.51, 0.59, 0.13, 5);
     const toolCylinder = new CylinderGeometry(0.055, 0.055, 0.24, 6);
-    const upperLeg = new CylinderGeometry(0.056, 0.044, 0.44, 5);
-    const elbow = new SphereGeometry(0.054, 6, 5);
-    const forearm = new CylinderGeometry(0.044, 0.03, 0.46, 5);
-    const finger = new ConeGeometry(0.017, 0.12, 4);
-    const evaSphere = new SphereGeometry(1, 24, 18);
+    const upperLeg = new CylinderGeometry(0.075, 0.06, 0.48, 5);
+    const elbow = new SphereGeometry(0.072, 6, 5);
+    const forearm = new CylinderGeometry(0.06, 0.042, 0.5, 5);
+    const finger = new ConeGeometry(0.024, 0.15, 4);
+    const evaSphere = new SphereGeometry(1, 28, 20);
 
-    const stoneMat = createStoneMaterial("#433c38", "#6b6058", "#9ec5e6", 0.85);
-    const tunicMat = createStoneMaterial("#27414d", "#3a6070", "#8ecae6", 0.35);
-    const toolMat = createStoneMaterial("#7a8c99", "#a9bcc9", "#d8e9f5", 0.2);
+    const stoneMat = createStoneMaterial("#6b5f56", "#a89888", "#ffd49e", 0.9);
+    const tunicMat = createStoneMaterial("#2f6678", "#58a4b8", "#ffe1a8", 0.35);
+    const toolMat = createStoneMaterial("#9bb0bf", "#d0e1ed", "#ffffff", 0.2);
     const xenoniteMat = new ShaderMaterial({
       vertexShader: ROCKY_VERTEX_SHADER,
       fragmentShader: XENONITE_FRAGMENT_SHADER,
@@ -352,7 +352,7 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
     xenoniteMat.uniforms.uWave.value = waveIntensityRef.current;
   });
 
-  const rockyScale = ROCKY_SPHERE_RADIUS * 0.62;
+  const rockyScale = ROCKY_SPHERE_RADIUS * 0.68;
 
   return (
     <group ref={rootRef} position={anchor}>
