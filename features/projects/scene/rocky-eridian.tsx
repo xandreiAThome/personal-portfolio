@@ -120,9 +120,9 @@ const STONE_FRAGMENT_SHADER = /* glsl */ `
 
       albedo = mix(uBaseColor, uHighlightColor, clamp(coarse * 0.6 + fine * 0.15 + 0.12, 0.0, 1.0));
       albedo *= crevice;
-      albedo += vec3(0.24, 0.21, 0.18) * fleck * 0.35;
-      specPower = mix(16.0, 48.0, fleck);
-      specStrength = mix(0.14, 0.45, fleck);
+      albedo += vec3(0.18, 0.15, 0.12) * fleck * 0.22;
+      specPower = mix(12.0, 32.0, fleck);
+      specStrength = mix(0.06, 0.2, fleck);
     } else if (uSurfaceKind < 1.5) {
       // Coarse woven Eridian cloth tunic
       float warp = sin(vLocalPos.x * 95.0 + vLocalPos.z * 95.0);
@@ -157,7 +157,7 @@ const STONE_FRAGMENT_SHADER = /* glsl */ `
     float spec = pow(max(dot(perturbedN, halfVec), 0.0), specPower) * specStrength;
     float fresnel = pow(1.0 - max(dot(perturbedN, v), 0.0), 2.5);
 
-    vec3 color = albedo * (0.42 + key * 0.78 + fill) + vec3(1.0, 0.94, 0.85) * spec + uRimColor * fresnel * 0.52 * crevice;
+    vec3 color = albedo * (0.26 + key * 0.54 + fill * 0.75) + vec3(0.95, 0.88, 0.78) * spec + uRimColor * fresnel * 0.22 * crevice;
     gl_FragColor = vec4(color, uOpacity);
     #include <colorspace_fragment>
   }
@@ -184,15 +184,15 @@ const XENONITE_FRAGMENT_SHADER = /* glsl */ `
     float coolRefl = smoothstep(0.15, 0.85, dot(n, normalize(vec3(0.7, 0.4, -0.5))));
     float shimmer = 0.5 + 0.5 * sin(dot(n, vec3(7.1, 11.3, 5.7)) + uTime * 0.4);
 
-    vec3 warmAmber = vec3(1.12, 0.76, 0.44);
-    vec3 champagneRim = vec3(1.28, 0.96, 0.64);
-    vec3 coolSteel = vec3(0.58, 0.76, 0.96);
+    vec3 warmAmber = vec3(0.76, 0.52, 0.3);
+    vec3 champagneRim = vec3(0.92, 0.68, 0.44);
+    vec3 coolSteel = vec3(0.42, 0.56, 0.72);
 
-    vec3 glassColor = mix(warmAmber, coolSteel, coolRefl * 0.32);
-    vec3 rimColor = mix(champagneRim, vec3(1.35, 1.05, 0.72), uWave * 0.4);
+    vec3 glassColor = mix(warmAmber, coolSteel, coolRefl * 0.3);
+    vec3 rimColor = mix(champagneRim, vec3(1.05, 0.8, 0.52), uWave * 0.4);
 
-    vec3 color = glassColor * (0.22 + facetKey * 0.55 + shimmer * 0.05) + rimColor * fresnel * (1.15 + uWave * 0.28);
-    float alpha = clamp((0.05 + facetKey * 0.22 + fresnel * 0.48) * uOpacity, 0.0, 0.66);
+    vec3 color = glassColor * (0.16 + facetKey * 0.38 + shimmer * 0.04) + rimColor * fresnel * (0.85 + uWave * 0.22);
+    float alpha = clamp((0.04 + facetKey * 0.18 + fresnel * 0.42) * uOpacity, 0.0, 0.58);
     gl_FragColor = vec4(color, alpha);
     #include <colorspace_fragment>
   }
@@ -310,12 +310,12 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
     evaSphere.computeVertexNormals();
     const evaEdges = new EdgesGeometry(evaSphere, 1);
 
-    // Warm pale limestone / sandstone carapace & limbs (matching reference)
-    const stoneMat = createStoneMaterial("#a69076", "#e6d5bc", "#fff0d6", 0.85, 0);
-    const carapaceDarkMat = createStoneMaterial("#8a745c", "#c9b396", "#ffe4bc", 0.85, 0);
-    const ventMat = createStoneMaterial("#7a654e", "#b89f82", "#ffe6c4", 0.3, 2);
-    const tunicMat = createStoneMaterial("#69513a", "#947556", "#ffdcb0", 0.4, 1);
-    const toolMat = createStoneMaterial("#9aaab8", "#d6e4f0", "#ffffff", 0.2, 2);
+    // Warm matte sandstone / clay-brown carapace & limbs with subtle verdigris mineral bands
+    const stoneMat = createStoneMaterial("#7a5e47", "#b08e6e", "#cfa984", 0.8, 0);
+    const carapaceDarkMat = createStoneMaterial("#5c4433", "#8c6e54", "#b89474", 0.8, 0);
+    const ventMat = createStoneMaterial("#594739", "#87715d", "#b59a82", 0.3, 2);
+    const tunicMat = createStoneMaterial("#4a786c", "#6ca394", "#9cc7ba", 0.4, 1);
+    const toolMat = createStoneMaterial("#523a29", "#78573f", "#a68265", 0.3, 1);
     const xenoniteMat = new ShaderMaterial({
       vertexShader: ROCKY_VERTEX_SHADER,
       fragmentShader: XENONITE_FRAGMENT_SHADER,
@@ -329,9 +329,9 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
       side: DoubleSide,
     });
     const xenoniteEdgeMat = new LineBasicMaterial({
-      color: "#e6b882",
+      color: "#c49462",
       transparent: true,
-      opacity: 0.32,
+      opacity: 0.26,
       depthWrite: false,
     });
 
