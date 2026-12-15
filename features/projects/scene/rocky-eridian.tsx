@@ -179,20 +179,16 @@ const XENONITE_FRAGMENT_SHADER = /* glsl */ `
     float ndotv = abs(dot(n, v));
     float fresnel = pow(1.0 - ndotv, 2.1);
 
-    // Warm amber-gold glass with subtle cool sky-blue facet reflections (like the movie sphere)
-    float facetKey = pow(max(dot(n, keyDir), 0.0), 2.4);
-    float coolRefl = smoothstep(0.15, 0.85, dot(n, normalize(vec3(0.7, 0.4, -0.5))));
-    float shimmer = 0.5 + 0.5 * sin(dot(n, vec3(7.1, 11.3, 5.7)) + uTime * 0.4);
+    // Realistic subtle space-lit glass: mostly clear center, neutral starlight/solar rim
+    float facetKey = pow(max(dot(n, keyDir), 0.0), 3.0);
+    float shimmer = 0.5 + 0.5 * sin(dot(n, vec3(7.1, 11.3, 5.7)) + uTime * 0.35);
 
-    vec3 warmAmber = vec3(0.76, 0.52, 0.3);
-    vec3 champagneRim = vec3(0.92, 0.68, 0.44);
-    vec3 coolSteel = vec3(0.42, 0.56, 0.72);
+    vec3 starlight = vec3(0.62, 0.68, 0.76);
+    vec3 solarGlint = vec3(0.84, 0.78, 0.7);
+    vec3 rimColor = mix(starlight, solarGlint, 0.35 + uWave * 0.3);
 
-    vec3 glassColor = mix(warmAmber, coolSteel, coolRefl * 0.3);
-    vec3 rimColor = mix(champagneRim, vec3(1.05, 0.8, 0.52), uWave * 0.4);
-
-    vec3 color = glassColor * (0.16 + facetKey * 0.38 + shimmer * 0.04) + rimColor * fresnel * (0.85 + uWave * 0.22);
-    float alpha = clamp((0.04 + facetKey * 0.18 + fresnel * 0.42) * uOpacity, 0.0, 0.58);
+    vec3 color = rimColor * (0.1 + facetKey * 0.24 + fresnel * (0.58 + uWave * 0.18) + shimmer * 0.02);
+    float alpha = clamp((0.02 + facetKey * 0.08 + fresnel * 0.26) * uOpacity, 0.0, 0.34);
     gl_FragColor = vec4(color, alpha);
     #include <colorspace_fragment>
   }
@@ -315,9 +311,9 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
       side: DoubleSide,
     });
     const xenoniteEdgeMat = new LineBasicMaterial({
-      color: "#c49462",
+      color: "#9aa6b5",
       transparent: true,
-      opacity: 0.26,
+      opacity: 0.14,
       depthWrite: false,
     });
 
