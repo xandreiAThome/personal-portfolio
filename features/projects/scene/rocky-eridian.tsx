@@ -266,7 +266,8 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
 
   const rootRef = useRef<Group>(null);
   const bodyRef = useRef<Group>(null);
-  const bubbleRef = useRef<HTMLDivElement>(null);
+  const bubbleAnchorRef = useRef<HTMLDivElement>(null);
+  const bubbleCardRef = useRef<HTMLDivElement>(null);
   const bubbleTextRef = useRef<HTMLSpanElement>(null);
   const legRefs = useRef<(Group | null)[]>([]);
   const handRefs = useRef<(Group | null)[]>([]);
@@ -359,13 +360,18 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
   }, [assets]);
 
   useEffect(() => {
-    const bubble = document.createElement("div");
-    bubble.setAttribute("aria-hidden", "true");
-    bubble.className =
-      "pointer-events-none fixed top-0 left-0 z-20 flex select-none items-center gap-2 whitespace-nowrap rounded-2xl border border-amber-200/20 bg-zinc-950/75 px-3.5 py-2 font-mono text-[11px] tracking-wide text-amber-50/90 shadow-[0_8px_32px_rgba(0,0,0,0.45),0_0_20px_rgba(251,191,36,0.08)] backdrop-blur-xl transition-opacity duration-500 ease-out";
-    bubble.style.opacity = "0";
-    bubble.style.visibility = "hidden";
-    bubble.style.willChange = "transform, opacity";
+    const anchorEl = document.createElement("div");
+    anchorEl.setAttribute("aria-hidden", "true");
+    anchorEl.className = "pointer-events-none fixed top-0 left-0 z-20 select-none";
+    anchorEl.style.willChange = "transform";
+
+    const card = document.createElement("div");
+    card.className =
+      "relative flex items-center gap-2 whitespace-nowrap rounded-2xl border border-amber-200/20 bg-zinc-950/75 px-3.5 py-2 font-mono text-[11px] tracking-wide text-amber-50/90 shadow-[0_8px_32px_rgba(0,0,0,0.45),0_0_20px_rgba(251,191,36,0.08)] backdrop-blur-xl transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]";
+    card.style.opacity = "0";
+    card.style.transform = "translateY(10px) scale(0.86)";
+    card.style.transformOrigin = "bottom center";
+    card.style.willChange = "transform, opacity";
 
     const glyph = document.createElement("span");
     glyph.textContent = "♪";
@@ -379,17 +385,20 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
     tail.className =
       "absolute -bottom-1 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-r border-b border-amber-200/20 bg-zinc-950/75";
 
-    bubble.appendChild(glyph);
-    bubble.appendChild(text);
-    bubble.appendChild(tail);
-    document.body.appendChild(bubble);
+    card.appendChild(glyph);
+    card.appendChild(text);
+    card.appendChild(tail);
+    anchorEl.appendChild(card);
+    document.body.appendChild(anchorEl);
 
-    bubbleRef.current = bubble;
+    bubbleAnchorRef.current = anchorEl;
+    bubbleCardRef.current = card;
     bubbleTextRef.current = text;
 
     return () => {
-      bubble.remove();
-      bubbleRef.current = null;
+      anchorEl.remove();
+      bubbleAnchorRef.current = null;
+      bubbleCardRef.current = null;
       bubbleTextRef.current = null;
     };
   }, []);
@@ -517,8 +526,8 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
     xenoniteMat.uniforms.uTime.value = elapsed;
     xenoniteMat.uniforms.uWave.value = waveIntensityRef.current;
 
-    // Sync speech bubble position, auto-hide timer, and excited greeting without React re-renders
-    if (bubbleRef.current) {
+    // Sync speech bubble position, auto-hide timer, and animated pop-in/out without React re-renders
+    if (bubbleAnchorRef.current && bubbleCardRef.current) {
       const rockyVisible = isObjectChainVisible(root) && stoneMat.opacity > 0.2;
       if (!rockyVisible) {
         hasGreetedRef.current = false;
@@ -540,24 +549,20 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
       }
 
       const showBubble = rockyVisible && elapsed < bubbleVisibleUntilRef.current;
-      if (showBubble) {
-        root.getWorldPosition(worldPosRef.current);
-        const projected = worldPosRef.current.project(frameCamera);
-        if (projected.z <= 1) {
-          const { x, y } = canvasPixels(projected, frameSize);
-          const bubbleOffsetY = isMobile ? 64 : 102;
-          bubbleRef.current.style.transform = `translate3d(${x + frameSize.left}px, ${y + frameSize.top - bubbleOffsetY}px, 0) translate(-50%, -100%)`;
-          bubbleRef.current.style.opacity = String(Math.min(1, stoneMat.opacity));
-          bubbleRef.current.style.visibility = "visible";
-        } else {
-          bubbleRef.current.style.opacity = "0";
-          bubbleRef.current.style.visibility = "hidden";
-        }
+      root.getWorldPosition(worldPosRef.current);
+      const projected = worldPosRef.current.project(frameCamera);
+      if (projected.z <= 1) {
+        const { x, y } = canvasPixels(projected, frameSize);
+        const bubbleOffsetY = isMobile ? 64 : 102;
+        bubbleAnchorRef.current.style.transform = `translate3d(${x + frameSize.left}px, ${y + frameSize.top - bubbleOffsetY}px, 0) translate(-50%, -100%)`;
+      }
+
+      if (showBubble && projected.z <= 1) {
+        bubbleCardRef.current.style.opacity = String(Math.min(1, stoneMat.opacity));
+        bubbleCardRef.current.style.transform = "translateY(0) scale(1)";
       } else {
-        bubbleRef.current.style.opacity = "0";
-        if (bubbleRef.current.style.opacity === "0") {
-          bubbleRef.current.style.visibility = "hidden";
-        }
+        bubbleCardRef.current.style.opacity = "0";
+        bubbleCardRef.current.style.transform = "translateY(8px) scale(0.88)";
       }
     }
     if (bubbleTextRef.current) {
