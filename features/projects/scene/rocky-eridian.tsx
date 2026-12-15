@@ -283,37 +283,23 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
   const worldPosRef = useRef(new Vector3());
 
   const assets = useMemo(() => {
-    // Chiseled pale-limestone pentagonal carapace (upright faceted rock body)
-    const carapaceBase = displaceVolcanic(new CylinderGeometry(0.42, 0.38, 0.62, 5, 2), 0.05);
-    const carapaceUpper = displaceVolcanic(new ConeGeometry(0.42, 0.16, 5), 0.04);
-    const carapaceRidge = new CylinderGeometry(0.045, 0.065, 0.44, 4);
-    const dorsalVent = new CylinderGeometry(0.14, 0.2, 0.06, 5);
-    const underbelly = displaceVolcanic(new ConeGeometry(0.38, 0.16, 5), 0.04);
-
-    // Subtle dark-bronze seam bands/straps around upper arms & waist
-    const tunic = new CylinderGeometry(0.41, 0.41, 0.06, 5);
-    const belt = new CylinderGeometry(0.088, 0.088, 0.035, 5);
-    const toolCylinder = new CylinderGeometry(0.04, 0.04, 0.18, 6);
-    const toolPouch = new CylinderGeometry(0.05, 0.055, 0.09, 4);
-
-    // Chunky, faceted pale-stone limbs with distinct elbow/knee joints and 3-fingered hands
-    const shoulder = new SphereGeometry(0.095, 6, 5);
-    const upperLeg = new CylinderGeometry(0.075, 0.092, 0.48, 5);
-    const knee = new SphereGeometry(0.095, 6, 5);
-    const lowerLeg = new CylinderGeometry(0.078, 0.058, 0.56, 5);
-    const wrist = new SphereGeometry(0.062, 6, 5);
-    const palm = new CylinderGeometry(0.058, 0.048, 0.07, 5);
-    const finger = new ConeGeometry(0.028, 0.19, 4);
+    const carapace = displaceVolcanic(new CylinderGeometry(0.45, 0.56, 0.34, 5, 2), 0.06);
+    const domeTop = displaceVolcanic(new ConeGeometry(0.45, 0.18, 5), 0.05);
+    const domeBottom = displaceVolcanic(new ConeGeometry(0.56, 0.14, 5), 0.05);
+    const tunic = new CylinderGeometry(0.51, 0.59, 0.13, 5);
+    const toolCylinder = new CylinderGeometry(0.055, 0.055, 0.24, 6);
+    const upperLeg = new CylinderGeometry(0.075, 0.06, 0.48, 5);
+    const elbow = new SphereGeometry(0.072, 6, 5);
+    const forearm = new CylinderGeometry(0.06, 0.042, 0.5, 5);
+    const finger = new ConeGeometry(0.024, 0.15, 4);
 
     // Faceted geodesic xenonite EVA sphere
     const evaSphere = new IcosahedronGeometry(1, 1).toNonIndexed();
     evaSphere.computeVertexNormals();
     const evaEdges = new EdgesGeometry(evaSphere, 1);
 
-    // Warm matte sandstone / clay-brown carapace & limbs with subtle verdigris mineral bands
+    // Warm matte sandstone / clay-brown carapace & limbs with subtle verdigris tunic band
     const stoneMat = createStoneMaterial("#7a5e47", "#b08e6e", "#cfa984", 0.8, 0);
-    const carapaceDarkMat = createStoneMaterial("#5c4433", "#8c6e54", "#b89474", 0.8, 0);
-    const ventMat = createStoneMaterial("#594739", "#87715d", "#b59a82", 0.3, 2);
     const tunicMat = createStoneMaterial("#4a786c", "#6ca394", "#9cc7ba", 0.4, 1);
     const toolMat = createStoneMaterial("#523a29", "#78573f", "#a68265", 0.3, 1);
     const xenoniteMat = new ShaderMaterial({
@@ -337,29 +323,20 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
 
     return {
       geometries: {
-        carapaceBase,
-        carapaceUpper,
-        carapaceRidge,
-        dorsalVent,
-        underbelly,
+        carapace,
+        domeTop,
+        domeBottom,
         tunic,
-        belt,
         toolCylinder,
-        toolPouch,
-        shoulder,
         upperLeg,
-        knee,
-        lowerLeg,
-        wrist,
-        palm,
+        elbow,
+        forearm,
         finger,
         evaSphere,
         evaEdges,
       },
       materials: {
         stoneMat,
-        carapaceDarkMat,
-        ventMat,
         tunicMat,
         toolMat,
         xenoniteMat,
@@ -455,8 +432,7 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
     if (!root) return;
 
     const elapsed = clock.getElapsedTime();
-    const { stoneMat, carapaceDarkMat, ventMat, tunicMat, toolMat, xenoniteMat } =
-      materialsRef.current;
+    const { stoneMat, tunicMat, toolMat, xenoniteMat } = materialsRef.current;
 
     // Update hover state from last pointer position
     hoveredRef.current = pointerRef.current
@@ -496,8 +472,6 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
 
     // Sync FadeGroup's material.opacity into our custom ShaderMaterial uniforms
     stoneMat.uniforms.uOpacity.value = stoneMat.opacity;
-    carapaceDarkMat.uniforms.uOpacity.value = carapaceDarkMat.opacity;
-    ventMat.uniforms.uOpacity.value = ventMat.opacity;
     tunicMat.uniforms.uOpacity.value = tunicMat.opacity;
     toolMat.uniforms.uOpacity.value = toolMat.opacity;
     xenoniteMat.uniforms.uOpacity.value = xenoniteMat.opacity;
@@ -509,196 +483,88 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
 
   return (
     <group ref={rootRef} position={anchor}>
-      {/* Rocky (pale-limestone faceted Eridian with 2 raised arms & 3 braced lower legs) */}
+      {/* Rocky (simplified pentagonal Eridian with improved sandstone & verdigris shaders) */}
       <group ref={bodyRef} scale={rockyScale}>
-        {/* Upright chiseled pentagonal stone carapace */}
+        {/* Pentagonal volcanic-stone carapace */}
+        <mesh geometry={assets.geometries.carapace} material={assets.materials.stoneMat} />
         <mesh
-          geometry={assets.geometries.carapaceBase}
+          geometry={assets.geometries.domeTop}
           material={assets.materials.stoneMat}
-          position={[0, 0, 0]}
+          position={[0, 0.25, 0]}
         />
         <mesh
-          geometry={assets.geometries.carapaceUpper}
+          geometry={assets.geometries.domeBottom}
           material={assets.materials.stoneMat}
-          position={[0, 0.39, 0]}
-        />
-        <mesh
-          geometry={assets.geometries.dorsalVent}
-          material={assets.materials.ventMat}
-          position={[0, 0.45, 0]}
-        />
-        <mesh
-          geometry={assets.geometries.underbelly}
-          material={assets.materials.carapaceDarkMat}
-          position={[0, -0.39, 0]}
+          position={[0, -0.23, 0]}
           rotation={[Math.PI, 0, 0]}
         />
 
-        {/* Subtle waist strap & xenonite tool */}
+        {/* Simple Eridian tunic / tool belt & tool cylinder */}
         <mesh
           geometry={assets.geometries.tunic}
           material={assets.materials.tunicMat}
-          position={[0, -0.08, 0]}
+          position={[0, -0.02, 0]}
         />
         <mesh
           geometry={assets.geometries.toolCylinder}
           material={assets.materials.toolMat}
-          position={[0.36, -0.06, 0.18]}
-          rotation={[0.22, 0, 0.3]}
-        />
-        <mesh
-          geometry={assets.geometries.toolPouch}
-          material={assets.materials.tunicMat}
-          position={[-0.36, -0.08, 0.18]}
+          position={[0.48, 0.02, 0.22]}
+          rotation={[0.2, 0, 0.35]}
         />
 
-        {/* 5 chunky faceted limbs: 2 upper arms raised wide, 3 lower legs bracing downward */}
+        {/* 5 articulated spider-like legs with 3-fingered hands */}
         {LEG_INDICES.map((index) => {
-          const isUpperArm = index < 2;
-          // Spread 2 upper arms left/right-up, 3 lower legs left/center/right-down
-          const yaw = isUpperArm
-            ? index === 0
-              ? 0.32
-              : Math.PI - 0.32
-            : index === 2
-              ? -0.45
-              : index === 3
-                ? Math.PI + 0.45
-                : Math.PI * 1.5;
-          const mountY = isUpperArm ? 0.16 : -0.14;
+          const angle = (index / ROCKY_LEG_COUNT) * Math.PI * 2;
           return (
-            <group key={index} rotation={[0, yaw, 0]}>
+            <group key={index} rotation={[0, angle, 0]}>
               <group
                 ref={(el) => {
                   legRefs.current[index] = el;
                 }}
-                position={[0.36, mountY, 0]}
+                position={[0.48, -0.04, 0]}
               >
                 <mesh
-                  geometry={assets.geometries.shoulder}
-                  material={assets.materials.carapaceDarkMat}
+                  geometry={assets.geometries.upperLeg}
+                  material={assets.materials.stoneMat}
+                  position={[0.19, 0.08, 0]}
+                  rotation={[0, 0, -1.18]}
                 />
-                {isUpperArm ? (
-                  <>
-                    {/* Upper arm angled outward & up */}
-                    <mesh
-                      geometry={assets.geometries.upperLeg}
-                      material={assets.materials.stoneMat}
-                      position={[0.2, 0.1, 0]}
-                      rotation={[0, 0, -1.12]}
-                    />
-                    {/* Decorative arm seam strap */}
-                    <mesh
-                      geometry={assets.geometries.belt}
-                      material={assets.materials.tunicMat}
-                      position={[0.22, 0.11, 0]}
-                      rotation={[0, 0, -1.12]}
-                    />
-                    <mesh
-                      geometry={assets.geometries.knee}
-                      material={assets.materials.carapaceDarkMat}
-                      position={[0.42, 0.2, 0]}
-                    />
-                    {/* Forearm reaching high toward the upper geodesic shell */}
-                    <mesh
-                      geometry={assets.geometries.lowerLeg}
-                      material={assets.materials.stoneMat}
-                      position={[0.56, 0.44, 0]}
-                      rotation={[0, 0, -0.52]}
-                    />
-                    <group
-                      ref={(el) => {
-                        handRefs.current[index] = el;
-                      }}
-                      position={[0.7, 0.68, 0]}
-                    >
-                      <mesh
-                        geometry={assets.geometries.wrist}
-                        material={assets.materials.carapaceDarkMat}
-                      />
-                      <mesh
-                        geometry={assets.geometries.palm}
-                        material={assets.materials.stoneMat}
-                        position={[0.03, 0.04, 0]}
-                        rotation={[0, 0, -0.45]}
-                      />
-                      <mesh
-                        geometry={assets.geometries.finger}
-                        material={assets.materials.stoneMat}
-                        position={[0.06, 0.13, 0]}
-                        rotation={[0, 0, -0.35]}
-                      />
-                      <mesh
-                        geometry={assets.geometries.finger}
-                        material={assets.materials.stoneMat}
-                        position={[0.04, 0.12, 0.075]}
-                        rotation={[0.55, 0, -0.3]}
-                      />
-                      <mesh
-                        geometry={assets.geometries.finger}
-                        material={assets.materials.stoneMat}
-                        position={[0.04, 0.12, -0.075]}
-                        rotation={[-0.55, 0, -0.3]}
-                      />
-                    </group>
-                  </>
-                ) : (
-                  <>
-                    {/* Lower leg arching outward then bracing down to the bottom of the sphere */}
-                    <mesh
-                      geometry={assets.geometries.upperLeg}
-                      material={assets.materials.stoneMat}
-                      position={[0.2, -0.04, 0]}
-                      rotation={[0, 0, -1.75]}
-                    />
-                    <mesh
-                      geometry={assets.geometries.knee}
-                      material={assets.materials.carapaceDarkMat}
-                      position={[0.4, -0.08, 0]}
-                    />
-                    <mesh
-                      geometry={assets.geometries.lowerLeg}
-                      material={assets.materials.stoneMat}
-                      position={[0.44, -0.36, 0]}
-                      rotation={[0, 0, -3.0]}
-                    />
-                    <group
-                      ref={(el) => {
-                        handRefs.current[index] = el;
-                      }}
-                      position={[0.48, -0.64, 0]}
-                    >
-                      <mesh
-                        geometry={assets.geometries.wrist}
-                        material={assets.materials.carapaceDarkMat}
-                      />
-                      <mesh
-                        geometry={assets.geometries.palm}
-                        material={assets.materials.stoneMat}
-                        position={[0.02, -0.04, 0]}
-                        rotation={[0, 0, -2.9]}
-                      />
-                      <mesh
-                        geometry={assets.geometries.finger}
-                        material={assets.materials.stoneMat}
-                        position={[0.06, -0.1, 0]}
-                        rotation={[0, 0, -2.5]}
-                      />
-                      <mesh
-                        geometry={assets.geometries.finger}
-                        material={assets.materials.stoneMat}
-                        position={[0.03, -0.1, 0.07]}
-                        rotation={[0.52, 0, -2.6]}
-                      />
-                      <mesh
-                        geometry={assets.geometries.finger}
-                        material={assets.materials.stoneMat}
-                        position={[0.03, -0.1, -0.07]}
-                        rotation={[-0.52, 0, -2.6]}
-                      />
-                    </group>
-                  </>
-                )}
+                <mesh
+                  geometry={assets.geometries.elbow}
+                  material={assets.materials.stoneMat}
+                  position={[0.38, 0.16, 0]}
+                />
+                <mesh
+                  geometry={assets.geometries.forearm}
+                  material={assets.materials.stoneMat}
+                  position={[0.53, -0.02, 0]}
+                  rotation={[0, 0, -2.42]}
+                />
+                <group
+                  ref={(el) => {
+                    handRefs.current[index] = el;
+                  }}
+                  position={[0.66, -0.2, 0]}
+                >
+                  <mesh
+                    geometry={assets.geometries.finger}
+                    material={assets.materials.stoneMat}
+                    position={[0.04, -0.05, 0]}
+                    rotation={[0, 0, -2.5]}
+                  />
+                  <mesh
+                    geometry={assets.geometries.finger}
+                    material={assets.materials.stoneMat}
+                    position={[0.03, -0.05, 0.045]}
+                    rotation={[0.45, 0, -2.5]}
+                  />
+                  <mesh
+                    geometry={assets.geometries.finger}
+                    material={assets.materials.stoneMat}
+                    position={[0.03, -0.05, -0.045]}
+                    rotation={[-0.45, 0, -2.5]}
+                  />
+                </group>
               </group>
             </group>
           );
