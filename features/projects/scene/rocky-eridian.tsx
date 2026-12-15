@@ -36,6 +36,11 @@ const CLICK_DRAG_LIMIT_PX = 10;
 const INITIAL_GREETING_SECONDS = 6.0;
 const HOVER_BUBBLE_SECONDS = 0.9;
 const CLICK_BUBBLE_SECONDS = 2.4;
+const GREETING_TEXT = "Amaze! Look at projects, question?";
+const INTERACTION_TEXT = "Jazz hands! Amaze, amaze!";
+const SURFACE_ROCK = 0;
+const SURFACE_CLOTH = 1;
+type SurfaceKind = typeof SURFACE_ROCK | typeof SURFACE_CLOTH;
 
 const ROCKY_VERTEX_SHADER = /* glsl */ `
   varying vec3 vNormalWorld;
@@ -57,7 +62,7 @@ const STONE_FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uRimColor;
   uniform float uOpacity;
   uniform float uGrain;
-  uniform float uSurfaceKind; // 0.0 = volcanic mineral rock, 1.0 = woven cloth, 2.0 = metallic/vent
+  uniform float uSurfaceKind; // 0.0 = volcanic mineral rock, 1.0 = woven cloth
 
   varying vec3 vNormalWorld;
   varying vec3 vViewDir;
@@ -129,7 +134,7 @@ const STONE_FRAGMENT_SHADER = /* glsl */ `
       albedo += vec3(0.18, 0.15, 0.12) * fleck * 0.22;
       specPower = mix(12.0, 32.0, fleck);
       specStrength = mix(0.06, 0.2, fleck);
-    } else if (uSurfaceKind < 1.5) {
+    } else {
       // Coarse woven Eridian cloth tunic
       float warp = sin(vLocalPos.x * 95.0 + vLocalPos.z * 95.0);
       float weft = sin(vLocalPos.y * 105.0);
@@ -139,13 +144,6 @@ const STONE_FRAGMENT_SHADER = /* glsl */ `
       albedo = mix(uBaseColor, uHighlightColor, clamp(weave * 0.55 + clothWear * 0.45, 0.0, 1.0));
       specPower = 10.0;
       specStrength = 0.08;
-    } else {
-      // Brushed metallic xenonite tool / dorsal radiator vent
-      float brush = noise3(vec3(vLocalPos.x * 40.0, vLocalPos.y * 8.0, vLocalPos.z * 40.0));
-      bumpHeight = brush * 0.12;
-      albedo = mix(uBaseColor, uHighlightColor, brush * 0.6 + 0.2);
-      specPower = 48.0;
-      specStrength = 0.55;
     }
 
     // Screen-space micro-bump perturbation from procedural heightfield
@@ -214,7 +212,7 @@ function createStoneMaterial(
   highlightHex: string,
   rimHex: string,
   grain: number,
-  surfaceKind: 0 | 1 | 2 = 0,
+  surfaceKind: SurfaceKind = SURFACE_ROCK,
 ): ShaderMaterial {
   return new ShaderMaterial({
     vertexShader: ROCKY_VERTEX_SHADER,
@@ -273,6 +271,7 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
   const bubbleAnchorRef = useRef<HTMLDivElement>(null);
   const bubbleCardRef = useRef<HTMLDivElement>(null);
   const bubbleTextRef = useRef<HTMLSpanElement>(null);
+  const bubbleTailRef = useRef<HTMLSpanElement>(null);
   const legRefs = useRef<(Group | null)[]>([]);
   const handRefs = useRef<(Group | null)[]>([]);
 
@@ -310,9 +309,9 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
     const evaEdges = new EdgesGeometry(evaSphere, 1);
 
     // Warm matte sandstone / clay-brown carapace & limbs with subtle verdigris tunic band
-    const stoneMat = createStoneMaterial("#7a5e47", "#b08e6e", "#cfa984", 0.8, 0);
-    const tunicMat = createStoneMaterial("#596660", "#76877e", "#9aa8a0", 0.35, 1);
-    const toolMat = createStoneMaterial("#523a29", "#78573f", "#a68265", 0.3, 1);
+    const stoneMat = createStoneMaterial("#7a5e47", "#b08e6e", "#cfa984", 0.8, SURFACE_ROCK);
+    const tunicMat = createStoneMaterial("#596660", "#76877e", "#9aa8a0", 0.35, SURFACE_CLOTH);
+    const toolMat = createStoneMaterial("#523a29", "#78573f", "#a68265", 0.3, SURFACE_CLOTH);
     const xenoniteMat = new ShaderMaterial({
       vertexShader: ROCKY_VERTEX_SHADER,
       fragmentShader: XENONITE_FRAGMENT_SHADER,
@@ -360,6 +359,9 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
 
   useEffect(() => {
     materialsRef.current = assets.materials;
+    rootRef.current?.traverse((obj) => {
+      obj.renderOrder = 10;
+    });
     return () => {
       Object.values(assets.geometries).forEach((g) => g.dispose());
       Object.values(assets.materials).forEach((m) => m.dispose());
@@ -369,12 +371,12 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
   useEffect(() => {
     const anchorEl = document.createElement("div");
     anchorEl.setAttribute("aria-hidden", "true");
-    anchorEl.className = "pointer-events-none fixed top-0 left-0 z-20 select-none";
+    anchorEl.className = "pointer-events-none fixed top-0 left-0 z-50 select-none";
     anchorEl.style.willChange = "transform";
 
     const card = document.createElement("div");
     card.className =
-      "relative flex items-center gap-2 whitespace-nowrap rounded-2xl border border-amber-200/20 bg-zinc-950/75 px-3.5 py-2 font-mono text-[11px] tracking-wide text-amber-50/90 shadow-[0_8px_32px_rgba(0,0,0,0.45),0_0_20px_rgba(251,191,36,0.08)] backdrop-blur-xl transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]";
+      "relative flex max-w-[calc(100vw-24px)] items-center gap-2 rounded-2xl border border-amber-200/20 bg-zinc-950/75 px-3.5 py-2 font-mono text-[11px] tracking-wide text-amber-50/90 shadow-[0_8px_32px_rgba(0,0,0,0.45),0_0_20px_rgba(251,191,36,0.08)] backdrop-blur-xl transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] sm:whitespace-nowrap";
     card.style.opacity = "0";
     card.style.transform = "translateY(10px) scale(0.86)";
     card.style.transformOrigin = "bottom center";
@@ -385,7 +387,7 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
     glyph.className = "text-amber-300/80 text-xs leading-none";
 
     const text = document.createElement("span");
-    text.textContent = "Amaze! Look at projects, question?";
+    text.textContent = GREETING_TEXT;
 
     const tail = document.createElement("span");
     tail.setAttribute("aria-hidden", "true");
@@ -401,12 +403,14 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
     bubbleAnchorRef.current = anchorEl;
     bubbleCardRef.current = card;
     bubbleTextRef.current = text;
+    bubbleTailRef.current = tail;
 
     return () => {
       anchorEl.remove();
       bubbleAnchorRef.current = null;
       bubbleCardRef.current = null;
       bubbleTextRef.current = null;
+      bubbleTailRef.current = null;
     };
   }, []);
 
@@ -414,17 +418,26 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
     pickRadiusRef.current = isMobile ? PICK_RADIUS_PX_MOBILE : PICK_RADIUS_PX_DESKTOP;
   }, [isMobile]);
 
+  const projectRootToClient = (
+    root: Group,
+    cam = cameraRef.current,
+    s = sizeRef.current,
+  ): { x: number; y: number } | null => {
+    root.getWorldPosition(worldPosRef.current);
+    const projected = worldPosRef.current.project(cam);
+    if (projected.z > 1) return null;
+    const { x, y } = canvasPixels(projected, s);
+    return { x: x + s.left, y: y + s.top };
+  };
+
   const isHit = (clientX: number, clientY: number): boolean => {
     const root = rootRef.current;
     if (!root || !isObjectChainVisible(root) || materialsRef.current.stoneMat.opacity < 0.25) {
       return false;
     }
-    root.getWorldPosition(worldPosRef.current);
-    const projected = worldPosRef.current.project(cameraRef.current);
-    if (projected.z > 1) return false;
-    const s = sizeRef.current;
-    const { x, y } = canvasPixels(projected, s);
-    return Math.hypot(x + s.left - clientX, y + s.top - clientY) <= pickRadiusRef.current;
+    const screen = projectRootToClient(root);
+    if (!screen) return false;
+    return Math.hypot(screen.x - clientX, screen.y - clientY) <= pickRadiusRef.current;
   };
 
   useEffect(() => {
@@ -465,14 +478,11 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
       if (moved <= CLICK_DRAG_LIMIT_PX && isHit(event.clientX, event.clientY)) {
         pulseRemainingRef.current = ROCKY_WAVE_PULSE_SECONDS;
         const root = rootRef.current;
-        if (root) {
-          root.getWorldPosition(worldPosRef.current);
-          const projected = worldPosRef.current.project(cameraRef.current);
-          const s = sizeRef.current;
-          const { x, y } = canvasPixels(projected, s);
+        const screen = root ? projectRootToClient(root) : null;
+        if (screen) {
           const r = pickRadiusRef.current;
-          const dx = (event.clientX - (x + s.left)) / r;
-          const dy = (event.clientY - (y + s.top)) / r;
+          const dx = (event.clientX - screen.x) / r;
+          const dy = (event.clientY - screen.y) / r;
           camRightRef.current.setFromMatrixColumn(cameraRef.current.matrixWorld, 0).normalize();
           camUpRef.current.setFromMatrixColumn(cameraRef.current.matrixWorld, 1).normalize();
           nudgeRef.current = applyRockyNudge(
@@ -588,15 +598,32 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
       }
 
       const showBubble = rockyVisible && elapsed < bubbleVisibleUntilRef.current;
-      root.getWorldPosition(worldPosRef.current);
-      const projected = worldPosRef.current.project(frameCamera);
-      if (projected.z <= 1) {
-        const { x, y } = canvasPixels(projected, frameSize);
+      const screen = projectRootToClient(root, frameCamera, frameSize);
+      if (screen) {
         const bubbleOffsetY = isMobile ? 64 : 102;
-        bubbleAnchorRef.current.style.transform = `translate3d(${x + frameSize.left}px, ${y + frameSize.top - bubbleOffsetY}px, 0) translate(-50%, -100%)`;
+        const margin = 12;
+        const halfW = bubbleCardRef.current.offsetWidth / 2;
+        const bubbleH = bubbleCardRef.current.offsetHeight;
+        const clampedX = Math.max(
+          margin + halfW,
+          Math.min(window.innerWidth - margin - halfW, screen.x),
+        );
+        const clampedY = Math.max(
+          margin + bubbleH,
+          Math.min(window.innerHeight - margin, screen.y - bubbleOffsetY),
+        );
+        bubbleAnchorRef.current.style.transform = `translate3d(${clampedX}px, ${clampedY}px, 0) translate(-50%, -100%)`;
+        if (bubbleTailRef.current) {
+          const tailInset = 14;
+          const tailX = Math.max(
+            tailInset,
+            Math.min(halfW * 2 - tailInset, halfW + (screen.x - clampedX)),
+          );
+          bubbleTailRef.current.style.left = `${tailX}px`;
+        }
       }
 
-      if (showBubble && projected.z <= 1) {
+      if (showBubble && screen) {
         bubbleCardRef.current.style.opacity = String(Math.min(1, stoneMat.opacity));
         bubbleCardRef.current.style.transform = "translateY(0) scale(1)";
       } else {
@@ -606,9 +633,7 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
     }
     if (bubbleTextRef.current) {
       const nextText =
-        bubbleModeRef.current === "interaction"
-          ? "Jazz hands! Amaze, amaze!"
-          : "Amaze! Look at projects, question?";
+        bubbleModeRef.current === "interaction" ? INTERACTION_TEXT : GREETING_TEXT;
       if (bubbleTextRef.current.textContent !== nextText) {
         bubbleTextRef.current.textContent = nextText;
       }

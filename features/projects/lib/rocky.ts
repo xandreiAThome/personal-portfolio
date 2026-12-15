@@ -25,7 +25,7 @@ export const ROCKY_WAVE_PULSE_SECONDS = 2.2;
 export function rockyAnchorPosition(layout: SceneLayout, narrow: boolean): Vec3 {
   const { right, up, forward } = projectsIntroFrame(layout, narrow);
   const rightOffset = narrow ? 240 : 540;
-  const upOffset = narrow ? 320 : 290;
+  const upOffset = narrow ? 200 : 290;
   const depthOffset = narrow ? -220 : -320;
 
   return add(
