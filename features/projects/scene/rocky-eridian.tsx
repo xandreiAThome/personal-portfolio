@@ -27,7 +27,7 @@ import {
 const PICK_RADIUS_PX = 44;
 const CLICK_DRAG_LIMIT_PX = 10;
 
-const STONE_VERTEX_SHADER = /* glsl */ `
+const ROCKY_VERTEX_SHADER = /* glsl */ `
   varying vec3 vNormalWorld;
   varying vec3 vViewDir;
   varying vec3 vLocalPos;
@@ -67,20 +67,6 @@ const STONE_FRAGMENT_SHADER = /* glsl */ `
 
     vec3 color = albedo * (0.24 + key * 0.72 + fill) + uRimColor * fresnel * 0.42;
     gl_FragColor = vec4(color, uOpacity);
-  }
-`;
-
-const XENONITE_VERTEX_SHADER = /* glsl */ `
-  varying vec3 vNormalWorld;
-  varying vec3 vViewDir;
-  varying vec3 vLocalPos;
-
-  void main() {
-    vLocalPos = position;
-    vec4 worldPos = modelMatrix * vec4(position, 1.0);
-    vNormalWorld = normalize(mat3(modelMatrix) * normal);
-    vViewDir = normalize(cameraPosition - worldPos.xyz);
-    gl_Position = projectionMatrix * viewMatrix * worldPos;
   }
 `;
 
@@ -127,7 +113,7 @@ function createStoneMaterial(
   grain: number,
 ): ShaderMaterial {
   return new ShaderMaterial({
-    vertexShader: STONE_VERTEX_SHADER,
+    vertexShader: ROCKY_VERTEX_SHADER,
     fragmentShader: STONE_FRAGMENT_SHADER,
     uniforms: {
       uBaseColor: { value: new Color(baseHex) },
@@ -138,6 +124,15 @@ function createStoneMaterial(
     },
     transparent: true,
   });
+}
+
+function isObjectChainVisible(node: Group): boolean {
+  let current: { visible: boolean; parent: { visible: boolean; parent: unknown } | null } | null = node;
+  while (current) {
+    if (!current.visible) return false;
+    current = current.parent as typeof current;
+  }
+  return true;
 }
 
 function displaceVolcanic(geometry: CylinderGeometry | ConeGeometry, amplitude: number) {
@@ -198,7 +193,7 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
     const tunicMat = createStoneMaterial("#27414d", "#3a6070", "#8ecae6", 0.35);
     const toolMat = createStoneMaterial("#7a8c99", "#a9bcc9", "#d8e9f5", 0.2);
     const xenoniteMat = new ShaderMaterial({
-      vertexShader: XENONITE_VERTEX_SHADER,
+      vertexShader: ROCKY_VERTEX_SHADER,
       fragmentShader: XENONITE_FRAGMENT_SHADER,
       uniforms: {
         uOpacity: { value: 1 },
@@ -237,18 +232,20 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
     };
   }, [assets]);
 
-  useEffect(() => {
-    const isHit = (clientX: number, clientY: number): boolean => {
-      const root = rootRef.current;
-      if (!root || !root.visible || materialsRef.current.stoneMat.opacity < 0.25) return false;
-      root.getWorldPosition(worldPosRef.current);
-      const projected = worldPosRef.current.project(cameraRef.current);
-      if (projected.z > 1) return false;
-      const s = sizeRef.current;
-      const { x, y } = canvasPixels(projected, s);
-      return Math.hypot(x + s.left - clientX, y + s.top - clientY) <= PICK_RADIUS_PX;
-    };
+  const isHit = (clientX: number, clientY: number): boolean => {
+    const root = rootRef.current;
+    if (!root || !isObjectChainVisible(root) || materialsRef.current.stoneMat.opacity < 0.25) {
+      return false;
+    }
+    root.getWorldPosition(worldPosRef.current);
+    const projected = worldPosRef.current.project(cameraRef.current);
+    if (projected.z > 1) return false;
+    const s = sizeRef.current;
+    const { x, y } = canvasPixels(projected, s);
+    return Math.hypot(x + s.left - clientX, y + s.top - clientY) <= PICK_RADIUS_PX;
+  };
 
+  useEffect(() => {
     const onMove = (event: PointerEvent) => {
       if (event.pointerType === "touch" || isOverInteractiveHtml(event.target)) {
         pointerRef.current = null;
@@ -311,22 +308,9 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
     const { stoneMat, tunicMat, toolMat, xenoniteMat } = materialsRef.current;
 
     // Update hover state from last pointer position
-    if (pointerRef.current && stoneMat.opacity >= 0.25) {
-      root.getWorldPosition(worldPosRef.current);
-      const projected = worldPosRef.current.project(frameCamera);
-      if (projected.z <= 1) {
-        const { x, y } = canvasPixels(projected, frameSize);
-        const dist = Math.hypot(
-          x + frameSize.left - pointerRef.current.x,
-          y + frameSize.top - pointerRef.current.y,
-        );
-        hoveredRef.current = dist <= PICK_RADIUS_PX;
-      } else {
-        hoveredRef.current = false;
-      }
-    } else {
-      hoveredRef.current = false;
-    }
+    hoveredRef.current = pointerRef.current
+      ? isHit(pointerRef.current.x, pointerRef.current.y)
+      : false;
 
     const stepped = stepWaveIntensity(
       waveIntensityRef.current,
