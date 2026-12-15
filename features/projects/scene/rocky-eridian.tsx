@@ -7,6 +7,9 @@ import {
   ConeGeometry,
   CylinderGeometry,
   DoubleSide,
+  EdgesGeometry,
+  IcosahedronGeometry,
+  LineBasicMaterial,
   ShaderMaterial,
   SphereGeometry,
   Vector3,
@@ -82,17 +85,19 @@ const XENONITE_FRAGMENT_SHADER = /* glsl */ `
   void main() {
     vec3 n = normalize(vNormalWorld);
     vec3 v = normalize(vViewDir);
+    vec3 keyDir = normalize(vec3(0.65, 0.55, 0.52));
     float ndotv = abs(dot(n, v));
-    float fresnel = pow(1.0 - ndotv, 2.8);
+    float fresnel = pow(1.0 - ndotv, 2.2);
+    // Flat-shaded polygon facet catchlight so each geodesic face reads distinctly
+    float facetLight = pow(max(dot(n, keyDir), 0.0), 2.5) * 0.45;
+    float shimmer = 0.5 + 0.5 * sin(dot(n, vec3(7.1, 11.3, 5.7)) + uTime * 0.5);
 
-    // Subtle crystalline/xenonite sheen
-    float facet = 0.5 + 0.5 * sin(vLocalPos.x * 12.0 + vLocalPos.y * 12.0 + uTime * 0.4);
-    vec3 coolRim = vec3(0.55, 0.85, 1.05);
-    vec3 warmRim = vec3(1.15, 0.88, 0.58);
+    vec3 coolRim = vec3(0.58, 0.86, 1.08);
+    vec3 warmRim = vec3(1.18, 0.9, 0.6);
     vec3 rimColor = mix(coolRim, warmRim, 0.35 + 0.35 * uWave);
 
-    vec3 color = rimColor * (0.22 + fresnel * (1.25 + uWave * 0.35) + facet * 0.06);
-    float alpha = clamp((0.03 + fresnel * 0.52) * uOpacity, 0.0, 0.68);
+    vec3 color = rimColor * (0.18 + fresnel * (1.2 + uWave * 0.35) + facetLight + shimmer * 0.06);
+    float alpha = clamp((0.04 + facetLight * 0.25 + fresnel * 0.46) * uOpacity, 0.0, 0.65);
     gl_FragColor = vec4(color, alpha);
   }
 `;
@@ -187,7 +192,9 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
     const elbow = new SphereGeometry(0.072, 6, 5);
     const forearm = new CylinderGeometry(0.06, 0.042, 0.5, 5);
     const finger = new ConeGeometry(0.024, 0.15, 4);
-    const evaSphere = new SphereGeometry(1, 28, 20);
+    const evaSphere = new IcosahedronGeometry(1, 1).toNonIndexed();
+    evaSphere.computeVertexNormals();
+    const evaEdges = new EdgesGeometry(evaSphere, 1);
 
     const stoneMat = createStoneMaterial("#6b5f56", "#a89888", "#ffd49e", 0.9);
     const tunicMat = createStoneMaterial("#2f6678", "#58a4b8", "#ffe1a8", 0.35);
@@ -204,6 +211,12 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
       depthWrite: false,
       side: DoubleSide,
     });
+    const xenoniteEdgeMat = new LineBasicMaterial({
+      color: "#a8dcff",
+      transparent: true,
+      opacity: 0.52,
+      depthWrite: false,
+    });
 
     return {
       geometries: {
@@ -217,8 +230,9 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
         forearm,
         finger,
         evaSphere,
+        evaEdges,
       },
-      materials: { stoneMat, tunicMat, toolMat, xenoniteMat },
+      materials: { stoneMat, tunicMat, toolMat, xenoniteMat, xenoniteEdgeMat },
     };
   }, []);
 
@@ -448,12 +462,17 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
         })}
       </group>
 
-      {/* Softly rim-lit translucent xenonite EVA sphere */}
-      <mesh
-        geometry={assets.geometries.evaSphere}
-        material={assets.materials.xenoniteMat}
-        scale={ROCKY_SPHERE_RADIUS}
-      />
+      {/* Faceted geodesic xenonite EVA sphere with polygon edges */}
+      <group scale={ROCKY_SPHERE_RADIUS}>
+        <mesh
+          geometry={assets.geometries.evaSphere}
+          material={assets.materials.xenoniteMat}
+        />
+        <lineSegments
+          geometry={assets.geometries.evaEdges}
+          material={assets.materials.xenoniteEdgeMat}
+        />
+      </group>
     </group>
   );
 }
