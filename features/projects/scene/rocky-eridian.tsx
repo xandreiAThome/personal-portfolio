@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
+import { Html } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import {
   Color,
@@ -264,6 +265,8 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
 
   const rootRef = useRef<Group>(null);
   const bodyRef = useRef<Group>(null);
+  const bubbleRef = useRef<HTMLDivElement>(null);
+  const bubbleTextRef = useRef<HTMLSpanElement>(null);
   const legRefs = useRef<(Group | null)[]>([]);
   const handRefs = useRef<(Group | null)[]>([]);
 
@@ -473,6 +476,22 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
     xenoniteMat.uniforms.uOpacity.value = xenoniteMat.opacity;
     xenoniteMat.uniforms.uTime.value = elapsed;
     xenoniteMat.uniforms.uWave.value = waveIntensityRef.current;
+
+    // Sync speech bubble visibility, opacity, and excited greeting without React re-renders
+    if (bubbleRef.current) {
+      const visible = isObjectChainVisible(root) && stoneMat.opacity > 0.2;
+      bubbleRef.current.style.opacity = visible ? String(Math.min(1, stoneMat.opacity)) : "0";
+      bubbleRef.current.style.visibility = visible ? "visible" : "hidden";
+    }
+    if (bubbleTextRef.current) {
+      const nextText =
+        waveIntensityRef.current > 0.35
+          ? "Jazz hands! Amaze, amaze!"
+          : "Amaze! Look at projects, question?";
+      if (bubbleTextRef.current.textContent !== nextText) {
+        bubbleTextRef.current.textContent = nextText;
+      }
+    }
   });
 
   const rockyScale = sphereRadius * 0.68;
@@ -578,6 +597,25 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
           material={assets.materials.xenoniteEdgeMat}
         />
       </group>
+
+      {/* Rocky's Eridian speech bubble */}
+      <Html
+        position={[0, sphereRadius * 1.18, 0]}
+        center
+        style={{ pointerEvents: "none", userSelect: "none" }}
+      >
+        <div
+          ref={bubbleRef}
+          className="relative whitespace-nowrap rounded-full border border-white/15 bg-black/65 px-3 py-1.5 font-mono text-[11px] tracking-wide text-amber-100/90 shadow-lg backdrop-blur-md transition-opacity duration-200"
+          style={{ opacity: 0, visibility: "hidden" }}
+        >
+          <span ref={bubbleTextRef}>Amaze! Look at projects, question?</span>
+          <span
+            aria-hidden="true"
+            className="absolute -bottom-1 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-r border-b border-white/15 bg-black/65"
+          />
+        </div>
+      </Html>
     </group>
   );
 }
