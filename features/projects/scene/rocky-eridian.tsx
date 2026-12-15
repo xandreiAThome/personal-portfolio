@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
-import { createPortal } from "react-dom";
 import { useFrame, useThree } from "@react-three/fiber";
 import {
   Color,
@@ -355,6 +354,37 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
   }, [assets]);
 
   useEffect(() => {
+    const bubble = document.createElement("div");
+    bubble.setAttribute("aria-hidden", "true");
+    bubble.className =
+      "pointer-events-none fixed top-0 left-0 z-20 select-none whitespace-nowrap rounded-full border border-white/15 bg-black/70 px-3 py-1.5 font-mono text-[11px] tracking-wide text-amber-100/90 shadow-lg backdrop-blur-md";
+    bubble.style.opacity = "0";
+    bubble.style.visibility = "hidden";
+    bubble.style.willChange = "transform, opacity";
+
+    const text = document.createElement("span");
+    text.textContent = "Amaze! Look at projects, question?";
+
+    const tail = document.createElement("span");
+    tail.setAttribute("aria-hidden", "true");
+    tail.className =
+      "absolute -bottom-1 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-r border-b border-white/15 bg-black/70";
+
+    bubble.appendChild(text);
+    bubble.appendChild(tail);
+    document.body.appendChild(bubble);
+
+    bubbleRef.current = bubble;
+    bubbleTextRef.current = text;
+
+    return () => {
+      bubble.remove();
+      bubbleRef.current = null;
+      bubbleTextRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
     pickRadiusRef.current = isMobile ? PICK_RADIUS_PX_MOBILE : PICK_RADIUS_PX_DESKTOP;
   }, [isMobile]);
 
@@ -612,24 +642,6 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
           material={assets.materials.xenoniteEdgeMat}
         />
       </group>
-
-      {/* Rocky's Eridian speech bubble projected directly onto the viewport */}
-      {typeof document !== "undefined" &&
-        createPortal(
-          <div
-            ref={bubbleRef}
-            aria-hidden="true"
-            className="pointer-events-none fixed top-0 left-0 z-20 select-none whitespace-nowrap rounded-full border border-white/15 bg-black/70 px-3 py-1.5 font-mono text-[11px] tracking-wide text-amber-100/90 shadow-lg backdrop-blur-md"
-            style={{ opacity: 0, visibility: "hidden", willChange: "transform, opacity" }}
-          >
-            <span ref={bubbleTextRef}>Amaze! Look at projects, question?</span>
-            <span
-              aria-hidden="true"
-              className="absolute -bottom-1 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-r border-b border-white/15 bg-black/70"
-            />
-          </div>,
-          document.body,
-        )}
     </group>
   );
 }
