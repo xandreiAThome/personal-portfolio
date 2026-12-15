@@ -282,7 +282,7 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
     const carapace = displaceVolcanic(new CylinderGeometry(0.45, 0.56, 0.34, 5, 2), 0.06);
     const domeTop = displaceVolcanic(new ConeGeometry(0.45, 0.18, 5), 0.05);
     const domeBottom = displaceVolcanic(new ConeGeometry(0.56, 0.14, 5), 0.05);
-    const tunic = new CylinderGeometry(0.51, 0.59, 0.13, 5);
+    const tunic = new CylinderGeometry(0.52, 0.56, 0.055, 5);
     const toolCylinder = new CylinderGeometry(0.055, 0.055, 0.24, 6);
     const upperLeg = new CylinderGeometry(0.075, 0.06, 0.48, 5);
     const elbow = new SphereGeometry(0.072, 6, 5);
@@ -296,7 +296,7 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
 
     // Warm matte sandstone / clay-brown carapace & limbs with subtle verdigris tunic band
     const stoneMat = createStoneMaterial("#7a5e47", "#b08e6e", "#cfa984", 0.8, 0);
-    const tunicMat = createStoneMaterial("#4a786c", "#6ca394", "#9cc7ba", 0.4, 1);
+    const tunicMat = createStoneMaterial("#596660", "#76877e", "#9aa8a0", 0.35, 1);
     const toolMat = createStoneMaterial("#523a29", "#78573f", "#a68265", 0.3, 1);
     const xenoniteMat = new ShaderMaterial({
       vertexShader: ROCKY_VERTEX_SHADER,
