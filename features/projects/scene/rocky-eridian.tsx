@@ -87,9 +87,9 @@ const STONE_FRAGMENT_SHADER = /* glsl */ `
   float fbm(vec3 p) {
     float v = 0.0;
     float a = 0.5;
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 2; i++) {
       v += a * noise3(p);
-      p = p * 2.13 + vec3(13.7, 7.1, 19.3);
+      p = p * 2.05 + vec3(13.7, 7.1, 19.3);
       a *= 0.5;
     }
     return v;
@@ -108,23 +108,21 @@ const STONE_FRAGMENT_SHADER = /* glsl */ `
     float crevice = 1.0;
 
     if (uSurfaceKind < 0.5) {
-      // Movie-style volcanic basalt & mineral rock carapace/limbs
-      float coarse = fbm(vLocalPos * 7.5);
-      float fine = fbm(vLocalPos * 22.0);
-      // Ridged noise for rocky mineral fissures & plate seams
-      float ridge = 1.0 - abs(noise3(vLocalPos * 11.0 + coarse * 1.4) * 2.0 - 1.0);
-      float crack = smoothstep(0.76, 0.96, ridge);
-      // Subtle metallic pyrite/iron flecks embedded in the stone
-      float fleck = smoothstep(0.84, 0.94, noise3(vLocalPos * 46.0));
+      // Subtle volcanic basalt & mineral rock carapace/limbs
+      float coarse = fbm(vLocalPos * 4.5);
+      float fine = noise3(vLocalPos * 10.0);
+      float ridge = 1.0 - abs(noise3(vLocalPos * 6.5 + coarse * 0.6) * 2.0 - 1.0);
+      float crack = smoothstep(0.84, 0.98, ridge);
+      float fleck = smoothstep(0.88, 0.96, noise3(vLocalPos * 28.0));
 
-      bumpHeight = (coarse * 0.65 + fine * 0.35 - crack * 0.45) * uGrain;
-      crevice = 1.0 - crack * 0.42;
+      bumpHeight = (coarse * 0.5 + fine * 0.25 - crack * 0.2) * uGrain;
+      crevice = 1.0 - crack * 0.18;
 
-      albedo = mix(uBaseColor, uHighlightColor, clamp(coarse * 0.85 + fine * 0.25, 0.0, 1.0));
+      albedo = mix(uBaseColor, uHighlightColor, clamp(coarse * 0.6 + fine * 0.15 + 0.12, 0.0, 1.0));
       albedo *= crevice;
-      albedo += vec3(0.28, 0.25, 0.2) * fleck * 0.55;
-      specPower = mix(14.0, 56.0, fleck);
-      specStrength = mix(0.16, 0.65, fleck);
+      albedo += vec3(0.24, 0.21, 0.18) * fleck * 0.35;
+      specPower = mix(16.0, 48.0, fleck);
+      specStrength = mix(0.14, 0.45, fleck);
     } else if (uSurfaceKind < 1.5) {
       // Coarse woven Eridian cloth tunic
       float warp = sin(vLocalPos.x * 95.0 + vLocalPos.z * 95.0);
@@ -150,7 +148,7 @@ const STONE_FRAGMENT_SHADER = /* glsl */ `
     float dhdx = dFdx(bumpHeight);
     float dhdy = dFdy(bumpHeight);
     vec3 grad = normalize(cross(dpdy, n) * dhdx + cross(n, dpdx) * dhdy + 1e-5);
-    float bumpScale = uSurfaceKind < 0.5 ? 0.34 : 0.14;
+    float bumpScale = uSurfaceKind < 0.5 ? 0.12 : 0.08;
     vec3 perturbedN = normalize(n - grad * bumpScale);
 
     float key = max(dot(perturbedN, keyDir), 0.0);
