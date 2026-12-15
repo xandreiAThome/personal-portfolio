@@ -97,3 +97,93 @@ export function stepWaveIntensity(
   const intensity = Math.max(0, Math.min(1, current + (target - current) * alpha));
   return { intensity, pulseRemaining: nextPulse };
 }
+
+export interface RockyNudgeState {
+  /** Additional zero-G displacement from click/tap nudges, in scene units. */
+  offset: Vec3;
+  /** Current nudge velocity in scene units / second. */
+  velocity: Vec3;
+  /** Additional gentle tumble spin offset `[rx, ry, rz]` in radians. */
+  spin: Vec3;
+  /** Current spin velocity in radians / second. */
+  spinVelocity: Vec3;
+}
+
+export function createRockyNudge(): RockyNudgeState {
+  return {
+    offset: [0, 0, 0],
+    velocity: [0, 0, 0],
+    spin: [0, 0, 0],
+    spinVelocity: [0, 0, 0],
+  };
+}
+
+/**
+ * Applies a gentle zero-G impulse to Rocky's sphere along the camera's
+ * `(rightAxis, upAxis)` plane, pushed away from the click offset `(dx, dy)`
+ * in normalized screen space.
+ */
+export function applyRockyNudge(
+  state: RockyNudgeState,
+  dx: number,
+  dy: number,
+  rightAxis: Vec3,
+  upAxis: Vec3,
+): RockyNudgeState {
+  const mag = Math.hypot(dx, dy);
+  // Push away from the side that was clicked; default to a gentle upper-right nudge if dead center.
+  const nx = mag > 0.05 ? -dx / mag : 0.7;
+  const ny = mag > 0.05 ? dy / mag : 0.7;
+  const impulse = 135;
+
+  const dv = add(scale(rightAxis, nx * impulse), scale(upAxis, ny * impulse));
+  return {
+    offset: state.offset,
+    velocity: add(state.velocity, dv),
+    spin: state.spin,
+    spinVelocity: [
+      state.spinVelocity[0] + ny * 0.9,
+      state.spinVelocity[1] + nx * 1.1,
+      state.spinVelocity[2] - nx * 0.5,
+    ],
+  };
+}
+
+/**
+ * Steps the damped zero-G nudge spring so Rocky glides from a click and
+ * drifts softly back to his anchor orbit.
+ */
+export function stepRockyNudge(state: RockyNudgeState, dt: number): RockyNudgeState {
+  const step = Math.min(Math.max(0, dt), 0.1);
+  const stiffness = 1.6;
+  const damping = 2.1;
+  const spinDamping = 1.8;
+
+  const ax = -stiffness * state.offset[0] - damping * state.velocity[0];
+  const ay = -stiffness * state.offset[1] - damping * state.velocity[1];
+  const az = -stiffness * state.offset[2] - damping * state.velocity[2];
+
+  const vx = state.velocity[0] + ax * step;
+  const vy = state.velocity[1] + ay * step;
+  const vz = state.velocity[2] + az * step;
+
+  const spinDecay = Math.exp(-spinDamping * step);
+  const svx = state.spinVelocity[0] * spinDecay;
+  const svy = state.spinVelocity[1] * spinDecay;
+  const svz = state.spinVelocity[2] * spinDecay;
+
+  return {
+    offset: [
+      state.offset[0] + vx * step,
+      state.offset[1] + vy * step,
+      state.offset[2] + vz * step,
+    ],
+    velocity: [vx, vy, vz],
+    spin: [
+      state.spin[0] + svx * step,
+      state.spin[1] + svy * step,
+      state.spin[2] + svz * step,
+    ],
+    spinVelocity: [svx, svy, svz],
+  };
+}

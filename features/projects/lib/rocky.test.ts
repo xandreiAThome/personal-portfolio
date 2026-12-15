@@ -4,8 +4,11 @@ import { projectsIntroFrame } from "@/features/journey/lib/star-flight";
 import { dot, length, sub } from "@/features/sky/lib/vector";
 import {
   ROCKY_LEG_COUNT,
+  applyRockyNudge,
+  createRockyNudge,
   rockyAnchorPosition,
   rockyDriftPose,
+  stepRockyNudge,
   stepWaveIntensity,
 } from "./rocky";
 
@@ -80,5 +83,21 @@ describe("stepWaveIntensity", () => {
 
     const finished = stepWaveIntensity(0.8, false, 0.2, 0.5);
     expect(finished.pulseRemaining).toBe(0);
+  });
+});
+
+describe("rocky nudge physics", () => {
+  it("displaces Rocky when nudged and smoothly damps back toward rest", () => {
+    let state = createRockyNudge();
+    state = applyRockyNudge(state, 0.5, 0, [1, 0, 0], [0, 1, 0]);
+    // Clicking right of center nudges Rocky slightly left (-X)
+    state = stepRockyNudge(state, 0.1);
+    expect(state.offset[0]).toBeLessThan(-5);
+
+    // Over several seconds, damped spring brings him smoothly back near origin
+    for (let i = 0; i < 80; i++) {
+      state = stepRockyNudge(state, 0.1);
+    }
+    expect(length(state.offset)).toBeLessThan(2);
   });
 });

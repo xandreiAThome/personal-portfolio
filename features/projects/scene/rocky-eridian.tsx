@@ -21,9 +21,12 @@ import { useIsMobile } from "@/shared/lib/browser-support";
 import {
   ROCKY_LEG_COUNT,
   ROCKY_WAVE_PULSE_SECONDS,
+  applyRockyNudge,
+  createRockyNudge,
   rockyAnchorPosition,
   rockyDriftPose,
   rockySphereRadius,
+  stepRockyNudge,
   stepWaveIntensity,
 } from "@/features/projects/lib/rocky";
 
@@ -284,7 +287,10 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
   const hasGreetedRef = useRef(false);
   const bubbleModeRef = useRef<"greeting" | "interaction">("greeting");
   const bubbleVisibleUntilRef = useRef(0);
+  const nudgeRef = useRef(createRockyNudge());
   const worldPosRef = useRef(new Vector3());
+  const camRightRef = useRef(new Vector3());
+  const camUpRef = useRef(new Vector3());
 
   const assets = useMemo(() => {
     const carapace = displaceVolcanic(new CylinderGeometry(0.45, 0.56, 0.34, 5, 2), 0.06);
@@ -457,6 +463,25 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
       const moved = Math.hypot(event.clientX - start.x, event.clientY - start.y);
       if (moved <= CLICK_DRAG_LIMIT_PX && isHit(event.clientX, event.clientY)) {
         pulseRemainingRef.current = ROCKY_WAVE_PULSE_SECONDS;
+        const root = rootRef.current;
+        if (root) {
+          root.getWorldPosition(worldPosRef.current);
+          const projected = worldPosRef.current.project(cameraRef.current);
+          const s = sizeRef.current;
+          const { x, y } = canvasPixels(projected, s);
+          const r = pickRadiusRef.current;
+          const dx = (event.clientX - (x + s.left)) / r;
+          const dy = (event.clientY - (y + s.top)) / r;
+          camRightRef.current.setFromMatrixColumn(cameraRef.current.matrixWorld, 0).normalize();
+          camUpRef.current.setFromMatrixColumn(cameraRef.current.matrixWorld, 1).normalize();
+          nudgeRef.current = applyRockyNudge(
+            nudgeRef.current,
+            dx,
+            dy,
+            [camRightRef.current.x, camRightRef.current.y, camRightRef.current.z],
+            [camUpRef.current.x, camUpRef.current.y, camUpRef.current.z],
+          );
+        }
       }
     };
 
@@ -496,15 +521,22 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
     waveIntensityRef.current = stepped.intensity;
     pulseRemainingRef.current = stepped.pulseRemaining;
 
+    nudgeRef.current = stepRockyNudge(nudgeRef.current, delta);
+    const nudge = nudgeRef.current;
+
     const pose = rockyDriftPose(elapsed, waveIntensityRef.current);
     root.position.set(
-      anchor[0] + pose.offset[0],
-      anchor[1] + pose.offset[1],
-      anchor[2] + pose.offset[2],
+      anchor[0] + pose.offset[0] + nudge.offset[0],
+      anchor[1] + pose.offset[1] + nudge.offset[1],
+      anchor[2] + pose.offset[2] + nudge.offset[2],
     );
 
     if (bodyRef.current) {
-      bodyRef.current.rotation.set(pose.rotation[0], pose.rotation[1], pose.rotation[2]);
+      bodyRef.current.rotation.set(
+        pose.rotation[0] + nudge.spin[0],
+        pose.rotation[1] + nudge.spin[1],
+        pose.rotation[2] + nudge.spin[2],
+      );
     }
 
     for (let i = 0; i < ROCKY_LEG_COUNT; i++) {
