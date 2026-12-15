@@ -10,6 +10,7 @@ import { scale } from "@/features/sky/lib/vector";
 import { FadeGroup } from "@/features/journey/scene/fade";
 import type { SceneLabel } from "@/features/journey/scene/labels";
 import { StarPoints, starPointData } from "@/features/sky/scene/star-points";
+import { RockyEridian } from "./rocky-eridian";
 
 /** A Project and the nearby star where it sits. */
 export interface ProjectStar {
@@ -103,6 +104,7 @@ export function NearbyStars({ layout, projectStars }: { layout: SceneLayout; pro
   return (
     <FadeGroup part="nearbyStars">
       <StarPoints points={points} worldSized />
+      <RockyEridian layout={layout} />
     </FadeGroup>
   );
 }
