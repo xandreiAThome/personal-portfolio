@@ -51,10 +51,49 @@ const STONE_FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uRimColor;
   uniform float uOpacity;
   uniform float uGrain;
+  uniform float uSurfaceKind; // 0.0 = volcanic mineral rock, 1.0 = woven cloth, 2.0 = metallic/vent
 
   varying vec3 vNormalWorld;
   varying vec3 vViewDir;
   varying vec3 vLocalPos;
+
+  float hash31(vec3 p) {
+    p = fract(p * 0.1031);
+    p += dot(p, p.yzx + 33.33);
+    return fract((p.x + p.y) * p.z);
+  }
+
+  float noise3(vec3 p) {
+    vec3 i = floor(p);
+    vec3 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float n000 = hash31(i + vec3(0.0, 0.0, 0.0));
+    float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
+    float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
+    float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
+    float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
+    float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
+    float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
+    float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
+    float nx00 = mix(n000, n100, f.x);
+    float nx10 = mix(n010, n110, f.x);
+    float nx01 = mix(n001, n101, f.x);
+    float nx11 = mix(n011, n111, f.x);
+    float nxy0 = mix(nx00, nx10, f.y);
+    float nxy1 = mix(nx01, nx11, f.y);
+    return mix(nxy0, nxy1, f.z);
+  }
+
+  float fbm(vec3 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+      v += a * noise3(p);
+      p = p * 2.13 + vec3(13.7, 7.1, 19.3);
+      a *= 0.5;
+    }
+    return v;
+  }
 
   void main() {
     vec3 n = normalize(vNormalWorld);
@@ -62,14 +101,65 @@ const STONE_FRAGMENT_SHADER = /* glsl */ `
     vec3 keyDir = normalize(vec3(0.65, 0.55, 0.52));
     vec3 fillDir = normalize(vec3(-0.7, -0.35, -0.4));
 
-    float key = max(dot(n, keyDir), 0.0);
-    float fill = max(dot(n, fillDir), 0.0) * 0.28;
-    float fresnel = pow(1.0 - max(dot(n, v), 0.0), 2.6);
+    vec3 albedo = uBaseColor;
+    float specPower = 18.0;
+    float specStrength = 0.2;
+    float bumpHeight = 0.0;
+    float crevice = 1.0;
 
-    float mineral = sin(vLocalPos.x * 26.0) * cos(vLocalPos.y * 29.0) * sin(vLocalPos.z * 23.0);
-    vec3 albedo = mix(uBaseColor, uHighlightColor, 0.5 + 0.5 * mineral * uGrain);
+    if (uSurfaceKind < 0.5) {
+      // Movie-style volcanic basalt & mineral rock carapace/limbs
+      float coarse = fbm(vLocalPos * 7.5);
+      float fine = fbm(vLocalPos * 22.0);
+      // Ridged noise for rocky mineral fissures & plate seams
+      float ridge = 1.0 - abs(noise3(vLocalPos * 11.0 + coarse * 1.4) * 2.0 - 1.0);
+      float crack = smoothstep(0.76, 0.96, ridge);
+      // Subtle metallic pyrite/iron flecks embedded in the stone
+      float fleck = smoothstep(0.84, 0.94, noise3(vLocalPos * 46.0));
 
-    vec3 color = albedo * (0.45 + key * 0.72 + fill) + uRimColor * fresnel * 0.55;
+      bumpHeight = (coarse * 0.65 + fine * 0.35 - crack * 0.45) * uGrain;
+      crevice = 1.0 - crack * 0.42;
+
+      albedo = mix(uBaseColor, uHighlightColor, clamp(coarse * 0.85 + fine * 0.25, 0.0, 1.0));
+      albedo *= crevice;
+      albedo += vec3(0.28, 0.25, 0.2) * fleck * 0.55;
+      specPower = mix(14.0, 56.0, fleck);
+      specStrength = mix(0.16, 0.65, fleck);
+    } else if (uSurfaceKind < 1.5) {
+      // Coarse woven Eridian cloth tunic
+      float warp = sin(vLocalPos.x * 95.0 + vLocalPos.z * 95.0);
+      float weft = sin(vLocalPos.y * 105.0);
+      float weave = 0.5 + 0.25 * warp + 0.25 * weft;
+      float clothWear = fbm(vLocalPos * 9.0);
+      bumpHeight = weave * 0.22;
+      albedo = mix(uBaseColor, uHighlightColor, clamp(weave * 0.55 + clothWear * 0.45, 0.0, 1.0));
+      specPower = 10.0;
+      specStrength = 0.08;
+    } else {
+      // Brushed metallic xenonite tool / dorsal radiator vent
+      float brush = noise3(vec3(vLocalPos.x * 40.0, vLocalPos.y * 8.0, vLocalPos.z * 40.0));
+      bumpHeight = brush * 0.12;
+      albedo = mix(uBaseColor, uHighlightColor, brush * 0.6 + 0.2);
+      specPower = 48.0;
+      specStrength = 0.55;
+    }
+
+    // Screen-space micro-bump perturbation from procedural heightfield
+    vec3 dpdx = dFdx(vLocalPos);
+    vec3 dpdy = dFdy(vLocalPos);
+    float dhdx = dFdx(bumpHeight);
+    float dhdy = dFdy(bumpHeight);
+    vec3 grad = normalize(cross(dpdy, n) * dhdx + cross(n, dpdx) * dhdy + 1e-5);
+    float bumpScale = uSurfaceKind < 0.5 ? 0.34 : 0.14;
+    vec3 perturbedN = normalize(n - grad * bumpScale);
+
+    float key = max(dot(perturbedN, keyDir), 0.0);
+    float fill = max(dot(perturbedN, fillDir), 0.0) * 0.32;
+    vec3 halfVec = normalize(keyDir + v);
+    float spec = pow(max(dot(perturbedN, halfVec), 0.0), specPower) * specStrength;
+    float fresnel = pow(1.0 - max(dot(perturbedN, v), 0.0), 2.5);
+
+    vec3 color = albedo * (0.42 + key * 0.78 + fill) + vec3(1.0, 0.94, 0.85) * spec + uRimColor * fresnel * 0.52 * crevice;
     gl_FragColor = vec4(color, uOpacity);
     #include <colorspace_fragment>
   }
@@ -119,6 +209,7 @@ function createStoneMaterial(
   highlightHex: string,
   rimHex: string,
   grain: number,
+  surfaceKind: 0 | 1 | 2 = 0,
 ): ShaderMaterial {
   return new ShaderMaterial({
     vertexShader: ROCKY_VERTEX_SHADER,
@@ -129,6 +220,7 @@ function createStoneMaterial(
       uRimColor: { value: new Color(rimHex) },
       uOpacity: { value: 1 },
       uGrain: { value: grain },
+      uSurfaceKind: { value: surfaceKind },
     },
     transparent: true,
   });
@@ -215,11 +307,11 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
     evaSphere.computeVertexNormals();
     const evaEdges = new EdgesGeometry(evaSphere, 1);
 
-    const stoneMat = createStoneMaterial("#4a433e", "#7d7269", "#ffd8a6", 0.95);
-    const carapaceDarkMat = createStoneMaterial("#36312e", "#5e554e", "#e6c9a8", 0.9);
-    const ventMat = createStoneMaterial("#7a6858", "#b89c82", "#ffe4bd", 0.3);
-    const tunicMat = createStoneMaterial("#734e34", "#a67550", "#ffe0b2", 0.45);
-    const toolMat = createStoneMaterial("#8ea3b3", "#c8dae6", "#ffffff", 0.2);
+    const stoneMat = createStoneMaterial("#4a433e", "#877a6f", "#ffd8a6", 1.0, 0);
+    const carapaceDarkMat = createStoneMaterial("#332e2b", "#635952", "#e6c9a8", 1.0, 0);
+    const ventMat = createStoneMaterial("#7a6858", "#c4a88d", "#ffe4bd", 0.3, 2);
+    const tunicMat = createStoneMaterial("#734e34", "#b07d56", "#ffe0b2", 0.45, 1);
+    const toolMat = createStoneMaterial("#8ea3b3", "#d4e5f2", "#ffffff", 0.2, 2);
     const xenoniteMat = new ShaderMaterial({
       vertexShader: ROCKY_VERTEX_SHADER,
       fragmentShader: XENONITE_FRAGMENT_SHADER,
