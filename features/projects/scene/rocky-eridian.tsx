@@ -30,6 +30,8 @@ import {
 const PICK_RADIUS_PX_MOBILE = 72;
 const PICK_RADIUS_PX_DESKTOP = 110;
 const CLICK_DRAG_LIMIT_PX = 10;
+const INITIAL_GREETING_SECONDS = 6.0;
+const INTERACTION_BUBBLE_SECONDS = 3.5;
 
 const ROCKY_VERTEX_SHADER = /* glsl */ `
   varying vec3 vNormalWorld;
@@ -278,6 +280,8 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
   const hoveredRef = useRef(false);
   const waveIntensityRef = useRef(0);
   const pulseRemainingRef = useRef(0);
+  const hasGreetedRef = useRef(false);
+  const bubbleVisibleUntilRef = useRef(0);
   const worldPosRef = useRef(new Vector3());
 
   const assets = useMemo(() => {
@@ -357,10 +361,14 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
     const bubble = document.createElement("div");
     bubble.setAttribute("aria-hidden", "true");
     bubble.className =
-      "pointer-events-none fixed top-0 left-0 z-20 select-none whitespace-nowrap rounded-full border border-white/15 bg-black/70 px-3 py-1.5 font-mono text-[11px] tracking-wide text-amber-100/90 shadow-lg backdrop-blur-md";
+      "pointer-events-none fixed top-0 left-0 z-20 flex select-none items-center gap-2 whitespace-nowrap rounded-2xl border border-amber-200/20 bg-zinc-950/75 px-3.5 py-2 font-mono text-[11px] tracking-wide text-amber-50/90 shadow-[0_8px_32px_rgba(0,0,0,0.45),0_0_20px_rgba(251,191,36,0.08)] backdrop-blur-xl transition-opacity duration-500 ease-out";
     bubble.style.opacity = "0";
     bubble.style.visibility = "hidden";
     bubble.style.willChange = "transform, opacity";
+
+    const glyph = document.createElement("span");
+    glyph.textContent = "♪";
+    glyph.className = "text-amber-300/80 text-xs leading-none";
 
     const text = document.createElement("span");
     text.textContent = "Amaze! Look at projects, question?";
@@ -368,8 +376,9 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
     const tail = document.createElement("span");
     tail.setAttribute("aria-hidden", "true");
     tail.className =
-      "absolute -bottom-1 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-r border-b border-white/15 bg-black/70";
+      "absolute -bottom-1 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-r border-b border-amber-200/20 bg-zinc-950/75";
 
+    bubble.appendChild(glyph);
     bubble.appendChild(text);
     bubble.appendChild(tail);
     document.body.appendChild(bubble);
@@ -507,15 +516,32 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
     xenoniteMat.uniforms.uTime.value = elapsed;
     xenoniteMat.uniforms.uWave.value = waveIntensityRef.current;
 
-    // Sync speech bubble position, visibility, and excited greeting without React re-renders
+    // Sync speech bubble position, auto-hide timer, and excited greeting without React re-renders
     if (bubbleRef.current) {
-      const visible = isObjectChainVisible(root) && stoneMat.opacity > 0.2;
-      if (visible) {
+      const rockyVisible = isObjectChainVisible(root) && stoneMat.opacity > 0.2;
+      if (!rockyVisible) {
+        hasGreetedRef.current = false;
+        bubbleVisibleUntilRef.current = 0;
+      } else {
+        if (!hasGreetedRef.current) {
+          hasGreetedRef.current = true;
+          bubbleVisibleUntilRef.current = elapsed + INITIAL_GREETING_SECONDS;
+        }
+        if (hoveredRef.current || pulseRemainingRef.current > 0) {
+          bubbleVisibleUntilRef.current = Math.max(
+            bubbleVisibleUntilRef.current,
+            elapsed + INTERACTION_BUBBLE_SECONDS,
+          );
+        }
+      }
+
+      const showBubble = rockyVisible && elapsed < bubbleVisibleUntilRef.current;
+      if (showBubble) {
         root.getWorldPosition(worldPosRef.current);
         const projected = worldPosRef.current.project(frameCamera);
         if (projected.z <= 1) {
           const { x, y } = canvasPixels(projected, frameSize);
-          const bubbleOffsetY = isMobile ? 64 : 96;
+          const bubbleOffsetY = isMobile ? 64 : 102;
           bubbleRef.current.style.transform = `translate3d(${x + frameSize.left}px, ${y + frameSize.top - bubbleOffsetY}px, 0) translate(-50%, -100%)`;
           bubbleRef.current.style.opacity = String(Math.min(1, stoneMat.opacity));
           bubbleRef.current.style.visibility = "visible";
@@ -525,7 +551,9 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
         }
       } else {
         bubbleRef.current.style.opacity = "0";
-        bubbleRef.current.style.visibility = "hidden";
+        if (bubbleRef.current.style.opacity === "0") {
+          bubbleRef.current.style.visibility = "hidden";
+        }
       }
     }
     if (bubbleTextRef.current) {
