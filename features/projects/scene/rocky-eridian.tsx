@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
-import { Html } from "@react-three/drei";
+import { createPortal } from "react-dom";
 import { useFrame, useThree } from "@react-three/fiber";
 import {
   Color,
@@ -477,11 +477,26 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
     xenoniteMat.uniforms.uTime.value = elapsed;
     xenoniteMat.uniforms.uWave.value = waveIntensityRef.current;
 
-    // Sync speech bubble visibility, opacity, and excited greeting without React re-renders
+    // Sync speech bubble position, visibility, and excited greeting without React re-renders
     if (bubbleRef.current) {
       const visible = isObjectChainVisible(root) && stoneMat.opacity > 0.2;
-      bubbleRef.current.style.opacity = visible ? String(Math.min(1, stoneMat.opacity)) : "0";
-      bubbleRef.current.style.visibility = visible ? "visible" : "hidden";
+      if (visible) {
+        root.getWorldPosition(worldPosRef.current);
+        const projected = worldPosRef.current.project(frameCamera);
+        if (projected.z <= 1) {
+          const { x, y } = canvasPixels(projected, frameSize);
+          const bubbleOffsetY = isMobile ? 64 : 96;
+          bubbleRef.current.style.transform = `translate3d(${x + frameSize.left}px, ${y + frameSize.top - bubbleOffsetY}px, 0) translate(-50%, -100%)`;
+          bubbleRef.current.style.opacity = String(Math.min(1, stoneMat.opacity));
+          bubbleRef.current.style.visibility = "visible";
+        } else {
+          bubbleRef.current.style.opacity = "0";
+          bubbleRef.current.style.visibility = "hidden";
+        }
+      } else {
+        bubbleRef.current.style.opacity = "0";
+        bubbleRef.current.style.visibility = "hidden";
+      }
     }
     if (bubbleTextRef.current) {
       const nextText =
@@ -598,24 +613,23 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
         />
       </group>
 
-      {/* Rocky's Eridian speech bubble */}
-      <Html
-        position={[0, sphereRadius * 1.18, 0]}
-        center
-        style={{ pointerEvents: "none", userSelect: "none" }}
-      >
-        <div
-          ref={bubbleRef}
-          className="relative whitespace-nowrap rounded-full border border-white/15 bg-black/65 px-3 py-1.5 font-mono text-[11px] tracking-wide text-amber-100/90 shadow-lg backdrop-blur-md transition-opacity duration-200"
-          style={{ opacity: 0, visibility: "hidden" }}
-        >
-          <span ref={bubbleTextRef}>Amaze! Look at projects, question?</span>
-          <span
+      {/* Rocky's Eridian speech bubble projected directly onto the viewport */}
+      {typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={bubbleRef}
             aria-hidden="true"
-            className="absolute -bottom-1 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-r border-b border-white/15 bg-black/65"
-          />
-        </div>
-      </Html>
+            className="pointer-events-none fixed top-0 left-0 z-20 select-none whitespace-nowrap rounded-full border border-white/15 bg-black/70 px-3 py-1.5 font-mono text-[11px] tracking-wide text-amber-100/90 shadow-lg backdrop-blur-md"
+            style={{ opacity: 0, visibility: "hidden", willChange: "transform, opacity" }}
+          >
+            <span ref={bubbleTextRef}>Amaze! Look at projects, question?</span>
+            <span
+              aria-hidden="true"
+              className="absolute -bottom-1 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-r border-b border-white/15 bg-black/70"
+            />
+          </div>,
+          document.body,
+        )}
     </group>
   );
 }
