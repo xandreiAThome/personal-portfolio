@@ -34,7 +34,8 @@ const PICK_RADIUS_PX_MOBILE = 72;
 const PICK_RADIUS_PX_DESKTOP = 110;
 const CLICK_DRAG_LIMIT_PX = 10;
 const INITIAL_GREETING_SECONDS = 6.0;
-const INTERACTION_BUBBLE_SECONDS = 3.5;
+const HOVER_BUBBLE_SECONDS = 0.9;
+const CLICK_BUBBLE_SECONDS = 2.4;
 
 const ROCKY_VERTEX_SHADER = /* glsl */ `
   varying vec3 vNormalWorld;
@@ -571,11 +572,17 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
           bubbleModeRef.current = "greeting";
           bubbleVisibleUntilRef.current = elapsed + INITIAL_GREETING_SECONDS;
         }
-        if (hoveredRef.current || pulseRemainingRef.current > 0) {
+        if (pulseRemainingRef.current > 0) {
           bubbleModeRef.current = "interaction";
           bubbleVisibleUntilRef.current = Math.max(
             bubbleVisibleUntilRef.current,
-            elapsed + INTERACTION_BUBBLE_SECONDS,
+            elapsed + CLICK_BUBBLE_SECONDS,
+          );
+        } else if (hoveredRef.current) {
+          bubbleModeRef.current = "interaction";
+          bubbleVisibleUntilRef.current = Math.max(
+            bubbleVisibleUntilRef.current,
+            elapsed + HOVER_BUBBLE_SECONDS,
           );
         }
       }
