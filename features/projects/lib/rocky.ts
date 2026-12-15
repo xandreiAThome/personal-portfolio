@@ -5,8 +5,12 @@ import { add, scale, type Vec3 } from "@/features/sky/lib/vector";
 /** Eridians have five-fold radial symmetry. */
 export const ROCKY_LEG_COUNT = 5;
 
-/** World-space radius of Rocky's xenonite EVA sphere (sized for the 2600-unit Intro Hold). */
+/** World-space radius of Rocky's xenonite EVA sphere (larger on desktop, compact on mobile). */
 export const ROCKY_SPHERE_RADIUS = 135;
+
+export function rockySphereRadius(narrow: boolean): number {
+  return narrow ? ROCKY_SPHERE_RADIUS : 215;
+}
 
 /** Duration of a click/tap "jazz hands" wave pulse, in seconds. */
 export const ROCKY_WAVE_PULSE_SECONDS = 2.2;

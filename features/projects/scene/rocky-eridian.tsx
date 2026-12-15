@@ -20,14 +20,15 @@ import type { SceneLayout } from "@/features/sky/lib/layout";
 import { useIsMobile } from "@/shared/lib/browser-support";
 import {
   ROCKY_LEG_COUNT,
-  ROCKY_SPHERE_RADIUS,
   ROCKY_WAVE_PULSE_SECONDS,
   rockyAnchorPosition,
   rockyDriftPose,
+  rockySphereRadius,
   stepWaveIntensity,
 } from "@/features/projects/lib/rocky";
 
-const PICK_RADIUS_PX = 72;
+const PICK_RADIUS_PX_MOBILE = 72;
+const PICK_RADIUS_PX_DESKTOP = 110;
 const CLICK_DRAG_LIMIT_PX = 10;
 
 const ROCKY_VERTEX_SHADER = /* glsl */ `
@@ -175,6 +176,8 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
   const legRefs = useRef<(Group | null)[]>([]);
   const handRefs = useRef<(Group | null)[]>([]);
 
+  const sphereRadius = rockySphereRadius(isMobile);
+  const pickRadiusRef = useRef(isMobile ? PICK_RADIUS_PX_MOBILE : PICK_RADIUS_PX_DESKTOP);
   const cameraRef = useRef(camera);
   const sizeRef = useRef(size);
   const pointerRef = useRef<{ x: number; y: number } | null>(null);
@@ -279,6 +282,10 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
     };
   }, [assets]);
 
+  useEffect(() => {
+    pickRadiusRef.current = isMobile ? PICK_RADIUS_PX_MOBILE : PICK_RADIUS_PX_DESKTOP;
+  }, [isMobile]);
+
   const isHit = (clientX: number, clientY: number): boolean => {
     const root = rootRef.current;
     if (!root || !isObjectChainVisible(root) || materialsRef.current.stoneMat.opacity < 0.25) {
@@ -289,7 +296,7 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
     if (projected.z > 1) return false;
     const s = sizeRef.current;
     const { x, y } = canvasPixels(projected, s);
-    return Math.hypot(x + s.left - clientX, y + s.top - clientY) <= PICK_RADIUS_PX;
+    return Math.hypot(x + s.left - clientX, y + s.top - clientY) <= pickRadiusRef.current;
   };
 
   useEffect(() => {
@@ -402,7 +409,7 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
     xenoniteMat.uniforms.uWave.value = waveIntensityRef.current;
   });
 
-  const rockyScale = ROCKY_SPHERE_RADIUS * 0.68;
+  const rockyScale = sphereRadius * 0.68;
 
   return (
     <group ref={rootRef} position={anchor}>
@@ -548,7 +555,7 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
       </group>
 
       {/* Faceted geodesic xenonite EVA sphere with polygon edges */}
-      <group scale={ROCKY_SPHERE_RADIUS}>
+      <group scale={sphereRadius}>
         <mesh
           geometry={assets.geometries.evaSphere}
           material={assets.materials.xenoniteMat}
