@@ -214,7 +214,7 @@ export function RockyEridian({ layout }: { layout: SceneLayout }) {
     const xenoniteEdgeMat = new LineBasicMaterial({
       color: "#a8dcff",
       transparent: true,
-      opacity: 0.52,
+      opacity: 0.16,
       depthWrite: false,
     });
 
