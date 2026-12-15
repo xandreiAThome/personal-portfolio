@@ -68,8 +68,9 @@ const STONE_FRAGMENT_SHADER = /* glsl */ `
     float mineral = sin(vLocalPos.x * 26.0) * cos(vLocalPos.y * 29.0) * sin(vLocalPos.z * 23.0);
     vec3 albedo = mix(uBaseColor, uHighlightColor, 0.5 + 0.5 * mineral * uGrain);
 
-    vec3 color = albedo * (0.38 + key * 0.72 + fill) + uRimColor * fresnel * 0.65;
+    vec3 color = albedo * (0.45 + key * 0.72 + fill) + uRimColor * fresnel * 0.55;
     gl_FragColor = vec4(color, uOpacity);
+    #include <colorspace_fragment>
   }
 `;
 
@@ -99,6 +100,7 @@ const XENONITE_FRAGMENT_SHADER = /* glsl */ `
     vec3 color = rimColor * (0.18 + fresnel * (1.2 + uWave * 0.35) + facetLight + shimmer * 0.06);
     float alpha = clamp((0.04 + facetLight * 0.25 + fresnel * 0.46) * uOpacity, 0.0, 0.65);
     gl_FragColor = vec4(color, alpha);
+    #include <colorspace_fragment>
   }
 `;
 
